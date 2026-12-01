@@ -733,6 +733,19 @@ async function loadCdekPvz(cityCode){
   }
 }
 
+// A quote is valid only for the parcel parameters used to obtain it.
+function invalidateCdekParcelQuote(){
+  cdekRatesController?.abort();
+  selectedDelivery=null;
+  cdekRates.replaceChildren();
+  cdekRates.hidden=true;
+  refreshCalculatedPaymentTotal();
+  cdekStatus.textContent='Параметры посылки изменены. Рассчитайте доставку заново.';
+}
+for(const key of ['weight','length','width','height']){
+  document.getElementById('cdek-'+key).addEventListener('input',invalidateCdekParcelQuote);
+}
+
 const cdekNoCity='Город не найден. Проверьте полное название.';
 cdekCity.addEventListener('input',()=>{
   cancelCdekCitySearch();
