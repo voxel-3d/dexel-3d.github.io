@@ -1,10 +1,16 @@
+import {Shape} from 'three';
 import {buildPackaging} from './box-special.js';
-import {cutBounds,cutExtent,cutProfiles,isFlatCut,usesWidth,wallCoordinate} from './box-cut-shapes.js?v=box-wizard-1';
+import {cutBounds,cutExtent,cutProfiles,isFlatCut,usesWidth,wallCoordinate} from './box-cut-shapes.js?v=box-panel-1';
 
 const EPS = .02;
 const CELL_GAP = 1.5;
 
 function outline({shape, width, depth, radius, sides, corner}) {
+  if(shape==='oval'){
+    const profile=new Shape();
+    profile.absellipse(0,0,width/2,depth/2,0,Math.PI*2);
+    return profile.getPoints(48).slice(0,-1).map(point=>point.toArray());
+  }
   if (shape !== 'rectangle') {
     const n = shape === 'polygon' ? sides : 96;
     const points = Array.from({length:n}, (_, i) => {
@@ -24,6 +30,37 @@ function outline({shape, width, depth, radius, sides, corner}) {
       const angle = (corner + i/8) * Math.PI/2;
       return [cx+r*Math.cos(angle),cy+r*Math.sin(angle)];
     }));
+}
+
+function bendTambour(positions,path){
+  const {center,bend,back,seat,travel}=path;
+  const arc=bend*Math.PI/2;
+  const curved=[];
+  function append(a,b,c){
+    // Split long edges crossing the bend so the preview follows the curved rail.
+    const distances=[Math.abs(a[1]-b[1]),Math.abs(b[1]-c[1]),Math.abs(c[1]-a[1])];
+    const longest=Math.max(...distances);
+    if(longest>2.3){
+      const vertices=[a,b,c];
+      const index=distances.indexOf(longest);
+      const start=vertices[index],end=vertices[(index+1)%3],other=vertices[(index+2)%3];
+      const mid=start.map((value,axis)=>(value+end[axis])/2);
+      append(start,mid,other);
+      append(mid,end,other);
+      return;
+    }
+    for(const [x,y,z] of [a,b,c]){
+      const offset=y+travel-center[0];
+      if(offset<=0) curved.push(x,y+travel,z);
+      else if(offset>=arc) curved.push(x,back+z,center[1]-(offset-arc)-seat);
+      else{
+        const theta=offset/bend;
+        curved.push(x,center[0]+(bend+z)*Math.sin(theta),center[1]+(bend+z)*Math.cos(theta)-seat);
+      }
+    }
+  }
+  for(let i=0;i<positions.length;i+=9) append(positions.subarray(i,i+3),positions.subarray(i+3,i+6),positions.subarray(i+6,i+9));
+  return new Float32Array(curved);
 }
 
 function boardHoles(p) {
@@ -163,6 +200,9 @@ export function buildBox(wasm, p, relief = []) {
     for (const cut of p.cuts) {
       if (cut.side === 'lid' && p.lid === 'none') continue;
       const solid = cutter(cut);
+      if(!isFlatCut(cut.side)&&intersect(solid,cavity).volume()<.02){
+        throw new Error('Вырез не доходит до полости. Переместите его ближе к середине стенки.');
+      }
       if (cut.side === 'lid') lidCuts.push(solid);
       else if (cut.side === 'bottom') bottomCuts.push(solid);
       else wallCuts.push(solid);
@@ -207,7 +247,7 @@ export function buildBox(wasm, p, relief = []) {
         base=union([base,extrude(stackProfile,1.3,-1.24)]);
       }
     }
-    let lid, lidSeat = top;
+    let lid, lidSeat = top, tambourPath;
     let decoration;
     if(tambour){
       if(p.shape!=='rectangle'||p.radius) throw new Error('Для шторки нужен прямоугольник с прямыми углами.');
@@ -228,6 +268,7 @@ export function buildBox(wasm, p, relief = []) {
       const channel=keep(keep(curve.rotate([90,0,90])).translate([-width/2,0,0]));
       base=subtract(base,[channel]);
       const length=center[0]-front-.6;
+      tambourPath={center,bend,back,seat:lidSeat,travel:Math.min(length*.82,bend*Math.PI/2+center[1]-b-2)};
       const y=front+.4+length/2;
       const skin=block(width-2*g,length,web,0,y,0);
       const ribs=[];
@@ -345,6 +386,12 @@ export function buildBox(wasm, p, relief = []) {
       if (!positions.length || !positions.every(Number.isFinite)) throw new Error('Геометрия содержит недопустимые координаты.');
       return {name,positions,bounds,seat,volume:solid.volume()};
     });
-    return {parts,inner:[w,d,h],outlinePolygons};
+    const cover=parts.find(part=>part.name==='lid.stl');
+    let openedParts;
+    if(tambourPath&&cover){
+      const positions=bendTambour(cover.positions,tambourPath);
+      openedParts=parts.map(part=>part===cover?{...part,positions}:part);
+    }
+    return {parts,openedParts,inner:[w,d,h],outlinePolygons};
   } finally { resources.reverse().forEach(item => item.delete()); }
 }

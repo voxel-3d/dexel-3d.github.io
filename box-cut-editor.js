@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {surfaceNames,cutPresets,isFlatCut,usesWidth,cutBounds,cutExtent,cutProfiles,fitCut,wallCoordinate} from './box-cut-shapes.js?v=box-wizard-1';
+import {surfaceNames,cutPresets,isFlatCut,usesWidth,cutBounds,cutExtent,cutProfiles,fitCut,wallCoordinate} from './box-cut-shapes.js?v=box-panel-1';
 
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -24,7 +24,7 @@ export function mountCutEditor({getParameters,update,render}) {
   const addButton = $('add-cut'), placementButton = $('cut-placement'), viewport = $('viewport');
   let serial = 0, selected, hover, placement = false, drawing, current, canvas, scene, camera, controls;
   let drag, pending, planDrag;
-  let outline;
+  let outline, wallGuide;
   const raycaster = new THREE.Raycaster();
   populate(surface,surfaceNames);
   populate(preset,Object.fromEntries(Object.entries(cutPresets).map(([id,item])=>[id,item.label])));
@@ -52,6 +52,7 @@ export function mountCutEditor({getParameters,update,render}) {
   function selectCut(cut) {
     selected = cut.id;
     surface.value = cut.side;
+    drawWallGuide();
   }
 
   function addCut(raw,restoring=false) {
@@ -168,7 +169,7 @@ export function mountCutEditor({getParameters,update,render}) {
   }
 
   addButton.addEventListener('click',()=>addPreset(surface.value));
-  surface.addEventListener('change',()=>drawPlan(getParameters()));
+  surface.addEventListener('change',()=>{drawPlan(getParameters());drawWallGuide();render();});
   list.addEventListener('input',event=>{
     const row = event.target.closest('.cad-cut');
     if (!row) return;
@@ -219,19 +220,20 @@ export function mountCutEditor({getParameters,update,render}) {
   });
 
   function meshFor(side) {
-    return current?.meshes[side === 'lid' ? 1 : 0];
+    if(!current||current.mode==='side'||current.model.assembledParts) return;
+    return current.meshes[side==='lid'?current.model.parts.findIndex(part=>part.name==='lid.stl'):0];
   }
   function worldPoint(side,u,v) {
     const mesh = meshFor(side);
     if (!mesh) return;
     if (isFlatCut(side)) {
       const part = current.model.parts[side === 'lid' ? 1 : 0];
-      return new THREE.Vector3(u,v,side === 'lid' ? Math.min(current.p.skin,part.bounds.max[2])+.06 : -.06).add(mesh.position);
+      return mesh.localToWorld(new THREE.Vector3(u,v,side==='lid'?Math.min(current.p.skin,part.bounds.max[2])+.07:-.07));
     }
     const normal = wallCoordinate(current.model.outlinePolygons,side,u);
     if (normal === undefined) return;
     const depth = normal+(side === 'front' || side === 'left' ? -.06 : .06);
-    return (usesWidth(side) ? new THREE.Vector3(u,depth,v) : new THREE.Vector3(depth,u,v)).add(mesh.position);
+    return mesh.localToWorld(usesWidth(side)?new THREE.Vector3(u,depth,v):new THREE.Vector3(depth,u,v));
   }
   function normalFor(side) {
     if (isFlatCut(side)) return new THREE.Vector3(0,0,side === 'bottom' ? -1 : 1);
@@ -239,11 +241,8 @@ export function mountCutEditor({getParameters,update,render}) {
       new THREE.Vector3(side === 'left' ? -1 : 1,0,0);
   }
   function localUV(point,side) {
-    const local = point.clone().sub(meshFor(side).position);
+    const local=meshFor(side).worldToLocal(point.clone());
     return isFlatCut(side) ? [local.x,local.y] : [usesWidth(side) ? local.x : local.y,local.z];
-  }
-  function visible(point) {
-    return current.mode !== 'section' || point.y >= -.001;
   }
   function ray(event) {
     const rect = canvas.getBoundingClientRect();
@@ -253,7 +252,7 @@ export function mountCutEditor({getParameters,update,render}) {
     return raycaster.ray;
   }
   function hitSolid() {
-    return raycaster.intersectObjects(current.meshes,false).find(hit=>visible(hit.point));
+    return raycaster.intersectObjects(current.meshes,false)[0];
   }
 
   function hitHandle(hit) {
@@ -269,7 +268,7 @@ export function mountCutEditor({getParameters,update,render}) {
         if (!center) continue;
         const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n,center);
         const point = raycaster.ray.intersectPlane(plane,new THREE.Vector3());
-        if (!point || !visible(point)) continue;
+        if (!point) continue;
         const [pu,pv] = localUV(point,cut.side);
         const distance = raycaster.ray.origin.distanceTo(point);
         if (Math.abs(pu-u)>ex+1 || Math.abs(pv-v)>ey+1 || (hit && distance>hit.distance+1.5) || (best && distance >= best.distance)) continue;
@@ -289,7 +288,7 @@ export function mountCutEditor({getParameters,update,render}) {
     const points = [];
     for (const polygon of cutProfiles(cut)) for (let i=0;i<polygon.length;i++) {
       const a = worldPoint(cut.side,...polygon[i]), b = worldPoint(cut.side,...polygon[(i+1)%polygon.length]);
-      if (a && b && visible(a) && visible(b)) points.push(a,b);
+      if (a && b) points.push(a,b);
     }
     outline = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points),
       new THREE.LineBasicMaterial({color:GOLD,depthTest:false}));
@@ -298,8 +297,43 @@ export function mountCutEditor({getParameters,update,render}) {
     render();
   }
 
+  function drawWallGuide(){
+    if(!scene) return;
+    if(wallGuide){
+      scene.remove(wallGuide);
+      wallGuide.traverse(object=>{object.geometry?.dispose();object.material?.dispose();});
+      wallGuide=undefined;
+    }
+    const side=surface.value;
+    if(!meshFor(side)||$('box-panel-build').hidden) return;
+    const {left,right,bottom,top}=cutBounds(current.p,side);
+    if(right<=left||top<=bottom) return;
+    const lower=[],upper=[];
+    for(let i=0;i<=36;i++){
+      const u=left+(right-left)*i/36;
+      const a=worldPoint(side,u,bottom),b=worldPoint(side,u,top);
+      if(a&&b){lower.push(a);upper.push(b);}
+    }
+    if(lower.length<2) return;
+    const vertices=[],segments=[];
+    for(let i=1;i<lower.length;i++){
+      vertices.push(lower[i-1],lower[i],upper[i],lower[i-1],upper[i],upper[i-1]);
+      segments.push(lower[i-1],lower[i],upper[i-1],upper[i]);
+    }
+    segments.push(lower[0],upper[0],lower.at(-1),upper.at(-1));
+    wallGuide=new THREE.Group();
+    wallGuide.name='cut-wall-guide';
+    const area=new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(vertices),
+      new THREE.MeshBasicMaterial({color:GOLD,transparent:true,opacity:.11,depthWrite:false,side:THREE.DoubleSide}));
+    const border=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segments),
+      new THREE.LineBasicMaterial({color:GOLD,transparent:true,opacity:.82,depthWrite:false}));
+    wallGuide.add(area,border);
+    scene.add(wallGuide);
+  }
+  $('cad-form').addEventListener('box-tab-change',()=>{drawWallGuide();render();});
   function showModel(model,meshes,mode,p) {
-    current = {model,meshes,mode,p};
+    current=model?{model,meshes,mode,p}:undefined;
+    drawWallGuide();
     for (const mesh of meshes) mesh.updateMatrixWorld(true);
     drawOutline(drag?.id || hover);
   }
@@ -315,6 +349,7 @@ export function mountCutEditor({getParameters,update,render}) {
 
   function surfaceAt(hit) {
     const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    if (!meshFor('front')) return;
     if (hit.object === meshFor('lid')) return Math.abs(normal.z)>.7 ? 'lid' : undefined;
     const local = hit.point.clone().sub(hit.object.position);
     if (Math.abs(normal.z)>.7) return local.z <= current.p.skin+.15 ? 'bottom' : undefined;
@@ -329,7 +364,7 @@ export function mountCutEditor({getParameters,update,render}) {
     canvas = renderer.domElement;scene=sceneObject;camera=cameraObject;controls=orbit;
     placementButton.disabled = false;
     canvas.addEventListener('pointerdown',event=>{
-      if (!current || event.button !== 0 || !event.isPrimary) return;
+      if (!current || current.mode==='side' || current.model.assembledParts || event.button !== 0 || !event.isPrimary) return;
       ray(event);
       const hit = hitSolid();
       const handle = hitHandle(hit);

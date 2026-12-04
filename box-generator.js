@@ -1,10 +1,10 @@
-import {mountWizard,scenarios} from './box-wizard.js';
+import {mountBoxPanel,profiles} from './box-panel.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import ManifoldModule from 'manifold';
-import {buildBox} from './box-geometry.js?v=box-wizard-1';
-import {cutPresets,surfaceNames} from './box-cut-shapes.js?v=box-wizard-1';
-import {mountCutEditor} from './box-cut-editor.js?v=box-wizard-1';
+import {buildBox} from './box-geometry.js?v=box-panel-1';
+import {cutPresets,surfaceNames} from './box-cut-shapes.js?v=box-panel-1';
+import {mountCutEditor} from './box-cut-editor.js?v=box-panel-1';
 
 import {linkButton,readConfiguration} from './project-link.js';
 import {color3MF} from './cad-export.js';
@@ -20,16 +20,10 @@ const resetCameraButton = $('reset-camera');
 const modeButtons = [...document.querySelectorAll('[data-view]')];
 const format = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2});
 const mm = values => values.map(value => format.format(value)).join(' × ');
-const presets = {
-  basic:{width:100,depth:70,height:35,radius:4,lid:'flush',columns:1,rows:1,board:'none'},
-  tray:{width:120,depth:80,height:22,radius:5,lid:'none',columns:3,rows:2,board:'none'},
-  jewelry:{width:100,depth:75,height:32,radius:6,lid:'flush',columns:1,rows:1,board:'none'},
-  electronics:{width:90,depth:65,height:30,radius:3,lid:'overlap',columns:1,rows:1,board:'none'}
-};
 let wasm, renderer, scene, camera, controls, model;
 let frame = 0;
 let initialViewReady = false;
-let mode = 'side';
+let mode = 'closed';
 let meshes = [];
 let restoredLogo, logoBitmap, logoName = '', logoVersion = 0;
 let logoLoading = false;
@@ -38,12 +32,16 @@ let rebuild = 0;
 let dirty=false;
 const edit=()=>{dirty=true;update();};
 const cutEditor = mountCutEditor({getParameters:parameters,update:edit,render});
-const wizard=mountWizard(form,{select:applyScenario,restore(data){restoreConfiguration(data);update();}});
+const panel=mountBoxPanel(form,{select:applyScenario,restore(data){restoreConfiguration(data);update();}});
 
 function showStatus(message, error = false) {
   status.textContent = message;
   status.toggleAttribute('data-error',error);
   $('box-review-status').textContent=message;
+  $('box-color-status').textContent=error||!model?'':$('lid').value==='tambour'?
+    '0 смен нити при раздельной печати. Корпус — жёсткий пластик, шторка — TPU.':
+    '0 смен цвета на деталь при раздельной печати. Цвета 3MF отличаются по деталям.';
+
   for(const button of form.querySelectorAll('[data-box-action]')) button.disabled=$(button.dataset.boxAction).disabled;
 }
 
@@ -54,7 +52,11 @@ function parameters() {
     values[id] = $(id).valueAsNumber || (id === 'sides' ? Number($(id).value) : 0);
   }
   if (values.shape === 'circle') values.depth = values.width;
-  if(values.corner==='square') values.radius=0;
+  if(values.shape==='rounded'){
+    values.shape='rectangle';
+    values.corner='round';
+    values.radius=Math.max(.5,values.radius);
+  }else if(values.shape==='rectangle') values.radius=0;
   values.insert = $('insert').value==='yes';
   values.tray = ['tray','tools'].includes(values.preset);
   if(values.preset==='packaging'){
@@ -77,17 +79,18 @@ function updateFields() {
   $('box-cut-panel').toggleAttribute('inert',packaging);
   $('box-cut-panel').classList.toggle('box-na',packaging);
   $('grid-field').hidden=selected!=='tray';
-  $('corner-field').hidden=shape!=='rectangle'||packaging||['slide','tambour'].includes(lid);
+  const straightOnly=packaging||['slide','tambour'].includes(lid);
+  for(const option of $('shape').options) option.disabled=straightOnly&&option.value!=='rectangle';
+  $('radius-field').hidden=shape!=='rounded'||straightOnly;
+  $('sides-field').hidden=true;
   $('box-fold-hint').hidden=!packaging;
   $('box-hinge-hint').hidden=packaging||lid!=='hinge';
   $('box-tambour-hint').hidden=packaging||lid!=='tambour';
   const placement=$('cut-placement');
   if(packaging&&placement.getAttribute('aria-pressed')==='true') placement.click();
-  placement.disabled=packaging||!renderer;
+  placement.disabled=packaging||!renderer||mode==='side';
   $('board-settings').hidden = !board;
   $('esp-settings').hidden = !board || $('board').value !== 'esp';
-  $('radius-field').hidden = shape !== 'rectangle'||$('corner').value==='square'||packaging;
-  $('sides-field').hidden = shape !== 'polygon';
   $('depth-field').hidden = shape === 'circle';
   $('width-label').textContent = shape === 'circle' ? 'Диаметр, мм' : 'Ширина, мм';
   $('lid-settings').hidden = packaging||lid==='none';
@@ -96,9 +99,11 @@ function updateFields() {
   $('slide-hint').hidden = lid !== 'slide';
   cutEditor.updateForm(parameters());
   for (const field of form.querySelectorAll('input,select')) {
-    const hidden=field.closest('[hidden]:not([data-box-step])');
+    const hidden=field.closest('[hidden]:not([role=tabpanel])');
     field.disabled=Boolean(hidden)||(packaging&&['lid','shape','skin','material','columns','rows'].includes(field.id));
   }
+  $('shape').disabled=packaging;
+  panel.reflectProfile();
   $('clear-logo').hidden = !(logoBitmap || restoredLogo);
   for (const button of form.querySelectorAll('[data-gap]')) {
     button.setAttribute('aria-pressed',String(Number($('gap').value) === Number(button.dataset.gap)));
@@ -182,22 +187,34 @@ function fitCamera() {
   render();
 }
 
-const displayParts=()=>mode==='side'?model.parts:model.assembledParts??model.parts;
+const displayParts=()=>mode==='side'?model.parts:
+  mode==='open'?(model.openedParts??model.assembledParts??model.parts):(model.assembledParts??model.parts);
+
+const faceDown=(part,p)=>part.name==='lid.stl'&&part.bounds.min[2]<-.04&&
+  !p.text&&!logoBitmap&&!restoredLogo;
+const printZ=(part,p)=>faceDown(part,p)?part.bounds.max[2]:-part.bounds.min[2];
 
 function layout() {
   if (!model || !renderer) return;
+  const p=parameters();
   let nextX = 0;
   meshes.forEach((mesh,i) => {
     const part = displayParts()[i];
+    mesh.rotation.x=mode==='side'&&faceDown(part,p)?Math.PI:0;
     if (mode === 'side') {
-      mesh.position.set(nextX-part.bounds.min[0],0,-part.bounds.min[2]);
+      mesh.position.set(nextX-part.bounds.min[0],0,printZ(part,p));
       nextX += part.bounds.max[0]-part.bounds.min[0]+12;
     } else {
-      mesh.position.set(0,0,part.seat);
+      mesh.position.set(0,0,part.seat+(mode==='open'&&!model.openedParts&&part.name==='lid.stl'?35:0));
     }
   });
   if (mode === 'side') for (const mesh of meshes) mesh.position.x -= (nextX-12)/2;
-  renderer.clippingPlanes = mode === 'section' ? [new THREE.Plane(new THREE.Vector3(0,1,0),0)] : [];
+  for(const mesh of meshes){
+    mesh.material.transparent=mode==='section';
+    mesh.material.opacity=mode==='section'?.35:1;
+    mesh.material.depthWrite=mode!=='section';
+  }
+  $('cut-placement').disabled=mode==='side'||parameters().preset==='packaging';
   for (const button of modeButtons) button.setAttribute('aria-pressed',String(button.dataset.view === mode));
   cutEditor.showModel(model,meshes,mode,parameters());
   render();
@@ -242,7 +259,7 @@ function renderModel() {
     mesh.geometry.dispose();
     mesh.material.dispose();
   }
-  meshes = displayParts().map((part,i) => {
+  meshes = model?displayParts().map((part,i) => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
     geometry.computeVertexNormals();
@@ -252,7 +269,8 @@ function renderModel() {
     const mesh = new THREE.Mesh(geometry,material);
     scene.add(mesh);
     return mesh;
-  });
+  }):[];
+  if(!model){cutEditor.showModel(undefined,[],mode,parameters());render();return;}
   layout();
   if (!initialViewReady) {
     fitCamera();
@@ -295,7 +313,7 @@ function update() {
       const p = parameters();
       if(dirty){
         dirty=false;
-        wizard.save(getConfiguration(),option('preset')+' · '+mm([p.width,p.depth,p.height])+' мм');
+        panel.save(getConfiguration(),option('preset')+' · '+mm([p.width,p.depth,p.height])+' мм');
       }
       model = buildBox(wasm,p,reliefPolygons(p));
       renderModel();
@@ -311,13 +329,17 @@ function update() {
       showStatus(statusText(model,p) + (renderer ? '' : ' · 3D-сцена недоступна на этом устройстве'));
     } catch (error) {
       model = undefined;
+      renderModel();
       showStatus(error.message || 'Не удалось построить модель.',true);
     }
   });
 }
 
 function binarySTL(part) {
-  const triangles = part.positions.length/9;
+  const p=parameters();
+  const triangles=part.positions.length/9;
+  const flip=faceDown(part,p);
+  const position=(value,axis)=>axis===2?(flip?-value:value)+printZ(part,p):axis===1&&flip?-value:value;
   const bytes = new ArrayBuffer(84+triangles*50);
   const out = new DataView(bytes);
   out.setUint32(80,triangles,true);
@@ -328,9 +350,9 @@ function binarySTL(part) {
     b.fromArray(part.positions,src+3).sub(a);
     c.fromArray(part.positions,src+6).sub(a);
     normal.crossVectors(b,c).normalize();
-    for (const [j,coordinate] of normal.toArray().entries()) out.setFloat32(dest+j*4,coordinate,true);
+    for (const [j,coordinate] of normal.toArray().entries()) out.setFloat32(dest+j*4,flip&&j!==0?-coordinate:coordinate,true);
     for (let j=0;j<9;j++) {
-      const value = part.positions[src+j]-(j%3 === 2 ? part.bounds.min[2] : 0);
+      const value=position(part.positions[src+j],j%3);
       out.setFloat32(dest+12+j*4,value,true);
     }
   }
@@ -398,10 +420,11 @@ function applyScenario(id){
 
 function applyPreset() {
   const id=$('preset').value;
-  const preset=scenarios[id]?.values??presets[id];
+  const preset=profiles[id].values;
   const defaults={shape:'rectangle',corner:'round',wall:2.4,skin:2.4,gap:.25,lip:5,
     columns:1,rows:1,board:'none',grid:'custom',insert:'no'};
   for (const [key,value] of Object.entries({...defaults,...preset})) $(key).value=value;
+  if(preset.radius>0) $('shape').value='rounded';
   if($('lid').value==='tambour') $('corner').value='square';
   cutEditor.restore(id==='electronics'?[
     {preset:'usbC',side:'front',offset:-20,z:13,width:9,height:3.2,n:1,m:1,step:8},
@@ -411,16 +434,42 @@ function applyPreset() {
   edit();
 }
 
+$('apply-item-size').addEventListener('click',()=>{
+  const sizes=['width','depth','height'].map(dimension=>$('item-'+dimension));
+  const clearance=$('item-clearance');
+  const message=$('item-size-status');
+  const dimensions=['width','depth','height'];
+  const values=sizes.map(field=>field.valueAsNumber+2*clearance.valueAsNumber);
+  if([...sizes,clearance].some(field=>!field.checkValidity()||!Number.isFinite(field.valueAsNumber)) ||
+      values.some((value,i)=>value<Number($(dimensions[i]).min)||value>Number($(dimensions[i]).max))){
+    message.textContent='Проверьте размеры предмета и запас. Результат должен помещаться в диапазоны корпуса.';
+    return;
+  }
+  const shape=$('shape').value;
+  const scale=shape==='oval'?Math.SQRT2:shape==='polygon'?1.5:1;
+  values[0]*=scale;
+  values[1]*=scale;
+  if(shape==='circle') values[0]=Math.max(values[0],values[1])*Math.SQRT2;
+  if(values[0]>240||values[1]>240){
+    message.textContent='Предмет с запасом не помещается в выбранную форму. Выберите более широкую форму или уменьшите запас.';
+    return;
+  }
+  dimensions.forEach((dimension,i)=>{$(dimension).value=Number(values[i].toFixed(2));});
+  $('grid').value='custom';
+  message.textContent='Внутренние размеры обновлены с учётом формы корпуса.';
+  edit();
+});
+
 form.addEventListener('submit',event => event.preventDefault());
 form.addEventListener('input',event => {
-  if (['preset','relief-logo','cut-preset','cut-surface'].includes(event.target.id)) return;
+  if (['preset','relief-logo','cut-preset','cut-surface','item-width','item-depth','item-height','item-clearance'].includes(event.target.id)) return;
   if(event.target===$('grid')&&$('grid').value!=='custom'){
     const [x,y]=$('grid').value.split('x').map(Number);
     for(const [id,n] of [['width',x],['depth',y]]) $(id).value=(42*n-.4-2*Number($('wall').value)).toFixed(1);
   }else if(['width','depth','wall'].includes(event.target.id)) $('grid').value='custom';
+  if (event.target === $('shape') && $('shape').value==='rounded' && Number($('radius').value)<.5) $('radius').value='4';
   if (event.target === $('lid') && ['slide','tambour'].includes($('lid').value)) {
     $('shape').value = 'rectangle';
-    $('radius').value = '0';
     $('corner').value='square';
   }
   edit();
@@ -432,7 +481,7 @@ for (const button of form.querySelectorAll('[data-gap]')) button.addEventListene
 });
 for (const button of modeButtons) button.addEventListener('click',() => {
   mode = button.dataset.view;
-  if(model?.assembledParts) renderModel();
+  if(model?.assembledParts||model?.openedParts) renderModel();
   else layout();
 });
 resetCameraButton.addEventListener('click',() => {
@@ -490,6 +539,7 @@ try {
 
 function getConfiguration(){
   return {
+    panelVersion:2,
     ...Object.fromEntries([...form.querySelectorAll('input[id],select[id]')]
       .filter(field=>field.type!=='file').map(field=>[field.id,field.type==='checkbox'?field.checked:field.value])),
     cuts:parameters().cuts,logo:reliefMask(parameters(),true),logoName
@@ -509,6 +559,8 @@ function restoreConfiguration(data){
       field.value=field.maxLength>0?value.slice(0,field.maxLength):value;
     }
   }
+  if(!data.panelVersion&&data.shape==='rectangle'&&data.corner!=='square'&&Number(data.radius)>0&& !['slide','tambour'].includes(data.lid)&&data.preset!=='packaging') $('shape').value='rounded';
+  if(['slide','tambour'].includes($('lid').value)) $('shape').value='rectangle';
   if(!Object.hasOwn(data,'insert')&&data.preset==='jewelry') $('insert').value='yes';
   if(typeof data.logo==='string'&&/^[01]{10240}$/.test(data.logo)){
     restoredLogo=data.logo;
@@ -531,7 +583,8 @@ $('box-3mf').addEventListener('click',async ()=>{
       const {min,max}=part.bounds;
       const x=left-min[0];
       left+=max[0]-min[0]+5;
-      const positions=part.positions.map((value,i)=>value+[x,0,-min[2]][i%3]);
+      const p=parameters(),flip=faceDown(part,p);
+      const positions=part.positions.map((value,i)=>[value+x,flip?-value:value,(flip?-value:value)+printZ(part,p)][i%3]);
       return {positions,name:part.name,color:['#45564d','#dbb65a','#e8d6a2'][index]};
     });
     download(await color3MF(parts,parts.map(()=>1)),'dexel-box.3mf');

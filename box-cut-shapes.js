@@ -3,8 +3,8 @@ export const surfaceNames = {
 };
 
 export const cutPresets = {
-  circle:{label:'Круг',shape:'circle',width:8,height:8},
-  rectangle:{label:'Прямоугольник',shape:'rectangle',width:10,height:6},
+  circle:{label:'Круглое Ø',shape:'circle',width:8,height:8},
+  rectangle:{label:'Прямоугольное',shape:'rectangle',width:10,height:6},
   usbC:{label:'USB Type-C',shape:'oval',width:9,height:3.2},
   microUSB:{label:'Micro-USB',shape:'micro',width:8,height:3.5},
   jack:{label:'DC Jack 5.5×2.1',shape:'circle',width:8,height:8},

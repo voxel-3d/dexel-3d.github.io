@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://dexel3d.ru/box-generator.html">
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
-  <link rel="stylesheet" href="./box-generator.css?v=box-wizard-1">
+  <link rel="stylesheet" href="./box-generator.css?v=box-panel-1">
   <script type="importmap">
     {"imports":{
       "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -17,7 +17,7 @@
     }}
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script src="./box-generator.js?v=box-wizard-1" type="module"></script>
+  <script src="./box-generator.js?v=box-panel-1" type="module"></script>
 </head>
 <body class="box-cad">
   <header class="cad-header">
@@ -27,67 +27,42 @@
   </header>
   <main class="cad-layout">
     <form class="cad-settings" id="cad-form" aria-label="Параметры модели">
-      <div class="box-wizard-head">
+      <div class="box-panel-head">
         <h1>Генератор коробок для 3D-печати</h1>
         <button id="box-help" type="button" aria-label="Справка по размерам и зазорам" aria-haspopup="dialog">?</button>
       </div>
-      <p class="box-wizard-subtitle">Коробки, лотки и корпуса для электроники — STL и 3MF бесплатно</p>
-      <nav id="box-steps" aria-label="Шаги настройки">
-        <button type="button" data-step-link="1" aria-label="1. Сценарий">1</button>
-        <button type="button" data-step-link="2" aria-label="2. Габариты и форма">2</button>
-        <button type="button" data-step-link="3" aria-label="3. Крышка и закрывание">3</button>
-        <button type="button" data-step-link="4" aria-label="4. Внутреннее устройство и отверстия">4</button>
-        <button type="button" data-step-link="5" aria-label="5. Проверка и экспорт">5</button>
-      </nav>
-      <h2 id="box-step-title" tabindex="-1">Что будете хранить?</h2>
-      <section data-box-step="1">
-        <div id="box-scenarios"></div>
-        <div class="box-wizard-shortcuts">
-          <button type="button" id="box-resume" hidden></button>
-          <button type="button" id="box-expert">Пропустить — сразу к настройкам</button>
-        </div>
-      </section>
-      <button type="button" id="box-wizard-return" hidden>Вернуться к мастеру</button>
-      <fieldset data-box-step="expert" hidden>
+      <p class="box-panel-subtitle">Коробки, лотки и корпуса для электроники — STL и 3MF бесплатно</p>
+      <div id="box-profiles" class="cad-buttons" role="group" aria-label="Инженерные профили"></div>
+      <div class="cad-tabs" role="tablist" aria-label="Настройки коробки">
+        <button id="box-tab-form" type="button" role="tab" aria-controls="box-panel-form" aria-selected="true">1. Форма и размеры</button>
+        <button id="box-tab-build" type="button" role="tab" aria-controls="box-panel-build" aria-selected="false">2. Крышка и стенки</button>
+        <button id="box-tab-export" type="button" role="tab" aria-controls="box-panel-export" aria-selected="false">3. Экспорт и печать</button>
+      </div>
+      <section id="box-panel-form" role="tabpanel" aria-labelledby="box-tab-form">
+      <fieldset>
         <legend>Шаблон</legend>        <label for="preset">Быстрые шаблоны</label>
         <select id="preset">
           <option value="tambour">Коробка со шторкой</option>
           <option value="tools">Мелочи и инструменты</option>
           <option value="packaging">Упаковка PETG</option>
+          <option value="slide">Пенал</option>
           <option value="basic">Обычная коробка</option>
           <option value="tray">Лоток-органайзер</option>
           <option value="jewelry">Шкатулка со вкладышем</option>
           <option value="electronics">Корпус для электроники</option>
         </select>
       </fieldset>
-      <fieldset data-box-step="4" id="board-panel" hidden>
-        <legend>Внутреннее оснащение</legend>
-        <label for="insert" id="insert-field">Ложемент<select id="insert"><option value="no">Без ложемента</option><option value="yes">Съёмный ложемент</option></select></label>
-        <div id="board-settings" hidden>
-          <label for="board">Монтажные стойки для платы</label>
-          <select id="board">
-            <option value="none">Без платы</option>
-            <option value="uno">Arduino Uno R3</option>
-            <option value="esp">ESP32 (свой шаг отверстий)</option>
-            <option value="pi">Raspberry Pi (58 × 49 мм)</option>
-          </select>
-          <div class="cad-fields" id="esp-settings" hidden>
-            <label>Шаг по ширине, мм<input id="pitchX" type="number" value="44" min="5" max="200" step="any"></label>
-            <label>Шаг по глубине, мм<input id="pitchY" type="number" value="22" min="5" max="200" step="any"></label>
-          </div>
-          <p>Перед печатью сверьте расположение отверстий с вашей платой. Для ESP32 измерьте расстояния между центрами.</p>
-        </div>
-      </fieldset>
-      <fieldset data-box-step="2" hidden>
+      <fieldset>
         <legend>Форма и внутренние размеры</legend>
         <label for="shape">Форма</label>
         <select id="shape">
           <option value="rectangle">Прямоугольник</option>
+          <option value="rounded">Скруглённый прямоугольник</option>
           <option value="circle">Круг</option>
-          <option value="oval">Овал</option>
-          <option value="polygon">Многогранник</option>
+          <option value="oval">Овал / Капсула</option>
+          <option value="polygon">Шестиугольник</option>
         </select>
-        <label id="corner-field">Углы<select id="corner"><option value="round">Скруглённые</option><option value="square">Прямые</option><option value="chamfer">Фаска</option></select></label>
+        <select id="corner" hidden aria-hidden="true"><option value="round">Скругление</option><option value="square">Прямые</option><option value="chamfer">Фаска</option></select>
         <label id="grid-field" hidden>Gridfinity, шаг 42 мм<select id="grid">
           <option value="custom">Свой размер</option><option value="1x1">1 × 1</option><option value="2x1">2 × 1</option>
           <option value="2x2">2 × 2</option><option value="3x2">3 × 2</option><option value="3x3">3 × 3</option>
@@ -103,7 +78,21 @@
           <label>Материал<select id="material"><option>PETG</option><option>PLA</option></select></label>
         </div>
       </fieldset>
-      <fieldset data-box-step="3" hidden>
+      <details class="cad-item-size" id="box-object-sizing">
+        <summary>Рассчитать от размеров предмета</summary>
+        <div class="cad-fields">
+          <label>Ширина предмета, мм<input id="item-width" type="number" value="90" min="1" step="any"></label>
+          <label>Глубина предмета, мм<input id="item-depth" type="number" value="60" min="1" step="any"></label>
+          <label>Высота предмета, мм<input id="item-height" type="number" value="30" min="1" step="any"></label>
+          <label>Запас на сторону, мм<input id="item-clearance" type="number" value="1" min="0" max="25" step=".1"></label>
+        </div>
+        <button type="button" id="apply-item-size">Применить размеры</button>
+        <p id="item-size-status" role="status"></p>
+      </details>
+      <button type="button" id="box-resume" hidden></button>
+      </section>
+      <section id="box-panel-build" role="tabpanel" aria-labelledby="box-tab-build" hidden>
+      <fieldset>
         <legend>Крышка и посадка</legend>
         <label for="lid">Тип крышки</label>
         <select id="lid">
@@ -136,7 +125,25 @@
           <p id="slide-hint" hidden>Крышка выдвигается вперёд по прямым пазам. Подходит для прямоугольника без скругления.</p>
         </div>
       </fieldset>
-      <fieldset data-box-step="4" hidden>
+      <fieldset id="board-panel">
+        <legend>Внутреннее оснащение</legend>
+        <label for="insert" id="insert-field">Ложемент<select id="insert"><option value="no">Без ложемента</option><option value="yes">Съёмный ложемент</option></select></label>
+        <div id="board-settings" hidden>
+          <label for="board">Монтажные стойки для платы</label>
+          <select id="board">
+            <option value="none">Без платы</option>
+            <option value="uno">Arduino Uno R3</option>
+            <option value="esp">ESP32 (свой шаг отверстий)</option>
+            <option value="pi">Raspberry Pi (58 × 49 мм)</option>
+          </select>
+          <div class="cad-fields" id="esp-settings" hidden>
+            <label>Шаг по ширине, мм<input id="pitchX" type="number" value="44" min="5" max="200" step="any"></label>
+            <label>Шаг по глубине, мм<input id="pitchY" type="number" value="22" min="5" max="200" step="any"></label>
+          </div>
+          <p>Перед печатью сверьте расположение отверстий с вашей платой. Для ESP32 измерьте расстояния между центрами.</p>
+        </div>
+      </fieldset>
+      <fieldset>
         <legend>Ячейки и рельеф крышки</legend>
         <div class="cad-fields" id="cell-fields">
           <label>Ячеек по ширине<input id="columns" type="number" min="1" max="6" step="1" value="1" required></label>
@@ -149,7 +156,7 @@
           <p>Чёрные участки логотипа становятся рельефом. Загруженный логотип заменяет текст.</p>
         </div>
       </fieldset>
-      <fieldset data-box-step="4" id="box-cut-panel" hidden>
+      <fieldset id="box-cut-panel">
         <legend>Отверстия и вырезы</legend>
         <div class="cad-fields">
           <label>Стенка на чертеже<select id="cut-surface"></select></label>
@@ -164,11 +171,12 @@
         <div id="cuts"></div>
         <p>Потяните вырез на чертеже или за золотой контур в 3D. X — от середины, Y — от стола на стенке или от середины на крышке и дне.</p>
       </fieldset>
-      <section class="box-review" data-box-step="5" hidden>
+      </section>
+      <section class="box-review" id="box-panel-export" role="tabpanel" aria-labelledby="box-tab-export" hidden>
         <output id="box-review-status" aria-live="polite"></output>
+        <p id="box-color-status"></p>
         <p>Оценка времени использует расход 3,5 мм³/с для сплошного объёма. Точное время зависит от профиля слайсера.</p>
         <div class="cad-buttons">
-          <button type="button" data-box-action="box-view-closed">В сборе</button>
           <button type="button" data-box-action="box-view-side">Раскладка для печати</button>
         </div>
         <div class="cad-buttons">
@@ -178,16 +186,13 @@
           <button type="button" data-box-action="box-order">Заказать печать в DEXEL 3D</button>
         </div>
       </section>
-      <div class="cad-buttons" id="box-nav">
-        <button type="button" id="box-previous" disabled>← Назад</button>
-        <button type="button" id="box-next">Далее →</button>
-      </div>
     </form>
     <section class="cad-scene" aria-label="Трёхмерная сцена">
       <div class="cad-view cad-buttons" role="group" aria-label="Режим просмотра">
-        <button type="button" id="box-view-side" data-view="side" aria-pressed="true">Рядом</button>
-        <button type="button" id="box-view-closed" data-view="closed" aria-pressed="false">Закрыта</button>
-        <button type="button" data-view="section" aria-pressed="false">Разрез</button>
+        <button type="button" id="box-view-side" data-view="side" aria-pressed="false">На стол печати</button>
+        <button type="button" id="box-view-closed" data-view="closed" aria-pressed="true">Закрыта</button>
+        <button type="button" data-view="open" aria-pressed="false">Открыта</button>
+        <button type="button" data-view="section" aria-pressed="false">Разрез / Прозрачность</button>
         <button type="button" id="cut-placement" aria-pressed="false" disabled>Клик по стенке — поставить вырез</button>
         <button class="cad-reset" type="button" id="reset-camera" disabled>Сбросить вид</button>
       </div>
