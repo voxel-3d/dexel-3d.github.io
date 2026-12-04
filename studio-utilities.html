@@ -3,14 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Калькулятор G-code, трафареты и костеры | DEXEL 3D</title>
-  <meta name="description" content="Оцените стоимость 3D-печати по весу и G-code, настройте именной шеврон и скачайте макеты брелока-госномера или трафарета.">
+  <title>Калькулятор G-code | DEXEL 3D</title>
+  <meta name="description" content="Оцените стоимость 3D-печати по весу пластика и времени из G-code.">
   <link rel="canonical" href="https://dexel3d.ru/studio-utilities.html">
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
   <link rel="stylesheet" href="site-header.css?v=1">
-  <link rel="stylesheet" href="studio-tools.css?v=cad-1">
-  <script type="module" src="studio-tools.js?v=cad-1"></script>
+  <link rel="stylesheet" href="studio-tools.css?v=stencil-1">
+  <script>
+    if (location.hash === '#stencils') location.replace('stencil-generator.html' + (location.search || '?mode=stencil'));
+  </script>
+  <script type="module"  src="studio-tools.js?v=stencil-1"></script>
 </head>
 <body class="studio-tools-page">
   <a class="skip" href="#main">К содержимому</a>
@@ -22,7 +25,7 @@
   </header>
   <main id="main" class="wrap studio-section">
     <a class="studio-index-link" href="tools.html">← Все инструменты</a>
-    <h1>Калькулятор G-code, трафареты и костеры</h1>
+    <h1>Калькулятор G-code</h1>
     <div class="studio-utilities">
       <section class="studio-card" id="print-calculator">
         <h2>Калькулятор G-code</h2>
@@ -38,16 +41,6 @@
           <output id="gcode-result" aria-live="polite"></output>
         </form>
         <a href="./#calculator-title">Калькулятор заказа →</a>
-      </section>
-      <section class="studio-card" id="stencils">
-        <h2>Трафареты и костеры</h2>
-        <form class="studio-form" data-drawing="stencil">
-          <label>Вид макета<select name="mode"><option value="stencil">Трафарет</option><option value="round">Круглый костер</option><option value="square">Квадратный костер</option></select></label>
-          <label>Надпись<input name="label" maxlength="18" value="DEXEL 3D" required></label>
-          <label>Высота / диаметр, мм<input name="height" type="number" min="20" max="200" value="40" required></label>
-          <div class="studio-drawing"></div>
-          <button class="button button-outline" type="submit">Скачать SVG</button>
-        </form>
       </section>
     </div>
   </main>

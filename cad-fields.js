@@ -1,3 +1,4 @@
+import {stencilFields} from './stencil-fields.js';
 import {qrFields} from './qr-fields.js';
 import {chevronFields} from './chevron-fields.js';
 
@@ -45,6 +46,7 @@ export const editors = {
       swatch('ink','Символы','#161719',customPalette)]
   ],
   qr:qrFields,
+  stencil:stencilFields,
   lithophane:[
     ['Изображение и сетка','<label>Файл PNG, JPG или SVG<input id="image" type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"></label>',
       '<small>Экспорт использует выбранную сетку. Ссылка хранит миниатюру до 72 × 72: для восстановления исходной детализации загрузите оригинал.</small>',

@@ -11,7 +11,9 @@
   <link rel="stylesheet" href="site-header.css?v=1">
   <link rel="stylesheet" href="studio-tools.css?v=showcase-1">
   <script>
-    if (location.hash === '#print-calculator' || location.hash === '#stencils' || new URLSearchParams(location.search).has('cfg')) {
+    if (location.hash === '#stencils') {
+      location.replace('stencil-generator.html' + (location.search || '?mode=stencil'));
+    } else if (location.hash === '#print-calculator' || new URLSearchParams(location.search).has('cfg')) {
       location.replace('studio-utilities.html' + location.search + location.hash);
     }
   </script>
@@ -65,10 +67,10 @@
         <a href="keychain-generator.html">Открыть генератор →</a>
       </article>
       <article class="studio-card">
-        <div class="studio-art"><img src="assets/tools/stencils.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">SVG</span></div>
-        <h2>Трафареты и костеры</h2>
-        <ul><li>Текст или подставка под кружку</li><li>Настраиваемая форма и экспорт SVG</li></ul>
-        <a href="studio-utilities.html#stencils">Открыть генератор →</a>
+        <div class="studio-art"><img src="assets/tools/stencils.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">STL / 3MF / SVG</span></div>
+        <h2>Трафареты и костеры 3D</h2>
+        <ul><li>Трафареты с перемычками и узорные костеры</li><li>Экспорт 3D-моделей и векторного SVG</li></ul>
+        <a href="stencil-generator.html">Открыть генератор →</a>
       </article>
     </div>
   </main>

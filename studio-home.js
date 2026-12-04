@@ -58,7 +58,7 @@
         const prepared = {file,summary:order.description};
         const brief = document.getElementById('brief-form');
         brief.dispatchEvent(new CustomEvent('voxel:prepare-stl',{detail:prepared}));
-        if ([1,2,5,10].includes(order.quantity)) {
+        if ([1,2,4,5,6,10].includes(order.quantity)) {
           const quantity=document.getElementById('qty');
           quantity.value=order.quantity;
           quantity.dispatchEvent(new Event('input',{bubbles:true}));

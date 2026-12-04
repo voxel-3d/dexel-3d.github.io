@@ -46,49 +46,10 @@ import {linkButton,readConfiguration} from './project-link.js';
     }
   });
 
-  function svgNode(name, attrs, value) {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
-    for (const [key, val] of Object.entries(attrs)) node.setAttribute(key, val);
-    if (value) node.textContent = value;
-    return node;
-  }
-  for (const form of document.querySelectorAll('[data-drawing]')) {
-    const target = form.querySelector('.studio-drawing');
-    function draw() {
-      const data = new FormData(form);
-      const label = String(data.get('label')).trim().toUpperCase();
-      const mode=data.get('mode');
-      const height = Math.max(20, Math.min(200, Number(data.get('height')) || 40));
-      const width = mode==='stencil' ? Math.max(100,label.length*22) : height;
-      const svg = svgNode('svg', { viewBox: '0 0 ' + width + ' ' + height, width: width + 'mm', height: height + 'mm', role: 'img', 'aria-label': mode==='stencil' ? 'Макет трафарета' : 'Макет костера' });
-      const rect = svgNode('rect', { x: 1, y: 1, width: width - 2, height: height - 2, rx: 3, fill: '#fff', stroke: '#171916' });
-      const textStyle = { fill: '#171916', 'text-anchor': 'middle', 'font-family': 'sans-serif', 'font-weight': 800 };
-      if (mode==='round') svg.append(svgNode('circle',{cx:width/2,cy:height/2,r:width/2-1,fill:'#fff',stroke:'#171916'}));
-      else svg.append(rect);
-      const size = Math.min(height*.65,(width-10)/Math.max(1,label.length));
-      svg.append(svgNode('text',{...textStyle,x:width/2,y:height/2+size*.35,'font-size':size},label));
-      if (mode==='stencil') {
-        for (const offset of [-.16,.14]) svg.append(svgNode('rect',{x:2,y:height/2+size*offset,width:width-4,height:Math.max(.8,size*.06),fill:'#fff'}));
-      }
-      target.replaceChildren(svg);
-      return svg;
-    }
-    form.addEventListener('input', draw);
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      const blob = new Blob([new XMLSerializer().serializeToString(draw())], { type: 'image/svg+xml' });
-      const url = URL.createObjectURL(blob);
-      const download = document.createElement('a');
-      download.href = url;
-      download.download = form.elements.mode.value==='stencil' ? 'dexel-stencil.svg' : 'dexel-coaster.svg';
-      download.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
-    draw();
-  }
-  const forms = {calculator,stencil:document.querySelector('[data-drawing]')};
+  const forms = {calculator};
   try {
     const data=await readConfiguration();
+    if (data?.tool==='stencil') { location.replace('stencil-generator.html'+location.search);return; }
     if (Object.hasOwn(forms,data?.tool)) {
       const current=forms[data.tool];
       for (const key of Object.keys(data.values||{})) {

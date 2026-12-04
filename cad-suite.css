@@ -63,3 +63,9 @@ body.cad-suite { margin: 0; background:#141515; color:#f3f0e7; font: 16px system
 [data-generator=qr] #qr-info { color:#d5c9a8; font-size:.86rem; }
 [data-generator=qr] #qr-xray[aria-pressed=true] { background:var(--cad-gold); color:#181813; }
 [data-generator=qr] .suite-settings small { display:block; margin-top:.4rem; }
+[data-generator=stencil] .suite-camera { flex-wrap:wrap; gap:.4rem; }
+[data-generator=stencil] #stencil-info { color:#e4c57f; overflow-wrap:anywhere; }
+[data-generator=stencil] .bridge-active canvas { cursor:crosshair; }
+[data-generator=stencil] #bridge-toggle[aria-pressed=true] { background:var(--cad-gold); color:#181813; }
+[data-generator=stencil] #bridge-count { align-self:center; font-size:.8rem; }
+[data-generator=stencil] .suite-settings small { display:block; margin-top:.4rem; }
