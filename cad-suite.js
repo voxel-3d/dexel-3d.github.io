@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js?v=qr-vector-1';
-import {mountFields} from './cad-fields.js?v=holder-1';
-import {binarySTL,color3MF,download,triangleCount} from './cad-export.js?v=photo-mesh-1';
+import {mountFields} from './cad-fields.js?v=qr-kit-1';
+import {binarySTL,color3MF,download,triangleCount} from './cad-export.js?v=qr-kit-1';
 import {linkButton,readConfiguration} from './project-link.js';
 import {sendCADOrder} from './cad-order.js';
 import {stencilPalettes} from './stencil-fields.js';
@@ -128,6 +128,12 @@ function preview() {
   }).observe(host);
 }
 
+function qrParts(){
+  if(qrView==='print') return model.exportParts;
+  if(qrView==='exploded') return model.explodedParts??model.parts;
+  return model.parts;
+}
+
 function renderModel(parts) {
   if (group) {
     for (const mesh of group.children) {
@@ -170,7 +176,7 @@ function renderModel(parts) {
     refreshBacklight();
     if (qrMode) {
       const toggle=$('qr-xray');
-      const cavity=qrView==='print'?model.printCavity:model.cavity;
+      const cavity=model.cavities?model.cavities[qrView]:qrView==='print'?model.printCavity:model.cavity;
       toggle.disabled=!cavity;
       if (!cavity) cavityVisible=false;
       toggle.setAttribute('aria-pressed',String(cavityVisible));
@@ -244,7 +250,7 @@ function update() {
       model=result;
       config=p;
       const bedHint=stencilMode?arrangeBed(model,p):'';
-      renderModel(qrMode&&qrView==='print'?model.exportParts:model.parts);
+      renderModel(qrMode?qrParts():model.parts);
       const dimensions=box.getSize(new THREE.Vector3()).toArray().map(n=>format.format(n)).join(' × ');
       const density={PETG:1.27,PLA:1.24,ABS:1.04}[p.material];
       const mass=model.parts.reduce((sum,part)=>sum+part.volume,0)/1000*density;
@@ -254,9 +260,17 @@ function update() {
       show(dimensions+' мм · ≈ '+format.format(mass)+' г ('+p.material+', сплошной объём)'+stats+(renderer?'':' · 3D-просмотр недоступен'));
       if(qrMode) {
         $('export-stl').textContent=model.zip?'Скачать STL (ZIP)':'Скачать STL';
+        $('qr-view').querySelector('[value=exploded]').disabled=!model.kit;
+        if(!model.kit&&qrView==='exploded'){
+          $('qr-view').value=qrView='assembly';
+        }
+        const kit=model.kit;
+        const grams=volume=>precision.format(volume*density/1000)+' г';
         $('qr-info').textContent='Модуль QR: '+precision.format(model.pitch)+' мм · ECC '+model.ecc+
-          (config.mount==='stand'?' · Паз '+precision.format(config.base+.3)+' × 9 мм, наклон 12°':'')+
-          (model.cavity?' · NFC: пауза перед перекрытием на Z = 2,0 мм':'');
+          (kit?` · Корпус ≈ ${grams(kit.holderVolume)}, 0 смен · Вставка ≈ ${grams(kit.insertVolume)} × ${kit.count} · ${kit.changes===0?'0 смен цвета на вставках':'1 смена на Z = '+precision.format(config.insertThickness)+' мм при отдельной печати вставок'}`:'')+
+          (kit?.separateBed?' · Общая раскладка шире 260 мм. Печатайте детали раздельно.':'')+
+          (model.cavity?(kit?' · NFC: установка сзади после печати':' · NFC: пауза перед перекрытием на Z = 2,0 мм'):'')+
+          (model.captionWarning?' · '+model.captionWarning:'');
       }
       if(stencilMode) {
         $('stencil-info').textContent=model.warning||bedHint;
@@ -440,8 +454,7 @@ $('stencil-svg')?.addEventListener('click',()=>download(new Blob([model.svg],{ty
 $('qr-view')?.addEventListener('change',event=>{
   qrView=event.target.value;
   if(!model) return;
-  renderModel(qrView==='print'?model.exportParts:model.parts);
-  resetView();
+  renderModel(qrParts());
 });
 $('qr-xray')?.addEventListener('click',event=>{
   cavityVisible=!cavityVisible;
@@ -461,7 +474,7 @@ $('export-stl').addEventListener('click',async ()=>{
   }catch{feedback.textContent='Не удалось экспортировать STL.';}
 });
 $('export-3mf').addEventListener('click',async ()=>{
-  try { download(await color3MF(model.exportParts??model.parts),filename+'.3mf'); }
+  try { download(await color3MF(model.exportParts??model.parts,model.exportGroups),filename+'.3mf'); }
   catch { feedback.textContent='Не удалось создать 3MF. Попробуйте ещё раз.'; }
 });
 $('print-order').addEventListener('click',async ()=>{
@@ -567,6 +580,6 @@ try {
     badge=await import('./chevron-geometry.js');
   }
   if(stencilMode){stencil=await import('./stencil-geometry.js');enableBridges();}
-  if(qrMode) [qr,qrExport,qrContent]=await Promise.all([import('./qr-geometry.js'),import('./qr-export.js'),import('./qr-content.js')]);
+  if(qrMode) [qr,qrExport,qrContent]=await Promise.all([import('./qr-geometry.js?v=qr-kit-1'),import('./qr-export.js?v=qr-kit-1'),import('./qr-content.js')]);
   update();
 } catch { show('Не удалось загрузить CAD-движок. Обновите страницу.',true); }

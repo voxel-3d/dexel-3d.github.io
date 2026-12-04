@@ -105,9 +105,24 @@ export function designLayout(m,p,w,h,safe,logo){
   // Disconnect matrix corners that would otherwise meet in a zero-width vertical edge.
   const qr=m.inner(m.make(runs),.012);
   push(qr,p.ink,'Модули QR');
-  function label(value,w,h,cx,cy){
-    const paths=vectorText(value,w,h,cx,cy);
-    if(paths.length) push(m.intersect(m.make(paths),outside),p.ink,'Надписи');
+  let captionWarning='';
+  function label(value,w,h,cx,cy,caption=false){
+    const paths=vectorText(value,w,h,cx,cy,false,caption?{tracking:.8}:{});
+    if(!paths.length) return;
+    let letters=m.intersect(m.make(paths),outside);
+    if(caption){
+      const offset=(section,d)=>m.keep(section.offset(d,'Round',2,32));
+      // Open the contour at nozzle radius to detect features lost by a 0.4 mm pass.
+      const survives=section=>{
+        const core=offset(section,-.20);
+        return !core.isEmpty()&&m.subtract(section,offset(core,.20)).area()<section.area()*.025;
+      };
+      if(!survives(letters)){
+        letters=m.intersect(offset(letters,.07),outside);
+        if(!survives(letters)) captionWarning='Подпись: есть штрихи тоньше 0,4 мм. Сократите текст или увеличьте вставку.';
+      }
+    }
+    push(letters,p.ink,'Надписи');
   }
   const halfText=Math.min(h*.12,9);
   const textX=horizontal?(x+length/2+w/2)/2:0;
@@ -115,7 +130,7 @@ export function designLayout(m,p,w,h,safe,logo){
   const above=(y+length/2+h/2)/2, below=(y-length/2-h/2)/2;
   label(p.heading,!horizontal&&hasArt&&!central?avail*.66:avail,halfText,
     !horizontal&&hasArt&&!central?avail*.11:textX,horizontal?h*.23:above);
-  label(p.caption,avail,halfText*.63,textX,horizontal?-h*.23:below+(p.mount==='stand'?2:0));
+  label(p.caption,avail,halfText*.78,textX,horizontal?-h*.23:below,true);
   if(hasArt){
     const width=central?maxCenter*.73:Math.min(avail*(horizontal?.42:.22),h*.18);
     const cx=central?x:horizontal?textX:-avail*.36;
@@ -140,5 +155,5 @@ export function designLayout(m,p,w,h,safe,logo){
     });
     if(contours.length) push(m.intersect(m.sectionUnion(contours),region),p.logoColor,'Логотип');
   }
-  return {parts,pitch,ecc:code.ecc};
+  return {parts,pitch,ecc:code.ecc,captionWarning};
 }

@@ -1,4 +1,4 @@
-import {binarySTL,download} from './cad-export.js?v=photo-mesh-1';
+import {binarySTL,color3MF,download} from './cad-export.js?v=qr-kit-1';
 
 export function downloadSVG(graphic){
   download(new Blob([graphic.svg()],{type:'image/svg+xml;charset=utf-8'}),'dexel-qr.svg');
@@ -27,7 +27,10 @@ export async function downloadQRStl(model){
     return;
   }
   const zip=new window.JSZip();
-  zip.file('plaque.stl',await binarySTL([model.stl[0]]).arrayBuffer());
-  zip.file('stand.stl',await binarySTL([model.stl[1]]).arrayBuffer());
+  zip.file('holder.stl',await binarySTL(model.componentParts[0]).arrayBuffer());
+  for(const [index,part] of model.stl.slice(1).entries()){
+    zip.file('insert-'+(index+1)+'.stl',await binarySTL([part]).arrayBuffer());
+  }
+  zip.file('inserts-color.3mf',await (await color3MF(model.insertPrintParts,Array(model.kit.count).fill(2))).arrayBuffer());
   download(await zip.generateAsync({type:'blob',compression:'DEFLATE'}),'dexel-qr-stl.zip');
 }

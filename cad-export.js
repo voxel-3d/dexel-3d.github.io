@@ -30,7 +30,7 @@ export function binarySTL(parts) {
 const xmlEscapes={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'};
 const xmlName = name => name ? ' name="'+name.replace(/[&<>"']/g,char=>xmlEscapes[char])+'"' : '';
 
-export async function color3MF(parts) {
+export async function color3MF(parts, groups=[parts.length]) {
   const JSZip = window.JSZip;
   const colors = [...new Set(parts.map(part=>part.color))];
   const objects = parts.map(({positions,color,name,indices},i)=>{
@@ -60,11 +60,17 @@ export async function color3MF(parts) {
     return `<object id="${i+2}" type="model" pid="1" pindex="${colors.indexOf(color)}"${xmlName(name)}><mesh><vertices>${vertices.join('')}</vertices><triangles>${faces.join('')}</triangles></mesh></object>`;
   });
   const bases = colors.map((color,i)=>`<base name="Color ${i+1}" displaycolor="${color.toUpperCase()}"/>`).join('');
-  const components = parts.map((_,i)=>`<component objectid="${i+2}"/>`).join('');
+  let nextComponent=2;
+  const assemblies=groups.map((count,i)=>{
+    const id=parts.length+2+i;
+    const components=Array.from({length:count},()=>`<component objectid="${nextComponent++}"/>`).join('');
+    return {id,xml:`<object id="${id}" type="model"><components>${components}</components></object>`};
+  });
+  const items=assemblies.map(({id})=>`<item objectid="${id}"/>`).join('');
   const zip = new JSZip();
   zip.file('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>');
   zip.file('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>');
-  zip.file('3D/3dmodel.model',`<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="ru" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><basematerials id="1">${bases}</basematerials>${objects.join('')}<object id="${parts.length+2}" type="model"><components>${components}</components></object></resources><build><item objectid="${parts.length+2}"/></build></model>`);
+  zip.file('3D/3dmodel.model',`<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="ru" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><basematerials id="1">${bases}</basematerials>${objects.join('')}${assemblies.map(({xml})=>xml).join('')}</resources><build>${items}</build></model>`);
   return zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'model/3mf'});
 }
 

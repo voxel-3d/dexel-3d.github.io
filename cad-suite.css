@@ -92,6 +92,7 @@ body[data-generator=stencil] {
   [data-generator=stencil] .suite-settings { grid-row:3; border-top:1px solid var(--cad-border); padding:.6rem; }
   [data-generator=stencil] .suite-footer { grid-row:4; font-size:.79rem; }
 }
-[data-generator=qr] .suite-camera .suite-actions { align-items:center; }
+[data-generator=qr] .suite-camera .suite-actions { align-items:center; width:100%; }
+[data-generator=qr] .qr-view-label { order:1; margin-inline-start:auto; }
 .qr-view-label { display:flex; align-items:center; gap:.3rem; font-size:.86rem; }
 .qr-view-label select { min-width:0; max-width:100%; color:#f5e6ae; background:#252419; border:1px solid #8e7935; border-radius:6px; padding:.35rem .45rem; }

@@ -1,5 +1,5 @@
 import {stencilFields} from './stencil-fields.js';
-import {qrFields} from './qr-fields.js';
+import {qrFields} from './qr-fields.js?v=qr-kit-1';
 import {chevronFields} from './chevron-fields.js';
 
 const choice = (name,label,options,when) => ({name,label,type:'select',options,when});
