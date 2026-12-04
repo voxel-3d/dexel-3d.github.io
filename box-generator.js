@@ -1,9 +1,9 @@
-import {mountBoxMotion,lidPose} from './box-motion.js';
+import {mountBoxMotion,lidPose} from './box-motion.js?v=box-variants-1';
 import {mountBoxPanel,profiles} from './box-panel.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import ManifoldModule from 'manifold';
-import {buildBox} from './box-geometry.js?v=box-motion-1';
+import {buildBox} from './box-geometry.js?v=box-variants-1';
 import {cutPresets,surfaceNames} from './box-cut-shapes.js?v=box-panel-1';
 import {mountCutEditor} from './box-cut-editor.js?v=box-panel-1';
 
@@ -60,12 +60,44 @@ function showStatus(message, error = false) {
   for(const button of form.querySelectorAll('[data-box-action]')) button.disabled=$(button.dataset.boxAction).disabled;
 }
 
+const fits=[['standard','Стандартная с зазором'],['center','С центрирующим бортиком']];
+const lidVariants={
+  tambour:['Вид шторки', [['slats','Сегментная (ламели)'],['flex','Цельная с гибким шарниром'],['grip','С ручкой для сдвига']]],
+  hinge:['Тип петли',[['pin','Под штифт (Ø1.5–2 мм)'],['printed','Печатный шарнир'],['limit','С ограничителем угла']]],
+  slide:['Фиксация сдвига',[['free','Свободный ход'],['stop','Со стопором от выпадения']]],
+  snap:['Расположение защёлок',[['front','Спереди и сзади'],['sides','По бокам']]],
+  magnet:['Тип посадки магнитов',[['open','Гнёзда под круглые магниты'],['hidden','Скрытые карманы (пауза печати)']]],
+  flush:['Посадка',fits],overlap:['Посадка',fits]
+};
+const variantHints={
+  flex:'Цельное гибкое полотно из TPU проходит поворот за счёт собственной гибкости.',
+  grip:'Ручка у переднего края имеет высоту ламелей и проходит через паз.',
+  printed:'Напечатайте отдельную ось pin.stl и вставьте её в проушины.',
+  limit:'Упор ограничивает ход крышки в 3D до 95°.',
+  stop:'Выступ на крышке останавливается у внутренней поверхности передней стенки. Для сборки слегка отогните крышку.',
+  hidden:'Поставьте печать на паузу перед перекрытием внутренних карманов. Высоту паузы уточните в предпросмотре слайсера.'
+};
+function updateLidVariant(value=$('lid-variant').value){
+  const lid=$('lid').value,field=$('lid-variant-field'),select=$('lid-variant');
+  const definition=$('preset').value==='packaging'?undefined:lidVariants[lid];
+  field.hidden=!definition;
+  if(select.dataset.lid!==lid){
+    select.dataset.lid=lid;
+    select.replaceChildren(...(definition?.[1]??[]).map(([id,label])=>new Option(label,id)));
+  }
+  if([...select.options].some(option=>option.value===value)) select.value=value;
+  if(definition) $('lid-variant-label').textContent=definition[0];
+  const hint=$('lid-variant-hint');
+  hint.textContent=variantHints[select.value]??'';
+  hint.hidden=!definition||!hint.textContent;
+}
 function parameters() {
   const values = {};
   for (const id of ['preset','shape','lid','material','board','corner','grid']) values[id] = $(id).value;
   for (const id of ['width','depth','height','radius','sides','wall','skin','lip','gap','columns','rows','pitchX','pitchY','magnetDiameter','magnetDepth']) {
     values[id] = $(id).valueAsNumber || (id === 'sides' ? Number($(id).value) : 0);
   }
+  values.lidVariant=$('lid-variant-field').hidden?'':$('lid-variant').value;
   if (values.shape === 'circle') values.depth = values.width;
   if(values.shape==='rounded'){
     values.shape='rectangle';
@@ -84,7 +116,10 @@ function parameters() {
   return values;
 }
 
+const supportsGrid=shape=>shape==='rectangle'||shape==='rounded';
+
 function updateFields() {
+  updateLidVariant();
   const shape = $('shape').value;
   const lid = $('lid').value;
   const selected=$('preset').value;
@@ -93,13 +128,15 @@ function updateFields() {
   $('insert-field').hidden=packaging || board;
   $('box-cut-panel').toggleAttribute('inert',packaging);
   $('box-cut-panel').classList.toggle('box-na',packaging);
-  $('grid-field').hidden=selected!=='tray';
+  const showGrid=selected==='tray'&&supportsGrid(shape);
+  $('grid-field').hidden=!showGrid;
+  if(!showGrid) $('grid').value='custom';
   const straightOnly=packaging||['slide','tambour'].includes(lid);
   for(const option of $('shape').options) option.disabled=straightOnly&&option.value!=='rectangle';
   $('radius-field').hidden=shape!=='rounded'||straightOnly;
   $('sides-field').hidden=true;
   $('box-fold-hint').hidden=!packaging;
-  $('box-hinge-hint').hidden=packaging||lid!=='hinge';
+  $('box-hinge-hint').hidden=packaging||lid!=='hinge'||$('lid-variant').value==='printed';
   $('box-tambour-hint').hidden=packaging||lid!=='tambour';
   const placement=$('cut-placement');
   if(packaging&&placement.getAttribute('aria-pressed')==='true') placement.click();
@@ -353,7 +390,7 @@ function update() {
       }
       zipButton.disabled = exporting;
       orderButton.disabled = $('box-3mf').disabled = false;
-      showStatus(statusText(model,p) + (renderer ? '' : ' · 3D-сцена недоступна на этом устройстве'));
+      showStatus(statusText(model,p) + (model.contourFoot?' · Скругление не вмещает Gridfinity, опора повторяет контур.':'') + (renderer ? '' : ' · 3D-сцена недоступна на этом устройстве'));
     } catch (error) {
       model = undefined;
       renderModel();
@@ -451,6 +488,7 @@ function applyPreset() {
   const defaults={shape:'rectangle',corner:'round',wall:2.4,skin:2.4,gap:.25,lip:5,
     columns:1,rows:1,board:'none',grid:'custom',insert:'no'};
   for (const [key,value] of Object.entries({...defaults,...preset})) $(key).value=value;
+  $('lid-variant').selectedIndex=0;
   if(preset.radius>0) $('shape').value='rounded';
   if($('lid').value==='tambour') $('corner').value='square';
   cutEditor.restore(id==='electronics'?[
@@ -588,6 +626,7 @@ function restoreConfiguration(data){
       field.value=field.maxLength>0?value.slice(0,field.maxLength):value;
     }
   }
+  updateLidVariant(data['lid-variant']);
   if(!data.panelVersion&&data.shape==='rectangle'&&data.corner!=='square'&&Number(data.radius)>0&& !['slide','tambour'].includes(data.lid)&&data.preset!=='packaging') $('shape').value='rounded';
   if(['slide','tambour'].includes($('lid').value)) $('shape').value='rectangle';
   if(!Object.hasOwn(data,'insert')&&data.preset==='jewelry') $('insert').value='yes';
@@ -614,7 +653,7 @@ $('box-3mf').addEventListener('click',async ()=>{
       left+=max[0]-min[0]+5;
       const p=parameters(),flip=faceDown(part,p);
       const positions=part.positions.map((value,i)=>[value+x,flip?-value:value,(flip?-value:value)+printZ(part,p)][i%3]);
-      return {positions,name:part.name,color:['#45564d','#dbb65a','#e8d6a2'][index]};
+      return {positions,name:part.name,color:['#45564d','#dbb65a','#e8d6a2','#baaa79'][index]};
     });
     download(await color3MF(parts,parts.map(()=>1)),'dexel-box.3mf');
   } catch { $('box-link-status').textContent='Не удалось создать файл 3MF.'; }

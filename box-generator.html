@@ -17,7 +17,7 @@
     }}
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script src="./box-generator.js?v=box-motion-1" type="module"></script>
+  <script src="./box-generator.js?v=box-variants-1" type="module"></script>
 </head>
 <body class="box-cad">
   <header class="cad-header">
@@ -105,6 +105,10 @@
           <option value="snap">На защёлках</option>
           <option value="magnet">Под магниты</option>
         </select>
+        <label id="lid-variant-field" for="lid-variant" hidden><span id="lid-variant-label">Вид / исполнение</span>
+          <select id="lid-variant"></select>
+        </label>
+        <p id="lid-variant-hint" hidden></p>
         <p id="box-hinge-hint" hidden>Петля собирается на стержне Ø2 мм. Стержень приобретается отдельно.</p>
         <p id="box-tambour-hint" hidden>Стенки печатайте из жёсткого пластика, шторку — из TPU. Для установки аккуратно согните полотно TPU и заведите его кромки в направляющие.</p>
         <p id="box-fold-hint" hidden>Печатайте развёртку из PETG. Согните стенки по тонким полосам и зафиксируйте язычки.</p>

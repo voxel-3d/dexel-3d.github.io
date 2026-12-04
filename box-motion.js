@@ -25,7 +25,7 @@ export function lidPose(mesh,part,model,p,opening){
   }
   if(model.hingeAxis||model.assembledParts){
     const [y,z]=model.hingeAxis??[p.depth/2,p.wall+p.height];
-    const angle=-opening*(model.assembledParts?Math.PI/2:Math.PI*100/180);
+    const angle=-opening*(model.assembledParts?Math.PI/2:Math.PI*model.openingAngle/180);
     const pivotZ=z-part.seat;
     mesh.rotation.x=angle;
     mesh.position.y=y-y*Math.cos(angle)+pivotZ*Math.sin(angle);
@@ -33,7 +33,7 @@ export function lidPose(mesh,part,model,p,opening){
     return;
   }
   if(p.lid==='slide'){
-    mesh.position.y=-opening*(p.depth+p.wall+p.gap)*.92;
+    mesh.position.y=-opening*(model.slideTravel??(p.depth+p.wall+p.gap)*.92);
     return;
   }
   const release=p.lid==='snap'?.22:0;
@@ -43,12 +43,14 @@ export function lidPose(mesh,part,model,p,opening){
   mesh.position.y=-aside*p.depth*.29;
   if(p.lid==='snap'){
     const source=part.positions;
-    const zone=Math.min(p.width*.22,12)/2+.6;
+    const sides=p.lidVariant==='sides';
+    const zone=Math.min((sides?p.depth:p.width)*.22,12)/2+.6;
     const flex=(p.gap+.8)*clamp(opening/release)*(1-clamp((lift-.28)/.32));
     for(let i=0;i<source.length;i+=3){
       const x=source[i],y=source[i+1],z=source[i+2];
-      const tab=Math.abs(x)<=zone&&Math.abs(y)>p.depth/2;
-      position.array[i+1]=y+(tab?Math.sign(y)*flex*clamp(-z/p.lip):0);
+      const along=sides?x:y, across=sides?y:x;
+      const tab=Math.abs(across)<=zone&&Math.abs(along)>(sides?p.width:p.depth)/2;
+      position.array[i+(sides?0:1)]=along+(tab?Math.sign(along)*flex*clamp(-z/p.lip):0);
     }
     position.needsUpdate=true;
   }

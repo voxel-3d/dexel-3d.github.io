@@ -108,7 +108,8 @@ export function buildBox(wasm, p, relief = []) {
     const partitions = p.columns*p.rows > 1;
     const dividerHeight = h-stop;
     if (p.tray || partitions) {
-      // Carve individual pockets, leaving structural divider material between them.
+      // Cut each pocket from the shared inner outline; the material between
+      // pockets forms continuous dividers fused to the floor and walls.
       const cw = (w-(p.columns-1)*CELL_GAP)/p.columns;
       const cd = (d-(p.rows-1)*CELL_GAP)/p.rows;
       if (cw < 4 || cd < 4) throw new Error('Ячейки слишком узкие. Уменьшите их количество.');
@@ -124,10 +125,10 @@ export function buildBox(wasm, p, relief = []) {
             const shrunk = keep(cell.offset(-rounding*(1-Math.sin(a)),'Round',2,48));
             if (!shrunk.isEmpty()) slices.push(extrude(shrunk,EPS,b+rounding*(1-Math.cos(a))));
           }
-          slices.push(extrude(cell,EPS,top+EPS));
+          slices.push(extrude(cell,EPS,top-stop));
           cavityCuts.push(keep(Manifold.hull(slices)));
         } else {
-          cavityCuts.push(extrude(cell,h+EPS,b));
+          cavityCuts.push(extrude(cell,dividerHeight+EPS,b));
         }
       }
       if (stop) cavityCuts.push(extrude(inner,stop+EPS,top-stop));
@@ -218,26 +219,37 @@ export function buildBox(wasm, p, relief = []) {
       base = subtract(base,[intersect(union(wallCuts),shell)]);
     }
 
+    let contourFoot=false;
     if(p.tray&&p.lid==='none'){
-      if(p.grid&&p.grid!=='custom'){
-        const [nx,ny]=p.grid.split('x').map(Number);
-        const feet=[];
+      const [nx,ny]=(p.grid??'').split('x').map(Number);
+      const gridFits=p.shape==='rectangle'&&Number.isInteger(nx)&&Number.isInteger(ny)&&nx>0&&ny>0&&
+        Math.abs(w+2*t-(42*nx-.4))<.06&&Math.abs(d+2*t-(42*ny-.4))<.06;
+      const footPads=[];
+      if(gridFits){
         for(let x=0;x<nx;x++) for(let y=0;y<ny;y++){
           const cx=(x-(nx-1)/2)*42, cy=(y-(ny-1)/2)*42;
-          const pad=(size,r,z)=>{
+          const pad=(size,r)=>{
             const square=sectionRect(cx-size/2+r,cy-size/2+r,size-2*r,size-2*r);
-            return extrude(keep(square.offset(r,'Round',2,48)),EPS,z);
+            return keep(square.offset(r,'Round',2,48));
           };
-          const foot=[pad(35.6,1.6,-4.75),pad(37.2,2.4,-3.95),pad(37.2,2.4,-2.15),pad(41.5,4,0)];
+          footPads.push([pad(35.6,1.6),pad(37.2,2.4),pad(41.5,4)]);
+        }
+      }
+      if(footPads.length&&footPads.every(([, ,top])=>keep(top.subtract(outer)).area()<.001)){
+        const feet=[];
+        for(const [bottom,mid,top] of footPads){
+          const foot=[extrude(bottom,EPS,-4.75),extrude(mid,EPS,-3.95),extrude(mid,EPS,-2.15),extrude(top,EPS)];
           for(let index=1;index<foot.length;index++) feet.push(keep(Manifold.hull([foot[index-1],foot[index]])));
         }
         base=union([base,...feet]);
       }else{
+        contourFoot=gridFits;
         const stackProfile=keep(shift(inner,-.25).subtract(shift(inner,-1.7)));
         base=union([base,extrude(stackProfile,1.3,-1.24)]);
       }
     }
-    let lid, lidSeat = top, tambourPath, hingeAxis;
+    let lid, pin, lidSeat = top, tambourPath, hingeAxis, openingAngle=100, slideTravel;
+    const variant=p.lidVariant;
     let decoration;
     if(tambour){
       if(p.shape!=='rectangle'||p.radius) throw new Error('Для шторки нужен прямоугольник с прямыми углами.');
@@ -280,7 +292,13 @@ export function buildBox(wasm, p, relief = []) {
       const pitch=length/count;
       const ribs=Array.from({length:count},(_,i)=>block(panelWidth-.2,pitch-gap,rib+EPS,0,
         closedStart+(i+.5)*pitch,web-EPS));
-      lid=union([skin,...ribs]);
+      if(variant==='flex'){
+        lid=subtract(skin,[block(panelWidth+EPS,1.3,.28,0,closedStart+length*.62,web-.24)]);
+      }
+      else if(variant==='grip'){
+        const grip=block(panelWidth*.42,Math.min(3.2,pitch-gap),rib+EPS,0,closedStart+pitch*.5,web-EPS);
+        lid=union([skin,grip,...ribs.slice(1)]);
+      }else lid=union([skin,...ribs]);
       decoration=keep(inner.offset(-g-1));
     } else if (sliding) {
       const rail = Math.min(t*.52,1.8);
@@ -296,6 +314,13 @@ export function buildBox(wasm, p, relief = []) {
       const trackEnd = d/2+Math.min(t*.4,.7);
       base = subtract(base,[block(trackW,trackEnd-trackY,b+2*g,0,(trackY+trackEnd)/2,lidSeat-g)]);
       lid = block(trackW-2*g,trackEnd-trackY-g,b,0,(trackY+EPS+trackEnd-g)/2,0);
+      if(variant==='stop'){
+        const catchY=d/2-2.8;
+        const catchW=Math.min(8,w*.3);
+        const tabDepth=1.6;
+        lid=union([lid,block(catchW,tabDepth,g+.55+EPS,0,catchY,-g-.55)]);
+        slideTravel=catchY+d/2-tabDepth/2-g;
+      }
       decoration = keep(inner.offset(-g-1));
     } else if (p.lid !== 'none') {
       const cap = overlap ? shift(outer,t+g) : outer;
@@ -307,17 +332,27 @@ export function buildBox(wasm, p, relief = []) {
         const ring = keep(ringOuter.subtract(ringInner));
         lid = union([lid,extrude(ring,l+EPS,-l)]);
       }
+      if(variant==='center'&&['flush','overlap'].includes(p.lid)){
+        const inset=p.lid==='flush'?g+Math.min(t,2)-.45:Math.min(g,.25);
+        const lipOuter=shift(inner,-inset);
+        const lipInner=shift(lipOuter,-Math.min(t*.7,1.05));
+        const ring=keep(lipOuter.subtract(lipInner));
+        lid=union([lid,extrude(ring,Math.min(l,1.2)+EPS,-Math.min(l,1.2))]);
+      }
       if (snap) {
-        const tabW = Math.min(w*.22,12);
+        const sides=variant==='sides';
+        const across=sides?d:w,along=sides?w:d;
+        const snapBlock=(width,depth,height,x,y,z)=>sides?block(depth,width,height,y,x,z):block(width,depth,height,x,y,z);
+        const tabW = Math.min(across*.22,12);
         const split = 1.2;
-        const skirtY = d/2+t+g+t/2;
+        const skirtY = along/2+t+g+t/2;
         const slots = [], catches = [], pockets = [];
         for (const s of [-1,1]) {
           for (const x of [-tabW/2-split/2,tabW/2+split/2]) {
-            slots.push(block(split,t+g+2,l*.75,x,s*skirtY,-l-EPS));
+            slots.push(snapBlock(split,t+g+2,l*.75,x,s*skirtY,-l-EPS));
           }
-          catches.push(block(tabW,t+g+.45,1.1,0,s*(d/2+t+(t+g-.45)/2),-l+.6));
-          pockets.push(block(tabW+2*g,Math.min(1.4,t),1.1+2*g,0,s*(d/2+t),top-l+.6-g));
+          catches.push(snapBlock(tabW,t+g+.45,1.1,0,s*(along/2+t+(t+g-.45)/2),-l+.6));
+          pockets.push(snapBlock(tabW+2*g,Math.min(1.4,t),1.1+2*g,0,s*(along/2+t),top-l+.6-g));
         }
         base = subtract(base,pockets);
         lid = union([subtract(lid,slots),...catches]);
@@ -339,8 +374,13 @@ export function buildBox(wasm, p, relief = []) {
           posts.push(post);
           caps.push(cylinder(pad,padHeight+EPS,x,y,-padHeight));
           holes.push(cylinder(pad+g,padHeight+g+EPS,x,y,top-padHeight-g));
-          holes.push(cylinder(r,magnetDepth+EPS,x,y,top-padHeight-g-magnetDepth));
-          lidHoles.push(cylinder(r,magnetDepth+EPS,x,y,-padHeight-EPS));
+          const hidden=variant==='hidden';
+          const cover=.55;
+          const pocketZ=top-padHeight-g-magnetDepth-(hidden?cover:0);
+          if(pocketZ<b) throw new Error('Для кармана магнитов увеличьте высоту коробки.');
+          if(hidden&&magnetDepth+2*cover>padHeight+b) throw new Error('Для скрытого кармана увеличьте глубину крышки.');
+          holes.push(cylinder(r,magnetDepth+(hidden?0:EPS),x,y,pocketZ));
+          lidHoles.push(cylinder(r,magnetDepth+(hidden?0:EPS),x,y,-padHeight+(hidden?cover:-EPS)));
         }
         base = subtract(union([base,...posts]),holes);
         lid = subtract(union([lid,...caps]),lidHoles);
@@ -353,16 +393,28 @@ export function buildBox(wasm, p, relief = []) {
       hingeAxis=[axisY,axisZ];
       const barrel=(a,c,z,r)=>keep(keep(Manifold.cylinder(c,r,r,48).rotate([0,90,0])).translate([a,axisY,z]));
       const span=Math.min(w*.68,62), segment=span/3, hingeGap=Math.max(g,.2);
-      const bore=1+g/2;
+      const printed=variant==='printed', limited=variant==='limit';
+      const bore=(printed?1.18:1)+g/2;
+      if(limited) openingAngle=95;
       const baseEar=(x)=>block(segment-hingeGap,4.2,.79,x,axisY-1.6,axisZ-2.1);
       const root=union([base,baseEar(-segment),baseEar(segment),
         barrel(-span/2+hingeGap/2,segment-hingeGap,axisZ,rad),
         barrel(segment/2+hingeGap/2,segment-hingeGap,axisZ,rad)]);
       base=subtract(root,[barrel(-span/2-.4,span+.8,axisZ,bore)]);
+      if(printed){
+        pin=union([barrel(-span/2-.7,span+1.6,axisZ,bore-g/2),
+          barrel(-span/2-1.6,1,axisZ,bore+.65)]);
+      }
+      if(limited){
+        const bracket=block(segment*.55,6.1,1.3,0,axisY+.7,top-2.25);
+        const stopBlock=block(segment*.55,1.4,2.12,0,axisY+2.8,top-1.6);
+        base=union([base,bracket,stopBlock]);
+      }
       const localZ=axisZ-lidSeat;
-      const lidHinge=union([lid,block(segment-hingeGap,4.3,b,0,axisY-1.5,0),
-        barrel(-segment/2+hingeGap/2,segment-hingeGap,localZ,rad)]);
-      lid=subtract(lidHinge,[barrel(-span/2-.4,span+.8,localZ,bore)]);
+      const hingeParts=[lid,block(segment-hingeGap,4.3,b,0,axisY-1.5,0),
+        barrel(-segment/2+hingeGap/2,segment-hingeGap,localZ,rad)];
+      if(limited) hingeParts.push(block(segment*.45,.8,2.2,0,axisY,localZ+1.5));
+      lid=subtract(union(hingeParts),[barrel(-span/2-.4,span+.8,localZ,bore)]);
     }
     if (lid && relief.length && !tambour) {
       const marks = keep(CrossSection.union(relief));
@@ -375,12 +427,12 @@ export function buildBox(wasm, p, relief = []) {
       throw new Error('В закрытом положении детали пересекаются. Увеличьте зазор или измените размеры посадки.');
     }
     const liner = p.insert ? extrude(shift(inner,-Math.max(g,.6)),1.6) : null;
-    const solids = [['box.stl',base,0],['lid.stl',lid,lidSeat],['insert.stl',liner,b]];
+    const solids = [['box.stl',base,0],['lid.stl',lid,lidSeat],['insert.stl',liner,b],['pin.stl',pin,0]];
     const parts = solids.filter(([,solid]) => solid).map(([name,raw,seat]) => {
-      const solid=keep(tambour||hinged||p.grid!=="custom"?raw.simplify(.002):raw.setTolerance(.002));
+      const solid=keep(tambour||hinged||p.tray||partitions?raw.simplify(.002):raw.setTolerance(.002));
       const components = solid.decompose();
       try {
-        if (solid.status() !== 'NoError' || solid.isEmpty() || components.length !== 1) {
+        if (solid.status() !== 'NoError' || solid.isEmpty() || (variant==='hidden'?components.filter(part=>part.volume()>0).length:components.length) !== 1) {
           throw new Error(name + ': параметры образуют пустую или разъединённую деталь. Проверьте вырезы и посадку.');
         }
       } finally { components.forEach(component => component.delete()); }
@@ -396,6 +448,6 @@ export function buildBox(wasm, p, relief = []) {
     });
     const cover=parts.find(part=>part.name==='lid.stl');
     const tambourPositions=tambourPath?subdivideTambour(cover.positions):undefined;
-    return {parts,hingeAxis,tambourPath,tambourPositions,inner:[w,d,h],outlinePolygons};
+    return {parts,hingeAxis,openingAngle,slideTravel,contourFoot,tambourPath,tambourPositions,inner:[w,d,h],outlinePolygons};
   } finally { resources.reverse().forEach(item => item.delete()); }
 }
