@@ -10,6 +10,7 @@ const viewport = $('viewport');
 const zipButton = $('zip-export');
 const orderButton = $('box-order');
 const downloads = $('part-downloads');
+const resetCameraButton = $('reset-camera');
 const modeButtons = [...document.querySelectorAll('[data-view]')];
 const format = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2});
 const mm = values => values.map(value => format.format(value)).join(' × ');
@@ -21,6 +22,7 @@ const presets = {
 };
 let wasm, renderer, scene, camera, controls, model;
 let frame = 0;
+let initialViewReady = false;
 let mode = 'side';
 let meshes = [];
 let logoBitmap, logoName = '', logoVersion = 0;
@@ -130,8 +132,7 @@ function resize() {
   render();
 }
 
-function fitView() {
-  if (!renderer || !meshes.length) return;
+function fitCamera() {
   const bounds = new THREE.Box3();
   for (const mesh of meshes) bounds.expandByObject(mesh);
   const {center,radius} = bounds.getBoundingSphere(new THREE.Sphere());
@@ -148,7 +149,7 @@ function fitView() {
   render();
 }
 
-function layout(resetCamera = true) {
+function layout() {
   if (!model || !renderer) return;
   let nextX = 0;
   meshes.forEach((mesh,i) => {
@@ -163,8 +164,7 @@ function layout(resetCamera = true) {
   if (mode === 'side') for (const mesh of meshes) mesh.position.x -= (nextX-12)/2;
   renderer.clippingPlanes = mode === 'section' ? [new THREE.Plane(new THREE.Vector3(0,1,0),0)] : [];
   for (const button of modeButtons) button.setAttribute('aria-pressed',String(button.dataset.view === mode));
-  if (resetCamera) fitView();
-  else render();
+  render();
 }
 
 function mountScene(canvas,context) {
@@ -217,6 +217,12 @@ function renderModel() {
     return mesh;
   });
   layout();
+  if (!initialViewReady) {
+    fitCamera();
+    controls.saveState();
+    initialViewReady = true;
+    resetCameraButton.disabled = false;
+  }
 }
 
 function statusText(result, p) {
@@ -373,7 +379,9 @@ for (const button of modeButtons) button.addEventListener('click',() => {
   mode = button.dataset.view;
   layout();
 });
-$('reset-camera').addEventListener('click',fitView);
+resetCameraButton.addEventListener('click',() => {
+  if (initialViewReady) controls.reset();
+});
 $('relief-logo').addEventListener('change',async () => {
   const file = $('relief-logo').files[0];
   const version = ++logoVersion;

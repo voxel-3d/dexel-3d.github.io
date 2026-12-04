@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://dexel3d.ru/box-generator.html">
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
-  <link rel="stylesheet" href="box-generator.css">
+  <link rel="stylesheet" href="./box-generator.css">
   <script type="importmap">
     {"imports":{
       "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -17,7 +17,7 @@
     }}
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script src="box-generator.js" type="module"></script>
+  <script src="./box-generator.js?v=camera-1" type="module"></script>
 </head>
 <body class="box-cad">
   <header class="cad-header">
@@ -124,7 +124,7 @@
         <button type="button" data-view="side" aria-pressed="true">Рядом</button>
         <button type="button" data-view="closed" aria-pressed="false">Закрыта</button>
         <button type="button" data-view="section" aria-pressed="false">Разрез</button>
-        <button class="cad-reset" type="button" id="reset-camera" aria-label="Вписать модель в экран">Вписать</button>
+        <button class="cad-reset" type="button" id="reset-camera" disabled>Сбросить вид</button>
       </div>
       <div id="viewport" aria-label="3D-предпросмотр коробки"></div>
       <div class="cad-footer">
