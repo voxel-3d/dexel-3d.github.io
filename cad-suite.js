@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js?v=qr-vector-1';
-import {mountFields} from './cad-fields.js?v=stencil-1';
+import {mountFields} from './cad-fields.js?v=holder-1';
 import {binarySTL,color3MF,download,triangleCount} from './cad-export.js?v=photo-mesh-1';
 import {linkButton,readConfiguration} from './project-link.js';
 import {sendCADOrder} from './cad-order.js';
@@ -19,7 +19,7 @@ const buildPhoto=photo?.createLithophaneBuilder();
 const form=$('settings'), status=$('model-status'), feedback=$('feedback'), host=$('scene');
 const title=document.querySelector('h1').textContent;
 const fields=mountFields(form,kind);
-const buttons=[$('export-stl'),$('export-3mf'),$('print-order'),$('qr-png'),$('qr-svg'),$('stencil-svg')].filter(Boolean);
+const buttons=[$('export-stl'),$('export-3mf'),$('print-order'),$('qr-png'),$('qr-svg'),$('stencil-svg'),$('coaster-stl'),$('holder-stl')].filter(Boolean);
 const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 let renderer, camera, controls, scene, group, box, model, config, wasm, grid, keychain, lamp;
 let frame, fileVersion=0, revision=0, pendingImage=false, initialized=false;
@@ -68,6 +68,29 @@ function viewModelSide(back) {
   draw();
 }
 
+function setGrid(size){
+  if(grid?.userData.size===size) return;
+  if(grid) {
+    scene.remove(grid);
+    grid.geometry.dispose();
+    grid.material.dispose();
+  }
+  grid=new THREE.GridHelper(size,Math.ceil(size/10),'#8f7744','#373c37');
+  grid.userData.size=size;
+  grid.rotation.x=Math.PI/2;
+  grid.position.z=-.15;
+  scene.add(grid);
+}
+
+function arrangeBed(result,p){
+  const min=Number(p.bed), need=Math.max(result.width,result.depth)+6;
+  const size=[180,220,256].find(length=>length>=min&&length>=need)??Math.ceil(need/10)*10;
+  if(renderer) setGrid(size);
+  $('stencil-bed-size').textContent='Стол '+size+' × '+size+' мм'+(size>min?' · расширен':'');
+  if(size>256) return 'Раскладка шире 256 мм. Для меньшего стола скачайте детали отдельно.';
+  return '';
+}
+
 function preview() {
   renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));
@@ -86,10 +109,7 @@ function preview() {
     light.position.set(x,y,z);
     scene.add(light);
   }
-  grid=new THREE.GridHelper(260,26,'#6d6036','#373c37');
-  grid.rotation.x=Math.PI/2;
-  grid.position.z=-.15;
-  scene.add(grid);
+  setGrid(stencilMode?220:260);
   if (photoMode) {
     lamp=new THREE.DirectionalLight('#ffe3a3',4);
     lamp.position.set(0,0,-100);
@@ -221,6 +241,7 @@ function update() {
       if (version!==revision||!result) return;
       model=result;
       config=p;
+      const bedHint=stencilMode?arrangeBed(model,p):'';
       renderModel(model.parts);
       const dimensions=box.getSize(new THREE.Vector3()).toArray().map(n=>format.format(n)).join(' × ');
       const density={PETG:1.27,PLA:1.24,ABS:1.04}[p.material];
@@ -235,8 +256,9 @@ function update() {
           (model.cavity?' · NFC: пауза перед перекрытием на Z = 2,0 мм':'');
       }
       if(stencilMode) {
-        $('stencil-info').textContent=model.warning||(p.mode==='coaster'&&p.holder!=='none'&&box.getSize(new THREE.Vector3()).x>260?
-          'Комплект шире 260 мм. В слайсере разнесите костер и органайзер по разным столам.':'');
+        $('stencil-info').textContent=model.warning||bedHint;
+        $('coaster-stl').hidden=p.mode!=='coaster';
+        $('holder-stl').hidden=!model.holder;
       }
       buttons.forEach(button=>button.disabled=Boolean(model.warning));
     } catch (error) {
@@ -303,7 +325,7 @@ form.addEventListener('input',event=>{
       stencilPalettes[event.target.value].forEach((value,i)=>$(colors[i]).value=value);
     }
     if(colors.includes(id)) $('palette').value='custom';
-    if(id==='holder'&&['4','6'].includes(event.target.value)) $('quantity').value=event.target.value;
+    if((id==='holder'||id==='holderCount')&&$('holder').value==='on'&&['4','6'].includes($('holderCount').value)) $('quantity').value=$('holderCount').value;
   }
   if(qrMode) {
     if(id==='preset'&&qrContent) $('payload').value=qrContent.presetURL(event.target.value);
@@ -363,7 +385,8 @@ function bridgePoint(event){
   const mouse=new THREE.Vector2((event.clientX-bounds.left)/bounds.width*2-1,-((event.clientY-bounds.top)/bounds.height)*2+1);
   const ray=new THREE.Raycaster();
   ray.setFromCamera(mouse,camera);
-  return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-config.thickness),new THREE.Vector3());
+  const hit=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-config.thickness),new THREE.Vector3());
+  return hit?.sub(new THREE.Vector3(...model.shift,0));
 }
 function isOpening([x,y],loops){
   let inside=false;
@@ -398,6 +421,18 @@ function enableBridges(){
   renderer?.domElement.addEventListener('pointercancel',()=>{bridgeStart=undefined;});
 }
 
+function exportSingleStencilPart(index,name){
+  const part=model.stl[index], positions=part.positions.slice();
+  const bounds=new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(positions,3));
+  const center=bounds.getCenter(new THREE.Vector3());
+  for(let i=0;i<positions.length;i+=3) {
+    positions[i]-=center.x;
+    positions[i+1]-=center.y;
+  }
+  download(binarySTL([{...part,positions}]),name);
+}
+$('coaster-stl')?.addEventListener('click',()=>exportSingleStencilPart(0,'dexel-coaster.stl'));
+$('holder-stl')?.addEventListener('click',()=>exportSingleStencilPart(1,'dexel-holder.stl'));
 $('stencil-svg')?.addEventListener('click',()=>download(new Blob([model.svg],{type:'image/svg+xml;charset=utf-8'}),'dexel-'+config.mode+'.svg'));
 $('qr-xray')?.addEventListener('click',event=>{
   cavityVisible=!cavityVisible;
@@ -431,7 +466,7 @@ $('print-order').addEventListener('click',async ()=>{
       keychain&&style!=='pet'&&`Регион: ${config.region}. Флаг: ${config.mark==='flag'?'да':'нет'}`,
       keychain&&style==='pet'&&`Оборот: ${[config.phone,config.backLines==='2'&&config.phone2].filter(Boolean).join(' / ')}`,
       stencilMode&&`Изделие: ${$('mode').selectedOptions[0].textContent}. Комплект: ${config.quantity} шт.`,
-      stencilMode&&config.mode==='coaster'&&config.holder!=='none'&&`Органайзер на ${config.holder} костеров`,
+      stencilMode&&config.mode==='coaster'&&config.holder!=='none'&&`Органайзер на ${config.holderCount} костеров`,
       stencilMode&&[config.artText,config.line2,config.line3].slice(0,Number(config.lines)).filter(Boolean).join(' / '),
       qrMode&&`Крепление: ${$('mount').selectedOptions[0].textContent}`,
       qrMode&&model.cavity&&'Карман NFC Ø'+config.pocket+' мм',
@@ -492,6 +527,7 @@ try {
       if(data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
     }
     if(stencilMode){
+      if(['4','6'].includes(data.holder)){data.holderCount=data.holder;data.holder='on';}
       if(data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
       bridges=Array.isArray(data.bridges)?data.bridges.slice(0,40).filter(b=>b&&
         Number.isFinite(b.x)&&Number.isFinite(b.y)&&Math.abs(b.x)<160&&Math.abs(b.y)<160&&b.width>=1&&b.width<=3)

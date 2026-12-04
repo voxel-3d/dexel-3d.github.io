@@ -132,7 +132,7 @@ export function mountFields(form,kind) {
       input.id=field.name;
       if (field.type==='select') {
         for (const [value,name] of Object.entries(field.options)) input.add(new Option(name,value));
-        input.value=Object.keys(field.options)[0];
+        input.value=field.value??Object.keys(field.options)[0];
         if (field.name==='layers') input.value='4';
         if (field.name==='quality') input.value='180';
         if (field.name==='arcPreset') input.value='120';

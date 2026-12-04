@@ -1,5 +1,6 @@
 import {context,readMesh} from './mesh-solid.js';
 import {vectorText} from './vector-text.js';
+import {buildHolder} from './coaster-holder.js';
 import {circle,rect,rounded,patternSection} from './coaster-patterns.js';
 
 export const stencilUsesLogo=p=>p.mode==='coaster'?p.content==='logo':p.stencilContent==='logo';
@@ -80,22 +81,18 @@ function buildCoaster(m,p,logo){
   }
   let holder=null;
   if(p.holder!=='none'){
-    const measured=dimensions(base);
-    // Offset the exact coaster contour for clearance instead of approximating it with a different shape.
-    const inside=m.keep(base.offset(.65,'Round',2,96));
-    const outside=m.keep(inside.offset(3.2,'Round',2,96));
-    const wallHeight=Number(p.holder)*(p.bottom+Math.max(p.rim==='on'?p.rimHeight:0,engrave?0:p.raise))+1;
-    const finger=rounded(m,0,-measured.h*.47,Math.min(33,p.size*.33),25,6);
-    const wall=m.keep(m.subtract(m.subtract(outside,inside),finger).simplify(.006));
-    const floorCut=rounded(m,0,-measured.h*.51,Math.min(25,p.size*.26),13,4);
-    const trayFloor=m.keep(m.subtract(outside,floorCut).simplify(.006));
-    const raw=m.combine([m.slice(trayFloor,2.4),m.slice(wall,wallHeight+.02,2.38)]);
-    const tray=m.keep(raw.simplify(.003));
-    const x=measured.max[0]-outside.bounds().min[0]+7;
-    const shifted=m.keep(tray.translate([x,0,0]));
-    holder={solid:shifted,name:'Органайзер на '+p.holder+' костеров',color:p.border};
-    graphics.push({section:m.keep(trayFloor.translate([x,0])),color:p.body},
-      {section:m.keep(wall.translate([x,0])),color:p.border});
+    const height=p.bottom+Math.max(rim?p.rimHeight:0,surface&&!engrave?p.raise:0);
+    const support=buildHolder(m,base,p,height);
+    const measured=dimensions(base), footprint=dimensions(support.floor);
+    const right=[measured.max[0]-footprint.min[0]+7,0];
+    const above=[0,measured.max[1]-footprint.min[1]+7];
+    const footprintSize=([x,y])=>Math.max(
+      Math.max(measured.max[0],footprint.max[0]+x)-Math.min(measured.min[0],footprint.min[0]+x),
+      Math.max(measured.max[1],footprint.max[1]+y)-Math.min(measured.min[1],footprint.min[1]+y));
+    const [x,y]=footprintSize(right)<=footprintSize(above)?right:above;
+    holder={solid:m.keep(support.solid.translate([x,y,0])),name:'Органайзер на '+p.holderCount+' костеров',color:p.holderColor};
+    graphics.push({section:m.keep(support.floor.translate([x,y])),color:p.body},
+      {section:m.keep(support.top.translate([x,y])),color:p.holderColor});
   }
   return {parts,holder,graphics};
 }
@@ -228,6 +225,22 @@ export function buildStencilTool(wasm,p,logo,bridges){
     const parts=design.parts.map(asMesh);
     const stl=[readMesh(total,p.body)];
     if(design.holder){parts.push(asMesh(design.holder));stl.push(asMesh(design.holder));}
-    return {parts,stl,svg:exportVector(design.graphics),openPaths:design.openPaths,warning:design.warning};
+    const {shift,width,depth}=centerPrintLayout(parts,stl);
+    return {parts,stl,svg:exportVector(design.graphics),openPaths:design.openPaths,warning:design.warning,shift,width,depth,holder:Boolean(design.holder)};
+
   }finally{m.dispose();}
+}
+
+
+function centerPrintLayout(parts,stl){
+  const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
+  for(const {positions} of parts) for(let i=0;i<positions.length;i+=3) for(let axis=0;axis<2;axis++){
+    min[axis]=Math.min(min[axis],positions[i+axis]);
+    max[axis]=Math.max(max[axis],positions[i+axis]);
+  }
+  const shift=min.map((value,i)=>-(value+max[i])/2);
+  for(const {positions} of new Set([...parts,...stl])) for(let i=0;i<positions.length;i+=3){
+    positions[i]+=shift[0];positions[i+1]+=shift[1];
+  }
+  return {shift,width:max[0]-min[0],depth:max[1]-min[1]};
 }

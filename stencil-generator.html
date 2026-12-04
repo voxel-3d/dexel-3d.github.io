@@ -8,12 +8,12 @@
   <meta name="description" content="Проектируйте узорные костеры с органайзерами и инженерные трафареты. Экспорт STL, 3MF и SVG.">
   <link rel="canonical" href="https://dexel3d.ru/stencil-generator.html">
   <link rel="icon" href="assets/dexel-icon.png">
-  <link rel="stylesheet" href="cad-suite.css?v=stencil-1">
+  <link rel="stylesheet" href="cad-suite.css?v=holder-1">
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="cad-suite.js?v=stencil-1"></script>
+  <script type="module" src="cad-suite.js?v=holder-1"></script>
 </head>
 <body class="cad-suite" data-generator="stencil">
   <header class="suite-head">
@@ -29,6 +29,7 @@
           <button id="bridge-undo" class="suite-btn" type="button" disabled>Убрать последнюю</button>
           <span id="bridge-count" aria-live="polite"></span>
         </div>
+        <span id="stencil-bed-size" aria-live="polite">Стол 220 × 220 мм</span>
         <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
       </div>
       <div id="scene" class="suite-scene"></div>
@@ -40,6 +41,8 @@
           <button class="suite-btn" type="button" id="export-stl" disabled>Скачать STL</button>
           <button class="suite-btn" type="button" id="export-3mf" disabled>Скачать 3MF</button>
           <button id="stencil-svg" class="suite-btn" type="button" disabled>Скачать вектор SVG</button>
+          <button class="suite-btn" id="coaster-stl" type="button" disabled hidden>Только костер (STL)</button>
+          <button class="suite-btn" id="holder-stl" type="button" disabled hidden>Только подставка (STL)</button>
           <button class="suite-btn suite-order" type="button" id="print-order" disabled>Заказать печать комплекта</button>
         </div>
         <span class="suite-feedback" id="feedback" aria-live="polite"></span>

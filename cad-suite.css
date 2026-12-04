@@ -69,3 +69,26 @@ body.cad-suite { margin: 0; background:#141515; color:#f3f0e7; font: 16px system
 [data-generator=stencil] #bridge-toggle[aria-pressed=true] { background:var(--cad-gold); color:#181813; }
 [data-generator=stencil] #bridge-count { align-self:center; font-size:.8rem; }
 [data-generator=stencil] .suite-settings small { display:block; margin-top:.4rem; }
+
+body[data-generator=stencil] {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  height:100dvh;
+  overflow:hidden;
+}
+[data-generator=stencil] .suite-layout { height:auto; min-height:0; overflow:hidden; }
+[data-generator=stencil] .suite-settings { min-height:0; overscroll-behavior:contain; }
+[data-generator=stencil] .suite-camera, [data-generator=stencil] .suite-footer { padding:.42rem .65rem; }
+[data-generator=stencil] .suite-footer output { margin-bottom:.25rem; }
+[data-generator=stencil] .suite-footer .suite-actions { flex-wrap:wrap; gap:.3rem; }
+[data-generator=stencil] .suite-btn { padding:.29rem .45rem; }
+[data-generator=stencil] .suite-feedback:empty, [data-generator=stencil] #stencil-info:empty { display:none; }
+[data-generator=stencil] #stencil-bed-size { font-size:.8rem; color:#d5c9a8; }
+@media(max-width:767px) {
+  [data-generator=stencil] .suite-layout { grid-template-rows:auto minmax(60px,.9fr) minmax(0,1fr) auto; }
+  [data-generator=stencil] .suite-preview { display:contents; }
+  [data-generator=stencil] .suite-camera { grid-row:1; }
+  [data-generator=stencil] .suite-scene { grid-row:2; background:#202220; }
+  [data-generator=stencil] .suite-settings { grid-row:3; border-top:1px solid var(--cad-border); padding:.6rem; }
+  [data-generator=stencil] .suite-footer { grid-row:4; font-size:.79rem; }
+}
