@@ -1,0 +1,27 @@
+.studio-section { margin-block: clamp(32px, 6vw, 72px); }
+.studio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 12px; }
+.studio-card, .model-link-form { min-width: 0; border: 1px solid var(--line); padding: 18px; border-radius: 12px; }
+.studio-card { display: grid; align-content: start; gap: 10px; }
+.studio-card h3, .model-link-form h3 { margin: 0; }
+.studio-card p, .model-link-form p { margin: 0; color: var(--muted); }
+.studio-card a, .studio-index-link { color: var(--accent); font-weight: 750; }
+.studio-index-link { display: inline-block; margin-top: 16px; }
+.model-link-form { display: grid; gap: 10px; margin-top: 24px; }
+.model-link-form input, .model-link-form textarea, .studio-form input, .studio-form select { width: 100%; min-width: 0; }
+.model-link-form button, .studio-form button { justify-self: start; }
+.studio-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.studio-tabs button { padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--paper); cursor: pointer; font: inherit; }
+.studio-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+.studio-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; list-style: none; padding: 0; counter-reset: studio-step; }
+.studio-steps li { border-top: 1px solid var(--line); padding-top: 10px; font-weight: 700; counter-increment: studio-step; }
+.studio-steps li::before { content: counter(studio-step) ". "; color: var(--accent); }
+.studio-tools-page h1 { font-size: clamp(30px, 6vw, 56px); }
+.studio-form { display: grid; gap: 12px; }
+.studio-form output { color: var(--accent); overflow-wrap: anywhere; }
+.studio-form svg { width: 100%; max-width: 420px; height: auto; }
+.studio-form [hidden], [data-studio-tabs] [hidden] { display: none; }
+
+@media (max-width: 700px) {
+  #prices .price-card h3 { overflow-wrap: anywhere; }
+  #reviews .reviews-grid { grid-auto-columns: 86%; }
+}

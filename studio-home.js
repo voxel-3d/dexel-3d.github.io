@@ -1,0 +1,59 @@
+(() => {
+  const tabs = [...document.querySelectorAll('[data-studio-tabs] [role="tab"]')];
+  function selectTab(selected) {
+    for (const tab of tabs) {
+      const active = tab === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+    }
+  }
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', event => {
+      const index = tabs.indexOf(tab);
+      const keys = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 };
+      if (!Object.hasOwn(keys, event.key)) return;
+      event.preventDefault();
+      const next = tabs[(keys[event.key] + tabs.length) % tabs.length];
+      selectTab(next);
+      next.focus();
+    });
+  }
+
+  const form = document.getElementById('model-link-form');
+  const link = document.getElementById('model-link');
+  const comment = document.getElementById('model-link-comment');
+  const supported = ['makerworld.com', 'printables.com', 'thingiverse.com', 'cults3d.com'];
+  let previous = '';
+  link.addEventListener('input', () => link.setCustomValidity(''));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    let url;
+    try { url = new URL(link.value.trim()); } catch { /* Show the same field hint for invalid links. */ }
+    if (!url || url.protocol !== 'https:' || url.username || url.password ||
+        !supported.some(domain => url.hostname === domain || url.hostname === 'www.' + domain)) {
+      link.setCustomValidity('Вставьте HTTPS-ссылку на модель с одной из указанных площадок.');
+      link.reportValidity();
+      return;
+    }
+    const details = ['Ссылка на модель: ' + url.href, comment.value.trim()].filter(Boolean).join('\n');
+    if (!appendOrderDetails(details, previous)) return;
+    previous = details;
+    const type = document.getElementById('type');
+    type.value = 'Печать по моей модели';
+    type.dispatchEvent(new Event('change', { bubbles: true }));
+    history.replaceState(history.state, '', '#request');
+    goToOrder();
+  });
+
+  if (location.hash === '#personalizer') {
+    const product = document.getElementById('calc-product');
+    const chevron = [...product.options].find(option => option.dataset.requestType === 'Именной шеврон');
+    if (chevron) {
+      product.value = chevron.value;
+      product.dispatchEvent(new Event('change', { bubbles: true }));
+      document.getElementById('personalizer').scrollIntoView();
+    }
+  }
+})();
