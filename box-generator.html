@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://dexel3d.ru/box-generator.html">
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
-  <link rel="stylesheet" href="./box-generator.css">
+  <link rel="stylesheet" href="./box-generator.css?v=cuts-1">
   <script type="importmap">
     {"imports":{
       "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -17,7 +17,7 @@
     }}
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script src="./box-generator.js?v=camera-1" type="module"></script>
+  <script src="./box-generator.js?v=cuts-1" type="module"></script>
 </head>
 <body class="box-cad">
   <header class="cad-header">
@@ -113,10 +113,19 @@
         </div>
       </fieldset>
       <fieldset>
-        <legend>Вырезы в стенках</legend>
+        <legend>Отверстия и вырезы</legend>
+        <div class="cad-fields">
+          <label>Стенка на чертеже<select id="cut-surface"></select></label>
+          <label>Пресет<select id="cut-preset"></select></label>
+        </div>
+        <div class="cad-buttons">
+          <button id="add-cut" type="button">+ Добавить вырез</button>
+          <label class="cad-check"><input id="cut-snap" type="checkbox" checked> Сетка 1 мм</label>
+        </div>
+        <svg id="cut-plan" role="img" aria-label="Чертёж выбранной стенки с размерами"></svg>
+        <p id="cut-feedback" role="status"></p>
         <div id="cuts"></div>
-        <button id="add-cut" type="button">+ Добавить вырез</button>
-        <p>Высота центра отсчитывается от стола печати, смещение — от середины стенки.</p>
+        <p>Потяните вырез на чертеже или за золотой контур в 3D. X — от середины, Y — от стола на стенке или от середины на крышке и дне.</p>
       </fieldset>
     </form>
     <section class="cad-scene" aria-label="Трёхмерная сцена">
@@ -124,6 +133,7 @@
         <button type="button" data-view="side" aria-pressed="true">Рядом</button>
         <button type="button" data-view="closed" aria-pressed="false">Закрыта</button>
         <button type="button" data-view="section" aria-pressed="false">Разрез</button>
+        <button type="button" id="cut-placement" aria-pressed="false" disabled>Клик по стенке — поставить вырез</button>
         <button class="cad-reset" type="button" id="reset-camera" disabled>Сбросить вид</button>
       </div>
       <div id="viewport" aria-label="3D-предпросмотр коробки"></div>
@@ -140,15 +150,27 @@
 
   <template id="cut-template">
     <div class="cad-cut">
+      <strong data-cut-title></strong>
       <div class="cad-fields">
-        <label>Стенка<select data-cut="side"><option value="front">Спереди</option><option value="back">Сзади</option><option value="left">Слева</option><option value="right">Справа</option></select></label>
-        <label>Форма<select data-cut="shape"><option value="circle">Круг</option><option value="rectangle">Прямоугольник</option></select></label>
-        <label>Диаметр / ширина, мм<input data-cut="width" type="number" min="2" max="80" step="any" value="8" required></label>
-        <label data-cut-height hidden>Высота, мм<input data-cut="height" type="number" min="2" max="80" step="any" value="6" required></label>
-        <label>Высота центра, мм<input data-cut="z" type="number" min="1" max="200" step="any" value="12" required></label>
-        <label>Смещение, мм<input data-cut="offset" type="number" min="-120" max="120" step="any" value="0" required></label>
+        <label>Поверхность<select data-cut="side"></select></label>
+        <label>X, мм<input data-cut="offset" type="number" min="-160" max="160" step="any" value="0" required></label>
+        <label>Ширина / Ø, мм<input data-cut="width" type="number" min="2" max="80" step="any" value="8" required></label>
+        <label data-cut-height>Высота выреза, мм<input data-cut="height" type="number" min="2" max="80" step="any" value="6" required></label>
+        <label>Y, мм<input data-cut="z" type="number" min="-160" max="210" step="any" value="12" required></label>
       </div>
-      <button type="button" data-remove-cut>Удалить вырез</button>
+      <details data-array-settings>
+        <summary>Количество и шаг</summary>
+        <div class="cad-fields">
+          <label>Столбцы N<input data-cut="n" type="number" min="1" max="12" step="1" value="1" required></label>
+          <label>Ряды M<input data-cut="m" type="number" min="1" max="12" step="1" value="1" required></label>
+          <label>Шаг, мм<input data-cut="step" type="number" min="3" max="150" step="any" value="8" required></label>
+        </div>
+      </details>
+      <div class="cad-buttons">
+        <button type="button" data-duplicate-cut>Дублировать</button>
+        <button type="button" data-mirror-cut>Отразить симметрично</button>
+        <button type="button" data-remove-cut>Удалить</button>
+      </div>
     </div>
   </template>
 </body>

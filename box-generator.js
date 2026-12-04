@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import ManifoldModule from 'manifold';
-import {buildBox} from './box-geometry.js';
+import {buildBox} from './box-geometry.js?v=cuts-1';
+import {cutPresets,surfaceNames} from './box-cut-shapes.js';
+import {mountCutEditor} from './box-cut-editor.js';
 
 const $ = id => document.getElementById(id);
 const form = $('cad-form');
@@ -29,6 +31,7 @@ let logoBitmap, logoName = '', logoVersion = 0;
 let logoLoading = false;
 let exporting = false;
 let rebuild = 0;
+const cutEditor = mountCutEditor({getParameters:parameters,update,render});
 
 function showStatus(message, error = false) {
   status.textContent = message;
@@ -46,9 +49,7 @@ function parameters() {
   values.tray = values.preset === 'tray';
   if (values.preset !== 'electronics') values.board = 'none';
   values.text = $('relief-text').value.trim();
-  values.cuts = [...$('cuts').children].map(row => Object.fromEntries([...row.querySelectorAll('[data-cut]')].map(field => [
-    field.dataset.cut, field.type === 'number' ? field.valueAsNumber : field.value
-  ])));
+  values.cuts = cutEditor.getCuts();
   return values;
 }
 
@@ -65,11 +66,8 @@ function updateFields() {
   $('lid-settings').hidden = $('relief-settings').hidden = lid === 'none';
   $('magnet-settings').hidden = lid !== 'magnet';
   $('slide-hint').hidden = lid !== 'slide';
-  for (const row of $('cuts').children) {
-    row.querySelector('[data-cut-height]').hidden = row.querySelector('[data-cut="shape"]').value === 'circle';
-  }
+  cutEditor.updateForm(parameters());
   for (const field of form.querySelectorAll('input,select')) field.disabled = Boolean(field.closest('[hidden]'));
-  $('add-cut').disabled = $('cuts').children.length >= 5;
   $('clear-logo').hidden = !logoBitmap;
   for (const button of form.querySelectorAll('[data-gap]')) {
     button.setAttribute('aria-pressed',String(Number($('gap').value) === Number(button.dataset.gap)));
@@ -164,6 +162,7 @@ function layout() {
   if (mode === 'side') for (const mesh of meshes) mesh.position.x -= (nextX-12)/2;
   renderer.clippingPlanes = mode === 'section' ? [new THREE.Plane(new THREE.Vector3(0,1,0),0)] : [];
   for (const button of modeButtons) button.setAttribute('aria-pressed',String(button.dataset.view === mode));
+  cutEditor.showModel(model,meshes,mode,parameters());
   render();
 }
 
@@ -194,6 +193,7 @@ function mountScene(canvas,context) {
   controls.maxPolarAngle = Math.PI*.94;
   controls.minDistance = 5;
   controls.addEventListener('change',render);
+  cutEditor.attach(renderer,scene,camera,controls);
   new ResizeObserver(resize).observe(viewport);
   resize();
 }
@@ -317,7 +317,6 @@ const option = id => $(id).selectedOptions[0].textContent;
 orderButton.addEventListener('click',() => {
   if (!model) return;
   const p = parameters();
-  const sides = {front:'спереди',back:'сзади',left:'слева',right:'справа'};
   const description = [
     'Проект коробки DEXEL 3D: '+option('preset'),
     statusText(model,p),
@@ -329,9 +328,10 @@ orderButton.addEventListener('click',() => {
     p.lid === 'magnet' && 'Посадка под магниты Ø'+p.magnetDiameter+' × '+p.magnetDepth+' мм',
     p.board !== 'none' && 'Стойки: '+option('board')+(p.board === 'esp' ? ', шаг '+p.pitchX+' × '+p.pitchY+' мм' : ''),
     p.lid !== 'none' && (logoName ? 'Рельефный логотип: '+logoName : p.text && 'Рельефный текст: '+p.text),
-    ...p.cuts.map((cut,i) => 'Вырез '+(i+1)+' '+sides[cut.side]+': '+
-      (cut.shape === 'circle' ? 'Ø'+cut.width : cut.width+' × '+cut.height)+
-      ' мм, центр '+cut.z+' мм от стола, смещение '+cut.offset+' мм'),
+    ...p.cuts.filter(cut => cut.side !== 'lid' || p.lid !== 'none').map(cut =>
+      cutPresets[cut.preset].label+' · '+surfaceNames[cut.side]+': '+
+      (['circle','chamfer'].includes(cut.shape) ? 'Ø'+cut.width : cut.width+'×'+cut.height)+
+      ' мм; X '+cut.offset+', Y '+cut.z+(cut.n*cut.m>1 ? ', '+cut.n+'×'+cut.m+', шаг '+cut.step : '')),
     'Файлы: '+model.parts.map(part => part.name).join(', ')
   ].filter(Boolean).join('\n');
   try {
@@ -347,13 +347,13 @@ function applyPreset() {
   const preset = presets[$('preset').value];
   $('shape').value = 'rectangle';
   for (const [key,value] of Object.entries(preset)) $(key).value = value;
-  $('cuts').replaceChildren();
+  cutEditor.clear();
   update();
 }
 
 form.addEventListener('submit',event => event.preventDefault());
 form.addEventListener('input',event => {
-  if (event.target === $('preset') || event.target === $('relief-logo')) return;
+  if (['preset','relief-logo','cut-preset','cut-surface','cut-snap'].includes(event.target.id)) return;
   if (event.target === $('lid') && $('lid').value === 'slide') {
     $('shape').value = 'rectangle';
     $('radius').value = '0';
@@ -361,16 +361,6 @@ form.addEventListener('input',event => {
   update();
 });
 $('preset').addEventListener('change',applyPreset);
-$('add-cut').addEventListener('click',() => {
-  if ($('cuts').children.length < 5) $('cuts').append($('cut-template').content.cloneNode(true));
-  update();
-});
-$('cuts').addEventListener('click',event => {
-  if (event.target.matches('[data-remove-cut]')) {
-    event.target.closest('.cad-cut').remove();
-    update();
-  }
-});
 for (const button of form.querySelectorAll('[data-gap]')) button.addEventListener('click',() => {
   $('gap').value = button.dataset.gap;
   update();

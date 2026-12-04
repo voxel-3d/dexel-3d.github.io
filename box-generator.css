@@ -37,3 +37,15 @@
   .cad-settings { overflow: visible; border-right: 0; }
   .cad-view .cad-reset { margin-left: 0; }
 }
+.cad-settings .cad-check { display: flex; align-items: center; gap: 6px; }
+.cad-settings .cad-check input { width: auto; margin: 0; accent-color: #d4af37; }
+#cut-plan { width: 100%; aspect-ratio: 1.65; display: block; margin-top: 10px; background: #101210; border: 1px solid #d4af3740; border-radius: 8px; touch-action: none; }
+#cut-plan [data-cut-id] { cursor: grab; }
+#cut-plan [data-cut-id]:hover path { stroke: #f5d992; }
+#cut-plan [data-cut-id] path { stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.cad-cut strong { color: var(--accent); font-size: .82rem; }
+.cad-cut summary { color: var(--muted); font-size: .8rem; cursor: pointer; margin-bottom: 6px; }
+#cut-feedback[data-error] { color: #ffb59c; }
+#viewport[data-placement] canvas { cursor: crosshair; }
+#viewport[data-cut-hover] canvas { cursor: grab; }
+#viewport[data-cut-drag] canvas { cursor: grabbing; }

@@ -1,3 +1,5 @@
+import {cutBounds,cutExtent,cutProfiles,isFlatCut,usesWidth,wallCoordinate} from './box-cut-shapes.js';
+
 const EPS = .02;
 const CELL_GAP = 1.5;
 
@@ -66,7 +68,9 @@ export function buildBox(wasm, p, relief = []) {
   try {
     const inner = keep(new CrossSection([outline(p)]));
     const outer = shift(inner,t);
-    let base = extrude(outer, top);
+    const outlinePolygons = outer.toPolygons();
+    const stock = extrude(outer, top);
+    let base = stock;
     const cavity = extrude(inner,h+EPS,b);
     const cavityCuts = [];
     const partitions = p.columns*p.rows > 1;
@@ -100,28 +104,63 @@ export function buildBox(wasm, p, relief = []) {
     }
     base = subtract(base,cavityCuts);
 
-    const wallCuts = [];
+    const wallCuts = [], bottomCuts = [], lidCuts = [];
+    function cutter(cut) {
+      const {side,offset,z} = cut;
+      const flat = isFlatCut(side);
+      const bounds = cutBounds(p,side);
+      const [x,y] = cutExtent(cut);
+      if (offset-x < bounds.left-EPS || offset+x > bounds.right+EPS ||
+          z-y < bounds.bottom-EPS || z+y > bounds.top+EPS) {
+        throw new Error('Вырез или массив выходит за рабочую область. Проверьте его размеры и координаты.');
+      }
+      if ((cut.n > 1 || cut.m > 1) && cut.step < Math.max(cut.n > 1 ? cut.width : 0,
+          cut.m > 1 ? cutExtent({...cut,n:1,m:1})[1]*2 : 0)+.6) {
+        throw new Error('Увеличьте шаг массива, чтобы между отверстиями осталось не менее 0,6 мм.');
+      }
+      if (cut.shape === 'keyhole' && cut.height < cut.width*1.1) throw new Error('Замочная скважина должна быть выше своего диаметра.');
+      const profile = keep(new CrossSection(cutProfiles(cut)));
+      if (flat) {
+        const safe = keep(inner.offset(-1));
+        if (keep(profile.subtract(safe)).area() > .001) throw new Error('Вырез слишком близко к краю или скруглению.');
+        const bore = extrude(profile,b+1,-EPS);
+        if (cut.shape !== 'chamfer') return bore;
+        const bevels = [];
+        for (let i=0;i<cut.n;i++) for (let j=0;j<cut.m;j++) {
+          const u = offset+(i-(cut.n-1)/2)*cut.step, v = z+(j-(cut.m-1)/2)*cut.step;
+          const depth = Math.min(1,b*.65), r = cut.width/2;
+          const cone = side === 'lid' ? Manifold.cylinder(depth+EPS,r,r+depth,32) : Manifold.cylinder(depth+EPS,r+depth,r,32);
+          bevels.push(keep(keep(cone).translate([u,v,side === 'lid' ? b-depth : -EPS])));
+        }
+        return union([bore,...bevels]);
+      }
+      const horizontal = usesWidth(side);
+      const front = side === 'front' || side === 'left';
+      const reach = (horizontal ? d : w)/2+t+1;
+      const rotate = horizontal ? [90,0,0] : [90,0,90];
+      // The XY profile maps to (X,Z) or (Y,Z). Its extrusion points -Y or +X.
+      const outward = side === 'front' || side === 'right';
+      const start = outward ? 0 : (horizontal ? reach : -reach);
+      const oriented = solid => keep(keep(solid.rotate(rotate)).translate(horizontal ? [0,start,0] : [start,0,0]));
+      const bore = oriented(extrude(profile,reach));
+      if (cut.shape !== 'chamfer') return bore;
+      const bevels = [];
+      for (let i=0;i<cut.n;i++) for (let j=0;j<cut.m;j++) {
+        const u = offset+(i-(cut.n-1)/2)*cut.step, v = z+(j-(cut.m-1)/2)*cut.step;
+        const wall = wallCoordinate(outlinePolygons,side,u);
+        if (wall === undefined) continue;
+        const depth = Math.min(1,t*.65), radius = cut.width/2;
+        const bevel = keep(keep(Manifold.cylinder(depth+.2,radius,radius+depth,32)).rotate(horizontal ? [front ? 90 : -90,0,0] : [0,front ? -90 : 90,0]));
+        bevels.push(keep(bevel.translate(horizontal ? [u,wall+(front ? depth : -depth),v] : [wall+(front ? depth : -depth),u,v])));
+      }
+      return union([bore,...bevels]);
+    }
     for (const cut of p.cuts) {
-      const horizontal = cut.side === 'front' || cut.side === 'back';
-      const span = horizontal ? w : d;
-      const wallEdge = horizontal ? d/2 : w/2;
-      const side = cut.side === 'front' || cut.side === 'left' ? -1 : 1;
-      const height = cut.shape === 'circle' ? cut.width : cut.height;
-      if (Math.abs(cut.offset)+cut.width/2 > span/2-2 || cut.z-height/2 < b+.8 || cut.z+height/2 > top-Math.max(2,stop+.8)) {
-        throw new Error('Вырез должен оставаться выше дна, ниже посадки крышки и вдали от углов.');
-      }
-      const thickness = wallEdge+t+EPS;
-      const cutZ = cut.z-height/2;
-      const near = side*thickness/2;
-      if (cut.shape === 'circle') {
-        const bore = keep(Manifold.cylinder(thickness,cut.width/2,cut.width/2,48,true));
-        const turned = keep(bore.rotate(horizontal ? [90,0,0] : [0,90,0]));
-        wallCuts.push(keep(turned.translate(horizontal ? [cut.offset,near,cut.z] : [near,cut.offset,cut.z])));
-      } else {
-        wallCuts.push(horizontal
-          ? block(cut.width,thickness,height,cut.offset,near,cutZ)
-          : block(thickness,cut.width,height,near,cut.offset,cutZ));
-      }
+      if (cut.side === 'lid' && p.lid === 'none') continue;
+      const solid = cutter(cut);
+      if (cut.side === 'lid') lidCuts.push(solid);
+      else if (cut.side === 'bottom') bottomCuts.push(solid);
+      else wallCuts.push(solid);
     }
 
     const mounts = boardHoles(p);
@@ -140,8 +179,8 @@ export function buildBox(wasm, p, relief = []) {
       base = subtract(union([base,...posts]),holes);
     }
     if (wallCuts.length) {
-      const shell = subtract(extrude(outer,top),[cavity]);
-      base = subtract(base,wallCuts.map(cut => intersect(cut,shell)));
+      const shell = subtract(stock,[cavity]);
+      base = subtract(base,[intersect(union(wallCuts),shell)]);
     }
 
     let lid, lidSeat = top;
@@ -216,6 +255,8 @@ export function buildBox(wasm, p, relief = []) {
       const safe = keep(marks.intersect(decoration));
       if (!safe.isEmpty()) lid = union([lid,extrude(safe,.8+EPS,b-EPS)]);
     }
+    if (bottomCuts.length) base = subtract(base,[intersect(union(bottomCuts),extrude(outer,b+EPS,-EPS))]);
+    if (lid && lidCuts.length) lid = subtract(lid,lidCuts);
     if (lid && intersect(base,keep(lid.translate([0,0,lidSeat]))).volume() > .02) {
       throw new Error('В закрытом положении детали пересекаются. Увеличьте зазор или измените размеры посадки.');
     }
@@ -239,6 +280,6 @@ export function buildBox(wasm, p, relief = []) {
       if (!positions.length || !positions.every(Number.isFinite)) throw new Error('Геометрия содержит недопустимые координаты.');
       return {name,positions,bounds,seat,volume:solid.volume()};
     });
-    return {parts,inner:[w,d,h]};
+    return {parts,inner:[w,d,h],outlinePolygons};
   } finally { resources.reverse().forEach(item => item.delete()); }
 }
