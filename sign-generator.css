@@ -1,0 +1,49 @@
+.sign-page { background:#111317; }
+.sign-layout { height:calc(100dvh - 51px); }
+.sign-settings { min-width:0; background:#15171b; }
+.sign-settings details {
+  min-width:0; padding:.7rem; margin-bottom:.65rem; border:1px solid var(--cad-border); border-radius:9px;
+}
+.sign-settings summary { cursor:pointer; color:var(--cad-gold); font-weight:650; overflow-wrap:anywhere; }
+.sign-help {
+  display:inline-grid; place-items:center; float:right; width:1.3rem; height:1.3rem;
+  border:1px solid #736237; border-radius:50%; font-size:.8rem;
+}
+.sign-settings p { margin:.6rem 0; font-size:.82rem; }
+.sign-note,.sign-footer output { overflow-wrap:anywhere; }
+.sign-note { display:block; font-size:.83rem; color:#f0d998; }
+.sign-step { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.4rem; align-items:center; }
+.sign-settings input[type=range] { padding:0; accent-color:var(--cad-gold); }
+.sign-settings .sign-range-label { display:flex; justify-content:space-between; gap:.4rem; flex-wrap:wrap; }
+.sign-fonts label {
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center;
+  gap:.5rem; border:1px solid #3c382b; border-radius:6px; padding:.35rem; font-size:.84rem;
+}
+.sign-fonts input { width:1rem; accent-color:var(--cad-gold); }
+.sign-font-sample { display:block; overflow-wrap:anywhere; color:#f4dfaa; font-size:1.08rem; }
+.sign-font-sample[data-font=Sans] { font-family:CadSans, sans-serif; }
+.sign-font-sample[data-font=Serif] { font-family:CadSerif, serif; }
+.sign-font-sample[data-font=SansMono] { font-family:CadMono, monospace; }
+.sign-camera { flex-wrap:wrap; justify-content:flex-start; }
+.sign-camera label,.sign-footer label { min-width:0; font-size:.86rem; }
+.sign-camera select,.sign-footer select,.sign-footer input {
+  max-width:100%; min-width:0; border:1px solid #59513a; border-radius:6px;
+  padding:.35rem; color:#f4ede0; background:#23262a;
+}
+.sign-camera select { max-width:min(54vw, 16rem); }
+.sign-footer form { display:flex; flex-wrap:wrap; align-items:end; gap:.45rem .7rem; margin-top:.55rem; }
+.sign-footer label { display:grid; gap:.2rem; }
+.sign-footer input { width:100%; }
+.sign-footer output { font-size:.85rem; }
+.sign-footer #sign-estimate { margin:0; flex:1 1 11rem; color:#f0d998; }
+.sign-footer #sign-feedback:empty { display:none; }
+#sign-dimension {
+  display:block; position:absolute; z-index:1; bottom:.35rem; left:15%;
+  width:70%; max-height:3.1rem; pointer-events:none; overflow:visible;
+}
+#sign-dimension path { stroke:#d4af37; stroke-width:1.3; fill:none; }
+#sign-dimension text { fill:#f9e3a8; font:600 14px system-ui; paint-order:stroke; stroke:#111317; stroke-width:3px; }
+@media(max-width:767px) {
+  .sign-layout { height:auto; }
+  .sign-preview { grid-template-rows:auto 42vh auto; }
+}

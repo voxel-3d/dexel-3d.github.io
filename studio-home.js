@@ -52,7 +52,7 @@
       const storageKey = 'dexel-cad-order';
       const order = JSON.parse(sessionStorage.getItem(storageKey));
       if (!order?.id) return;
-      const {takeCADOrder} = await import('./cad-order.js');
+      const {takeCADOrder} = await import('./cad-order.js?v=sign-1');
       const file = await takeCADOrder(order.id);
       if (file) {
         const prepared = {file,summary:order.description};
@@ -64,6 +64,10 @@
           quantity.dispatchEvent(new Event('input',{bubbles:true}));
         }
         if (['PETG','PLA','ABS'].includes(order.material)) document.getElementById('order-material').value=order.material;
+        if (typeof order.contact==='string'&&order.contact.trim()) {
+          const field=document.getElementById('contact');
+          if (!field.value.trim()) field.value=order.contact.slice(0,field.maxLength);
+        }
         if (prepared.error) document.getElementById('order-status').textContent=prepared.error;
         goToOrder();
       }

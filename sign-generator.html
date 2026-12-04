@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Генератор объёмных букв и вывесок для 3D-печати | DEXEL 3D</title>
+  <meta name="description" content="Создайте объёмные буквы, шильд или световую вывеску. Настройте кириллицу или латиницу, крепление и сегменты. Экспорт STL и 3MF.">
+  <link rel="canonical" href="https://dexel3d.ru/sign-generator.html">
+  <link rel="icon" href="assets/dexel-icon.png">
+  <link rel="stylesheet" href="cad-suite.css">
+  <link rel="stylesheet" href="sign-generator.css">
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
+  </script>
+  <script type="module" src="sign-generator.js"></script>
+</head>
+<body class="cad-suite sign-page">
+  <header class="suite-head">
+    <a href="tools.html">← Инструменты DEXEL 3D</a>
+    <h1>Объёмные буквы, шильды и вывески</h1>
+  </header>
+  <main class="suite-layout sign-layout">
+    <form class="suite-settings sign-settings" id="sign-settings" aria-label="Параметры вывески">
+      <details open>
+        <summary>Текст <span class="sign-help" aria-hidden="true">?</span></summary>
+        <p>Высота считается по заглавной букве. Если выступы или ширина ячейки не помещаются, масштаб меняется одинаково для всей надписи.</p>
+        <label>Надпись<input name="text" value="DEXEL 3D" maxlength="32" required></label>
+        <label>Тип изделия<select name="product"><option value="letters">Отдельные буквы</option><option value="plaque">Шильд / вывеска на подложке</option></select></label>
+        <div data-stepper="height"></div>
+        <div data-stepper="spacing"></div>
+        <label>Буквы с ножками и свесами<select name="baseline"><option value="natural">Сохранять свесы шрифта</option><option value="level">Выровнять нижние выступы по базовой линии</option></select></label>
+        <label>Максимальная ширина одной буквы, мм (0 — авто)<input name="cell" type="number" min="0" max="1200" value="0" step="1" required></label>
+        <output id="sign-fit" class="sign-note" aria-live="polite"></output>
+      </details>
+      <details open>
+        <summary>Шрифт <span class="sign-help" aria-hidden="true">?</span></summary>
+        <p>Предпросмотр использует тот же шрифт, что и 3D-модель.</p>
+        <div class="sign-fonts" role="group" aria-label="Шрифт">
+          <label><input type="radio" name="font" value="Sans" checked><span>Гротеск <b class="sign-font-sample" data-font="Sans"></b></span></label>
+          <label><input type="radio" name="font" value="Serif"><span>С засечками <b class="sign-font-sample" data-font="Serif"></b></span></label>
+          <label><input type="radio" name="font" value="SansMono"><span>Моноширинный <b class="sign-font-sample" data-font="SansMono"></b></span></label>
+        </div>
+      </details>
+      <details>
+        <summary>Основа (низ) <span class="sign-help" aria-hidden="true">?</span></summary>
+        <p>Бортик формирует полость. Для монолитной основы выберите «Без бортика».</p>
+        <label>Толщина подложки, мм<input name="base" type="number" min="1.2" max="12" value="2.4" step="0.1" required></label>
+        <label>Бортик / ступенька<select name="wall"><option value="rim">Бортик</option><option value="step">Бортик с посадочной ступенькой</option><option value="solid">Без бортика</option></select></label>
+        <label>Высота бортика, мм<input name="rise" type="number" min="3" max="45" value="10" step="0.5" required></label>
+        <label>Толщина стенки, мм<input name="wallWidth" type="number" min="1.2" max="6" value="1.6" step="0.1" required></label>
+        <label>Цвет корпуса<input name="body" type="color" value="#303841"></label>
+      </details>
+      <details>
+        <summary>Крышка (верх) <span class="sign-help" aria-hidden="true">?</span></summary>
+        <p>Для многоцветного заподлицо используйте 3MF. Детали с юбкой раскладываются лицевой стороной вниз.</p>
+        <label>Исполнение крышки<select name="cap"><option value="solid">Сплошная с рельефом</option><option value="overlap">Нахлобучка</option><option value="diffuser">Светорассеиватель</option><option value="flush">Заподлицо, два цвета</option><option value="none">Без крышки</option></select></label>
+        <label>Толщина крышки, мм<input name="top" type="number" min="0.8" max="8" value="1.6" step="0.1" required></label>
+        <label>Высота рисунка / слоя цвета, мм<input name="relief" type="number" min="0.4" max="3" value="0.6" step="0.1" required></label>
+        <label>Зазор посадки на сторону, мм<input name="fit" type="number" min="0.15" max="0.6" value="0.25" step="0.05" required></label>
+        <label>Цвет надписи / рассеивателя<input name="face" type="color" value="#d4af37"></label>
+      </details>
+      <details>
+        <summary>Защёлки / крепление <span class="sign-help" aria-hidden="true">?</span></summary>
+        <p>Клипсы и направляющие формируются с ответной частью в крышке. Отверстия под винты проходят через дно.</p>
+        <label>Крепление<select name="mount"><option value="none">Без крепления</option><option value="screws">Отверстия под саморезы</option><option value="clips">Клипсы с фрикционной посадкой</option><option value="guides">Направляющие штифты</option></select></label>
+        <label>Диаметр отверстий, мм<input name="screw" type="number" min="2" max="6" value="3.2" step="0.1" required></label>
+      </details>
+      <details>
+        <summary>Подсветка <span class="sign-help" aria-hidden="true">?</span></summary>
+        <p>Под LED-ленту предусмотрены направляющие и ввод провода. Выберите полупрозрачный пластик для рассеивателя.</p>
+        <label>Подсветка<select name="led"><option value="none">Без подсветки</option><option value="strip">Канал под LED-ленту 8 мм</option></select></label>
+      </details>
+      <details>
+        <summary>Каркас / сегментация <span class="sign-help" aria-hidden="true">?</span></summary>
+        <p>Длинные модели делятся по размеру стола. Каждая деталь укладывается отдельно на плоскую грань, с отступом от краёв стола.</p>
+        <label>Стол принтера<select name="bed"><option value="256">256 × 256 мм</option><option value="260">Anycubic Kobra X · 260 × 260 мм</option><option value="220">220 × 220 мм</option></select></label>
+        <label>Сегментация<select name="split"><option value="auto">По размеру стола</option><option value="none">Единая модель</option></select></label>
+      </details>
+    </form>
+    <section class="suite-preview sign-preview" aria-label="Трёхмерная модель">
+      <div class="suite-camera sign-camera">
+        <label>Вид <select id="sign-view"><option value="model">3D-модель</option><option value="print">Раскладка деталей</option></select></label>
+        <label id="sign-part-field" hidden>Деталь <select id="sign-part"></select></label>
+        <button type="button" class="suite-btn" id="sign-reset">Сбросить вид</button>
+      </div>
+      <div class="suite-scene" id="sign-scene">
+        <svg id="sign-dimension" viewBox="0 0 300 44" role="img" aria-label="Габарит по ширине">
+          <path d="M15 12V34M285 12V34M15 27H285M24 22L15 27L24 32M276 22L285 27L276 32"/>
+          <text x="150" y="16" text-anchor="middle" id="sign-width"></text>
+        </svg>
+      </div>
+      <footer class="suite-footer sign-footer">
+        <output id="sign-status" aria-live="polite">Загрузка CAD-движка…</output>
+        <button type="button" class="suite-btn" id="sign-export" disabled>Скачать проект (ZIP)</button>
+        <form id="sign-order">
+          <label>Материал <select name="material"><option>PETG</option><option>PLA</option><option>ABS</option></select></label>
+          <label>Контакт: телефон или Telegram<input name="contact" maxlength="100" required placeholder="+7 900 000-00-00 / @имя"></label>
+          <output id="sign-estimate"></output>
+          <button type="submit" class="suite-btn suite-order" id="sign-submit" disabled>Заказать печать в DEXEL 3D</button>
+        </form>
+        <output id="sign-feedback" aria-live="polite"></output>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>
