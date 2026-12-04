@@ -32,9 +32,7 @@ function outline({shape, width, depth, radius, sides, corner}) {
     }));
 }
 
-function bendTambour(positions,path){
-  const {center,bend,back,seat,travel}=path;
-  const arc=bend*Math.PI/2;
+function subdivideTambour(positions){
   const curved=[];
   function append(a,b,c){
     // Split long edges crossing the bend so the preview follows the curved rail.
@@ -49,15 +47,7 @@ function bendTambour(positions,path){
       append(mid,end,other);
       return;
     }
-    for(const [x,y,z] of [a,b,c]){
-      const offset=y+travel-center[0];
-      if(offset<=0) curved.push(x,y+travel,z);
-      else if(offset>=arc) curved.push(x,back+z,center[1]-(offset-arc)-seat);
-      else{
-        const theta=offset/bend;
-        curved.push(x,center[0]+(bend+z)*Math.sin(theta),center[1]+(bend+z)*Math.cos(theta)-seat);
-      }
-    }
+    curved.push(...a,...b,...c);
   }
   for(let i=0;i<positions.length;i+=9) append(positions.subarray(i,i+3),positions.subarray(i+3,i+6),positions.subarray(i+6,i+9));
   return new Float32Array(curved);
@@ -247,7 +237,7 @@ export function buildBox(wasm, p, relief = []) {
         base=union([base,extrude(stackProfile,1.3,-1.24)]);
       }
     }
-    let lid, lidSeat = top, tambourPath;
+    let lid, lidSeat = top, tambourPath, hingeAxis;
     let decoration;
     if(tambour){
       if(p.shape!=='rectangle'||p.radius) throw new Error('Для шторки нужен прямоугольник с прямыми углами.');
@@ -360,6 +350,7 @@ export function buildBox(wasm, p, relief = []) {
     if(hinged&&lid){
       if(p.shape!=='rectangle') throw new Error('Для петли выберите прямоугольник.');
       const axisY=d/2+t+2.1, axisZ=top+1.25, rad=2;
+      hingeAxis=[axisY,axisZ];
       const barrel=(a,c,z,r)=>keep(keep(Manifold.cylinder(c,r,r,48).rotate([0,90,0])).translate([a,axisY,z]));
       const span=Math.min(w*.68,62), segment=span/3, hingeGap=Math.max(g,.2);
       const bore=1+g/2;
@@ -404,13 +395,7 @@ export function buildBox(wasm, p, relief = []) {
       return {name,positions,bounds,seat,volume:solid.volume()};
     });
     const cover=parts.find(part=>part.name==='lid.stl');
-    let openedParts, closedParts;
-    if(tambourPath&&cover){
-      const closed=bendTambour(cover.positions,{...tambourPath,travel:0});
-      closedParts=parts.map(part=>part===cover?{...part,positions:closed}:part);
-      const positions=bendTambour(cover.positions,tambourPath);
-      openedParts=parts.map(part=>part===cover?{...part,positions}:part);
-    }
-    return {parts,openedParts,closedParts,inner:[w,d,h],outlinePolygons};
+    const tambourPositions=tambourPath?subdivideTambour(cover.positions):undefined;
+    return {parts,hingeAxis,tambourPath,tambourPositions,inner:[w,d,h],outlinePolygons};
   } finally { resources.reverse().forEach(item => item.delete()); }
 }

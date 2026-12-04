@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://dexel3d.ru/box-generator.html">
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
-  <link rel="stylesheet" href="./box-generator.css?v=box-panel-1">
+  <link rel="stylesheet" href="./box-generator.css?v=box-motion-1">
   <script type="importmap">
     {"imports":{
       "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -17,7 +17,7 @@
     }}
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script src="./box-generator.js?v=tambour-fit-1" type="module"></script>
+  <script src="./box-generator.js?v=box-motion-1" type="module"></script>
 </head>
 <body class="box-cad">
   <header class="cad-header">
@@ -195,6 +195,13 @@
         <button type="button" data-view="section" aria-pressed="false">Разрез / Прозрачность</button>
         <button type="button" id="cut-placement" aria-pressed="false" disabled>Клик по стенке — поставить вырез</button>
         <button class="cad-reset" type="button" id="reset-camera" disabled>Сбросить вид</button>
+      </div>
+      <div class="cad-motion cad-buttons" role="group" aria-label="Движение крышки">
+        <button id="box-motion-toggle" type="button" aria-pressed="false" disabled>▶ Анимация</button>
+        <button id="box-motion-zero" type="button" aria-label="Закрыть на 0%" disabled>0%</button>
+        <label for="box-motion-slider">Открытие <output id="box-motion-output" for="box-motion-slider">0%</output></label>
+        <input id="box-motion-slider" type="range" min="0" max="100" step="1" value="0" disabled>
+        <button id="box-motion-full" type="button" aria-label="Открыть на 100%" disabled>100%</button>
       </div>
       <div id="viewport" aria-label="3D-предпросмотр коробки"></div>
       <div class="cad-footer">

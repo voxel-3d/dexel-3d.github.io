@@ -75,3 +75,13 @@
 @media (max-width:767px) {
   .cad-settings { overflow:visible; scrollbar-gutter:auto; }
 }
+.cad-scene { grid-template-rows:auto auto minmax(0,1fr) auto; }
+.cad-motion { align-items:center; justify-content:center; padding:6px 8px; background:#181a15; border-bottom:1px solid #d4af3740; }
+.cad-motion label { margin:0; color:var(--paper); }
+.cad-motion output { display:inline-block; min-width:3ch; color:#f1d777; }
+.cad-motion input { width:clamp(74px,18vw,180px); padding:0; margin:0; accent-color:#d4af37; }
+@media (max-width:767px) {
+  .cad-scene { grid-template-rows:auto auto minmax(150px,45vh) auto; }
+  .cad-motion { gap:4px; }
+  .cad-motion button { padding-inline:6px; }
+}

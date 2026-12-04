@@ -1,8 +1,9 @@
+import {mountBoxMotion,lidPose} from './box-motion.js';
 import {mountBoxPanel,profiles} from './box-panel.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import ManifoldModule from 'manifold';
-import {buildBox} from './box-geometry.js?v=tambour-fit-1';
+import {buildBox} from './box-geometry.js?v=box-motion-1';
 import {cutPresets,surfaceNames} from './box-cut-shapes.js?v=box-panel-1';
 import {mountCutEditor} from './box-cut-editor.js?v=box-panel-1';
 
@@ -33,6 +34,20 @@ let dirty=false;
 const edit=()=>{dirty=true;update();};
 const cutEditor = mountCutEditor({getParameters:parameters,update:edit,render});
 const panel=mountBoxPanel(form,{select:applyScenario,restore(data){restoreConfiguration(data);update();}});
+
+const motion=mountBoxMotion({
+  slider:$('box-motion-slider'),toggle:$('box-motion-toggle'),zero:$('box-motion-zero'),
+  full:$('box-motion-full'),output:$('box-motion-output'),
+  setPose(value,manual){
+    if(mode==='side'){
+      mode=value===0?'closed':value===1?'open':'motion';
+      renderModel();
+    }else if(mode!=='section'){
+      mode=value===0?'closed':value===1?'open':'motion';
+    }
+    layout(manual);
+  }
+});
 
 function showStatus(message, error = false) {
   status.textContent = message;
@@ -187,14 +202,13 @@ function fitCamera() {
   render();
 }
 
-const displayParts=()=>mode==='side'?model.parts:
-  mode==='open'?(model.openedParts??model.assembledParts??model.parts):(model.closedParts??model.assembledParts??model.parts);
+const displayParts=()=>mode==='side'?model.parts:model.assembledParts??model.parts;
 
 const faceDown=(part,p)=>part.name==='lid.stl'&&part.bounds.min[2]<-.04&&
   !p.text&&!logoBitmap&&!restoredLogo;
 const printZ=(part,p)=>faceDown(part,p)?part.bounds.max[2]:-part.bounds.min[2];
 
-function layout() {
+function layout(refreshCuts=true) {
   if (!model || !renderer) return;
   const p=parameters();
   let nextX = 0;
@@ -205,7 +219,8 @@ function layout() {
       mesh.position.set(nextX-part.bounds.min[0],0,printZ(part,p));
       nextX += part.bounds.max[0]-part.bounds.min[0]+12;
     } else {
-      mesh.position.set(0,0,part.seat+(mode==='open'&&!model.openedParts&&part.name==='lid.stl'?35:0));
+      mesh.position.set(0,0,part.seat);
+      if(part.name==='lid.stl'||part.name==='fold-5') lidPose(mesh,part,model,p,motion.value());
     }
   });
   if (mode === 'side') for (const mesh of meshes) mesh.position.x -= (nextX-12)/2;
@@ -216,7 +231,7 @@ function layout() {
   }
   $('cut-placement').disabled=mode==='side'||parameters().preset==='packaging';
   for (const button of modeButtons) button.setAttribute('aria-pressed',String(button.dataset.view === mode));
-  cutEditor.showModel(model,meshes,mode,parameters());
+  if(refreshCuts) cutEditor.showModel(model,meshes,mode,p);
   render();
 }
 
@@ -261,15 +276,26 @@ function renderModel() {
   }
   meshes = model?displayParts().map((part,i) => {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
+    const deforming=mode!=='side'&&part.name==='lid.stl'&&(model.tambourPath||$('lid').value==='snap');
+    const original=deforming?(model.tambourPositions??part.positions):part.positions;
+    geometry.setAttribute('position',new THREE.BufferAttribute(deforming?original.slice():original,3));
     geometry.computeVertexNormals();
     const material = new THREE.MeshStandardMaterial({
       color:['#b69345','#d9b752','#929484'][i%3], roughness:.5, metalness:.16, side:THREE.DoubleSide
     });
     const mesh = new THREE.Mesh(geometry,material);
+    if(deforming){
+      geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled=false;
+      if(model.tambourPath){
+        geometry.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+        mesh.userData.restNormals=geometry.attributes.normal.array.slice();
+      }
+    }
     scene.add(mesh);
     return mesh;
   }):[];
+  motion.enable(Boolean(model&&(model.assembledParts||model.parts.some(part=>part.name==='lid.stl'))));
   if(!model){cutEditor.showModel(undefined,[],mode,parameters());render();return;}
   layout();
   if (!initialViewReady) {
@@ -303,6 +329,7 @@ function statusText(result, p) {
 
 function update() {
   cancelAnimationFrame(rebuild);
+  motion.stop();
   updateFields();
   if (!wasm || logoLoading) return;
   zipButton.disabled = orderButton.disabled = $('box-3mf').disabled = true;
@@ -480,8 +507,10 @@ for (const button of form.querySelectorAll('[data-gap]')) button.addEventListene
   edit();
 });
 for (const button of modeButtons) button.addEventListener('click',() => {
-  mode = button.dataset.view;
-  if(model?.assembledParts||model?.openedParts) renderModel();
+  const previous=mode;
+  mode=button.dataset.view;
+  motion.set(mode==='open'?1:0);
+  if((mode==='side')!==(previous==='side')) renderModel();
   else layout();
 });
 resetCameraButton.addEventListener('click',() => {
