@@ -8,13 +8,13 @@
   <meta name="description" content="Создайте 3D QR-код для ссылки, Wi-Fi или контакта и добавьте карман под NFC-метку. Бесплатный CAD-редактор DEXEL 3D с экспортом STL и 3MF.">
   <link rel="canonical" href="https://dexel3d.ru/qr-generator.html">
   <link rel="icon" href="assets/dexel-icon.png">
-  <link rel="stylesheet" href="cad-suite.css?v=qr-vector-1">
+  <link rel="stylesheet" href="cad-suite.css?v=qr-stands-1">
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="cad-suite.js?v=qr-vector-1"></script>
+  <script type="module" src="cad-suite.js?v=qr-stands-1"></script>
 </head>
 <body class="cad-suite" data-generator="qr">
   <header class="suite-head">
@@ -24,7 +24,9 @@
   <main class="suite-layout">
     <form class="suite-settings" id="settings" aria-label="Параметры модели"></form>
     <section class="suite-preview" aria-label="Трёхмерная модель">
-      <div class="suite-camera"><div class="suite-actions"><button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button><button id="qr-xray" class="suite-btn" type="button" aria-pressed="false" disabled>Просветить карман</button></div></div>
+      <div class="suite-camera"><div class="suite-actions"><label class="qr-view-label" for="qr-view">Вид
+        <select id="qr-view"><option value="assembly">В сборе</option><option value="print">На столе печати</option></select>
+      </label><button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button><button id="qr-xray" class="suite-btn" type="button" aria-pressed="false" disabled>Просветить карман</button></div></div>
       <div id="scene" class="suite-scene"></div>
       <footer class="suite-footer">
         <output id="model-status" aria-live="polite">Загрузка CAD-движка…</output>

@@ -27,6 +27,7 @@ let source=photo?.previewSource();
 let backlit=false;
 let badge, badgeLogo, badgeVersion=0, emblemEditor, qr, qrExport, qrContent;
 let cavityVisible=false;
+let qrView='assembly';
 let stencil, bridges=[], bridgeMode=false, bridgeStart;
 const photoRasters=new Map();
 
@@ -169,12 +170,13 @@ function renderModel(parts) {
     refreshBacklight();
     if (qrMode) {
       const toggle=$('qr-xray');
-      toggle.disabled=!model.cavity;
-      if (!model.cavity) cavityVisible=false;
+      const cavity=qrView==='print'?model.printCavity:model.cavity;
+      toggle.disabled=!cavity;
+      if (!cavity) cavityVisible=false;
       toggle.setAttribute('aria-pressed',String(cavityVisible));
-      if(model.cavity) {
+      if(cavity) {
         const geometry=new THREE.BufferGeometry();
-        geometry.setAttribute('position',new THREE.BufferAttribute(model.cavity.positions,3));
+        geometry.setAttribute('position',new THREE.BufferAttribute(cavity.positions,3));
         geometry.computeVertexNormals();
         const marker=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:'#ffad37',emissive:'#77350d',roughness:.5}));
         marker.userData.nfcMarker=true;
@@ -242,7 +244,7 @@ function update() {
       model=result;
       config=p;
       const bedHint=stencilMode?arrangeBed(model,p):'';
-      renderModel(model.parts);
+      renderModel(qrMode&&qrView==='print'?model.exportParts:model.parts);
       const dimensions=box.getSize(new THREE.Vector3()).toArray().map(n=>format.format(n)).join(' × ');
       const density={PETG:1.27,PLA:1.24,ABS:1.04}[p.material];
       const mass=model.parts.reduce((sum,part)=>sum+part.volume,0)/1000*density;
@@ -253,6 +255,7 @@ function update() {
       if(qrMode) {
         $('export-stl').textContent=model.zip?'Скачать STL (ZIP)':'Скачать STL';
         $('qr-info').textContent='Модуль QR: '+precision.format(model.pitch)+' мм · ECC '+model.ecc+
+          (config.mount==='stand'?' · Паз '+precision.format(config.base+.3)+' × 9 мм, наклон 12°':'')+
           (model.cavity?' · NFC: пауза перед перекрытием на Z = 2,0 мм':'');
       }
       if(stencilMode) {
@@ -434,6 +437,12 @@ function exportSingleStencilPart(index,name){
 $('coaster-stl')?.addEventListener('click',()=>exportSingleStencilPart(0,'dexel-coaster.stl'));
 $('holder-stl')?.addEventListener('click',()=>exportSingleStencilPart(1,'dexel-holder.stl'));
 $('stencil-svg')?.addEventListener('click',()=>download(new Blob([model.svg],{type:'image/svg+xml;charset=utf-8'}),'dexel-'+config.mode+'.svg'));
+$('qr-view')?.addEventListener('change',event=>{
+  qrView=event.target.value;
+  if(!model) return;
+  renderModel(qrView==='print'?model.exportParts:model.parts);
+  resetView();
+});
 $('qr-xray')?.addEventListener('click',event=>{
   cavityVisible=!cavityVisible;
   event.currentTarget.setAttribute('aria-pressed',String(cavityVisible));

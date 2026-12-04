@@ -1,3 +1,4 @@
+import {removableStand,fixedStand,isFixedStand} from './qr-stands.js';
 import {context,readMesh} from './mesh-solid.js';
 import {rect,circle,rounded,plaqueOutline,designLayout} from './qr-layout.js';
 import {nfcMount} from './qr-fields.js';
@@ -104,63 +105,58 @@ export function buildQR(wasm,p,logo){
     const safe=m.subtract(m.inner(shape,p.rim+.6),m.keep(mount.frontCut.offset(1)));
     const design=designLayout(m,p,w,h,safe,logo);
     const art=[{color:p.body,name:'Основа',section:mount.graphic,solid:mount.solid}];
+    const removable=p.mount==='stand'?removableStand(m,p,w,h):null;
+    const fixed=isFixedStand(p)?fixedStand(m,p,w,h):null;
+    const mesh=(solid,part)=>({...readMesh(solid,part.color),name:part.name});
+    const combine=pieces=>m.combine(pieces);
+    if(removable){
+      art[0].section=m.sectionUnion([art[0].section,removable.insertion]);
+      art[0].solid=combine([art[0].solid,m.slice(removable.insertion,p.base)]);
+    }
     const add=(section,color,name)=>{
-      if(!section.isEmpty()) art.push({section,color,name,solid:m.slice(section,p.relief,p.base)});
+      const overlap=fixed?.tent ? .04 : 0;
+      if(!section.isEmpty()) art.push({section,color,name,solid:m.slice(section,p.relief+overlap,p.base-overlap)});
     };
-    if(rim) add(m.subtract(m.inner(m.sectionUnion([rim]),.04),m.keep(mount.frontCut.offset(.6))),p.border,'Кант');
+    if(rim) add(m.subtract(m.inner(rim,.04),m.keep(mount.frontCut.offset(.6))),p.border,'Кант');
     for(const part of design.parts) add(part.section,part.color,part.name);
     const graphic=svgGraphic(art);
-    const mesh=(solid,part)=>({...readMesh(solid,part.color),name:part.name});
-    const rigid=(solid,angle,y,z)=>m.keep(m.keep(m.keep(solid.translate([0,h/2,0])).rotate([angle,0,0])).translate([0,y,z]));
-    const movable=p.mount==='stand',fixed=['l','tent','car'].includes(p.mount);
-    let detached,base, transform=solid=>solid;
-    const merge=pieces=>m.combine(pieces);
-    if(movable){
-      const size=Math.min(w*.82,142);
-      const slot=m.slice(rounded(m,0,0,size+1,19,0),p.base+.50,-.25);
-      const place=solid=>rigid(solid,75,-6,5);
-      const insert=m.keep(slot.translate([0,-h/2,0]));
-      const support=m.slice(rounded(m,0,0,size,35,5),12);
-      base={name:'Подставка 75°',color:p.border,solid:m.subtract(support,place(insert))};
-      detached={...base,solid:m.keep(base.solid.translate([0,-h/2-26,0]))};
-      transform=place;
-      if(p.shape==='round'||p.shape==='shield'||p.shape==='bubble'){
-        // Keep the curved tip from sliding through a slot wider than its contact patch.
-        const tab=rounded(m,0,-h/2+2,Math.min(w*.23,18),12,2);
-        art[0].solid=merge([art[0].solid,m.slice(tab,p.base)]);
-      }
-    }
+    let structure,preview,printable,stl,orderStl;
+    const onePiece=solid=>{
+      if(solid.status()!=='NoError'||solid.isEmpty()) throw new Error('Не удалось построить цельную 3D-деталь.');
+      const shells=solid.decompose();
+      shells.forEach(m.keep);
+      if(shells.length!==1) throw new Error('Опора и табличка не соприкасаются. Проверьте габариты.');
+    };
+    const assembledCavity=mount.cavity&&(removable?removable.assembled(mount.cavity):mount.cavity);
     if(fixed){
-      const angle=p.mount==='car'?59:75;
-      const sine=Math.sin(angle*Math.PI/180),cosine=Math.cos(angle*Math.PI/180);
-      if(p.mount==='tent'){
-        const y=-h*cosine-1.5;
-        transform=solid=>{const a=rigid(solid,angle,y,0);return merge([a,m.keep(a.rotate([0,0,180]))]);};
-        const connector=m.slice(rounded(m,0,0,Math.min(w*.45,52),9,2),5,h*sine-6);
-        const deck=m.slice(rounded(m,0,0,w*.85,h*cosine*2+10,4),2);
-        base={name:'Перемычка и основание',color:p.body,solid:merge([connector,deck])};
-      }else{
-        transform=solid=>rigid(solid,angle,-5,0);
-        const foot=m.slice(rounded(m,0,7,w*.83,p.mount==='car'?48:38,5),4);
-        const r0=8, rise=Math.min(24,h*sine*.42), back=-5+rise*cosine/sine;
-        const rib=(x)=>m.keep(m.keep(m.slice(m.make([[[back-1,rise],[24,3],[r0,3]]]),4).rotate([90,0,90])).translate([x,0,0]));
-        base={name:'Интегрированная ножка',color:p.body,solid:merge([foot,rib(-w*.26),rib(w*.26)])};
-      }
-    }
-    const arranged=art.map(part=>transform(part.solid));
-    if(fixed) arranged[0]=merge([arranged[0],base.solid]);
-    const preview=art.map((part,i)=>mesh(arranged[i],part));
-    if(movable) preview.push(mesh(base.solid,base));
-    const printable=movable?art.map(part=>mesh(part.solid,part)):preview;
-    if(detached) printable.push(mesh(detached.solid,detached));
-    let stl;
-    if(fixed){
-      stl=[mesh(merge([transform(merge(art.map(part=>part.solid))),base.solid]),art[0])];
+      const decorated=art.slice(1).map(part=>({...part,solid:fixed.dress(part.solid)}));
+      structure=fixed.tent?fixed.body:combine([fixed.body,fixed.dress(art[0].solid)]);
+      const raw=fixed.tent?combine([fixed.body,fixed.dress(combine(art.slice(1).map(part=>part.solid)))]):
+        combine([fixed.body,fixed.dress(combine(art.map(part=>part.solid)))]);
+      const combined=m.keep(raw.simplify(.0003));
+      onePiece(combined);
+      const base=fixed.tent?m.keep(M.difference([structure,...decorated.map(part=>part.solid)])):structure;
+      const arrangement=[{...art[0],solid:base},...decorated];
+      preview=arrangement.map(part=>mesh(part.solid,part));
+      printable=fixed.tent?arrangement.map(part=>mesh(fixed.printable(part.solid),part)):preview;
+      stl=[mesh(fixed.printable(combined),art[0])];
     }else{
-      stl=[mesh(merge(art.map(part=>part.solid)),art[0])];
-      if(detached) stl.push(mesh(base.solid,base));
+      const plaque=combine(art.map(part=>part.solid));
+      printable=art.map(part=>mesh(part.solid,part));
+      preview=removable?art.map(part=>mesh(removable.assembled(part.solid),part)):printable;
+      stl=[mesh(plaque,art[0])];
+      if(removable){
+        const stand={name:'Подставка, паз 78°',color:p.border};
+        onePiece(removable.support);
+        preview.push(mesh(removable.support,stand));
+        printable.push(mesh(removable.print,stand));
+        stl.push(mesh(removable.print,stand));
+        orderStl=stl;
+      }
     }
-    return {parts:preview,exportParts:printable,stl,orderStl:detached?[stl[0],printable.at(-1)]:stl,zip:movable,cavity:mount.cavity?mesh(transform(mount.cavity),{name:'Карман NFC',color:'#f59f38'}):null,
-      graphic,pitch:design.pitch,ecc:design.ecc};
+    const cavity=solid=>solid?mesh(solid,{name:'Карман NFC',color:'#f59f38'}):null;
+    return {parts:preview,exportParts:printable,stl,orderStl,zip:Boolean(removable),
+      cavity:cavity(assembledCavity),printCavity:cavity(mount.cavity),graphic,pitch:design.pitch,ecc:design.ecc};
+
   }finally{m.dispose();}
 }
