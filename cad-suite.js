@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js?v=qr-vector-1';
-import {mountFields} from './cad-fields.js?v=qr-kit-1';
+import {mountFields} from './cad-fields.js?v=qr-assembly-1';
 import {binarySTL,color3MF,download,triangleCount} from './cad-export.js?v=qr-kit-1';
 import {linkButton,readConfiguration} from './project-link.js';
 import {sendCADOrder} from './cad-order.js';
@@ -27,7 +27,51 @@ let source=photo?.previewSource();
 let backlit=false;
 let badge, badgeLogo, badgeVersion=0, emblemEditor, qr, qrExport, qrContent;
 let cavityVisible=false;
-let qrView='assembly';
+let qrView='assembly', qrProgress=1, qrFrame=0;
+const qrEase=t=>t<.5?4*t**3:1-(-2*t+2)**3/2;
+
+function stopAssembly(){
+  cancelAnimationFrame(qrFrame);
+  qrFrame=0;
+  $('qr-play').textContent='▶ Сборка';
+  $('qr-play').setAttribute('aria-pressed','false');
+}
+
+function showAssembly(progress,redraw=true){
+  qrProgress=progress;
+  const percent=Math.round(progress*100);
+  $('qr-progress').value=percent;
+  $('qr-progress-value').textContent=percent+'%';
+  if(!group||qrView==='print'||!model.motion) return;
+  const total=model.motion.length;
+  model.motion.forEach(({first,count,slide,park},index)=>{
+    // Move one insert at a time so the two faces of the A-frame clear its crown.
+    const distance=1-THREE.MathUtils.clamp(progress*total-index,0,1);
+    const along=park?qrEase(Math.min(1,distance/.78)):distance;
+    const sideways=qrEase(Math.max(0,(distance-.78)/.22));
+    const offset=[park*sideways,slide[1]*along,slide[2]*along];
+    for(let i=first;i<first+count;i++) group.children[i].position.set(...offset);
+    if(index===0&&model.cavity) group.children.at(-1).position.set(...offset);
+  });
+  group.updateMatrixWorld(true);
+  box.makeEmpty();
+  for(const mesh of group.children){
+    if(!mesh.userData.nfcMarker) box.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
+  }
+  if(redraw) draw();
+}
+
+function scrubAssembly(progress){
+  if(!model?.motion||!renderer) return;
+  if(qrView==='print'){
+    qrView=$('qr-view').value='assembly';
+    renderModel(model.parts);
+  }
+  $('qr-view').value=progress===0?'exploded':'assembly';
+  qrView=$('qr-view').value;
+  showAssembly(progress);
+}
+
 let stencil, bridges=[], bridgeMode=false, bridgeStart;
 const photoRasters=new Map();
 
@@ -48,8 +92,15 @@ function draw() {
 
 function resetView() {
   if (!box || !controls) return;
-  const center=box.getCenter(new THREE.Vector3());
-  const size=box.getSize(new THREE.Vector3()).length();
+  const bounds=box.clone();
+  if(qrMode&&!initialized&&model.motion){
+    for(const {first,count,slide,park} of model.motion){
+      const offset=new THREE.Vector3(park,...slide.slice(1));
+      for(let i=first;i<first+count;i++) bounds.union(group.children[i].geometry.boundingBox.clone().translate(offset));
+    }
+  }
+  const center=bounds.getCenter(new THREE.Vector3());
+  const size=bounds.getSize(new THREE.Vector3()).length();
   const distance=size*(camera.aspect<1?1.65:1.35);
   controls.target.copy(center);
   camera.position.copy(center).add(new THREE.Vector3(.58,-.8,1).normalize().multiplyScalar(distance));
@@ -128,9 +179,18 @@ function preview() {
   }).observe(host);
 }
 
+function qrBounds(parts){
+  const lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity];
+  for(const {positions} of parts) for(let i=0;i<positions.length;i++){
+    const axis=i%3, value=positions[i];
+    lo[axis]=Math.min(lo[axis],value);
+    hi[axis]=Math.max(hi[axis],value);
+  }
+  return hi.map((value,i)=>value-lo[i]);
+}
+
 function qrParts(){
   if(qrView==='print') return model.exportParts;
-  if(qrView==='exploded') return model.explodedParts??model.parts;
   return model.parts;
 }
 
@@ -176,7 +236,7 @@ function renderModel(parts) {
     refreshBacklight();
     if (qrMode) {
       const toggle=$('qr-xray');
-      const cavity=model.cavities?model.cavities[qrView]:qrView==='print'?model.printCavity:model.cavity;
+      const cavity=qrView==='print'?model.printCavity:model.cavity;
       toggle.disabled=!cavity;
       if (!cavity) cavityVisible=false;
       toggle.setAttribute('aria-pressed',String(cavityVisible));
@@ -189,6 +249,7 @@ function renderModel(parts) {
         group.add(marker);
       }
       refreshCavity();
+      showAssembly(qrProgress,false);
     }
     if (!initialized) { resetView(); initialized=true; }
     else draw();
@@ -215,6 +276,7 @@ function refreshCavity() {
 
 function update() {
   const p=fields.values(), version=++revision;
+  if(qrMode&&qrFrame) stopAssembly();
   fields.refresh(p);
   if (badgeMode) $('badge-logo-field').hidden=p.icon!=='upload';
   if(stencilMode){
@@ -250,8 +312,14 @@ function update() {
       model=result;
       config=p;
       const bedHint=stencilMode?arrangeBed(model,p):'';
+      if(qrMode){
+        if(renderer) setGrid(Math.max(260,Math.ceil((model.printSpan+8)/10)*10));
+        if(!model.kit&&qrView==='exploded') $('qr-view').value=qrView='assembly';
+        $('qr-motion').hidden=!model.motion||!renderer;
+      }
       renderModel(qrMode?qrParts():model.parts);
-      const dimensions=box.getSize(new THREE.Vector3()).toArray().map(n=>format.format(n)).join(' × ');
+      const size=qrMode?qrBounds(model.parts):box.getSize(new THREE.Vector3()).toArray();
+      const dimensions=size.map(n=>format.format(n)).join(' × ');
       const density={PETG:1.27,PLA:1.24,ABS:1.04}[p.material];
       const mass=model.parts.reduce((sum,part)=>sum+part.volume,0)/1000*density;
       const mesh=model.metrics;
@@ -261,15 +329,17 @@ function update() {
       if(qrMode) {
         $('export-stl').textContent=model.zip?'Скачать STL (ZIP)':'Скачать STL';
         $('qr-view').querySelector('[value=exploded]').disabled=!model.kit;
-        if(!model.kit&&qrView==='exploded'){
-          $('qr-view').value=qrView='assembly';
-        }
+        const note=$('qr-layout-note');
+        note.textContent='Модуль QR: '+precision.format(model.pitch)+' мм'+(model.qrWarning?' · '+model.qrWarning:'');
+        note.toggleAttribute('data-warning',Boolean(model.qrWarning));
         const kit=model.kit;
         const grams=volume=>precision.format(volume*density/1000)+' г';
         $('qr-info').textContent='Модуль QR: '+precision.format(model.pitch)+' мм · ECC '+model.ecc+
-          (kit?` · Корпус ≈ ${grams(kit.holderVolume)}, 0 смен · Вставка ≈ ${grams(kit.insertVolume)} × ${kit.count} · ${kit.changes===0?'0 смен цвета на вставках':'1 смена на Z = '+precision.format(config.insertThickness)+' мм при отдельной печати вставок'}`:'')+
-          (kit?.separateBed?' · Общая раскладка шире 260 мм. Печатайте детали раздельно.':'')+
-          (model.cavity?(kit?' · NFC: установка сзади после печати':' · NFC: пауза перед перекрытием на Z = 2,0 мм'):'')+
+          (kit?` · Корпус ≈ ${grams(kit.holderVolume)}, 0 смен · Вставка ≈ ${grams(kit.insertVolume)} × ${kit.count} · ${kit.changes===0?'0 смен цвета на вставках':'1 смена на Z = '+precision.format(kit.colorHeight)+' мм при отдельной печати вставок'}`:'')+
+          (model.printSpan>260?' · Общая раскладка шире 260 мм. Печатайте детали раздельно.':'')+
+          (model.supports?' · Поддержки: не требуются (0%)':' · Поддержки: проверьте свесы в слайсере')+
+          (model.backing?' · Соедините плоские слои после печати.':'')+
+          (model.cavity?(kit?' · NFC: установите метку в отдельную проставку перед сборкой':' · NFC: установите метку перед соединением слоёв'):'')+
           (model.captionWarning?' · '+model.captionWarning:'');
       }
       if(stencilMode) {
@@ -282,7 +352,13 @@ function update() {
       if (version!==revision) return;
       model=undefined;
       show(error.message,true);
-      if(qrMode) $('qr-info').textContent='';
+      if(qrMode){
+        $('qr-motion').hidden=true;
+        $('qr-xray').disabled=true;
+        $('qr-info').textContent='';
+        $('qr-layout-note').textContent=error.message;
+        $('qr-layout-note').toggleAttribute('data-warning',true);
+      }
       if(stencilMode) $('stencil-info').textContent='';
     }
   },photoMode?120:70);
@@ -452,9 +528,37 @@ $('coaster-stl')?.addEventListener('click',()=>exportSingleStencilPart(0,'dexel-
 $('holder-stl')?.addEventListener('click',()=>exportSingleStencilPart(1,'dexel-holder.stl'));
 $('stencil-svg')?.addEventListener('click',()=>download(new Blob([model.svg],{type:'image/svg+xml;charset=utf-8'}),'dexel-'+config.mode+'.svg'));
 $('qr-view')?.addEventListener('change',event=>{
+  stopAssembly();
+  const previous=qrView;
   qrView=event.target.value;
   if(!model) return;
-  renderModel(qrParts());
+  if(qrView!=='print') qrProgress=qrView==='exploded'?0:1;
+  if(qrView==='print'||previous==='print') renderModel(qrParts());
+  else showAssembly(qrProgress);
+});
+$('qr-progress')?.addEventListener('input',event=>{
+  stopAssembly();
+  scrubAssembly(event.target.valueAsNumber/100);
+});
+for(const [id,value] of [['qr-start',0],['qr-end',1]]) $(id)?.addEventListener('click',()=>{
+  stopAssembly();
+  scrubAssembly(value);
+});
+$('qr-play')?.addEventListener('click',()=>{
+  if(qrFrame){ stopAssembly(); return; }
+  if(!model?.motion) return;
+  const from=qrProgress>=1||qrView==='print'?0:qrProgress;
+  scrubAssembly(from);
+  $('qr-play').textContent='⏸ Пауза';
+  $('qr-play').setAttribute('aria-pressed','true');
+  const start=performance.now();
+  function step(now){
+    const t=Math.min(1,(now-start)/(4300*(1-from)));
+    scrubAssembly(from+(1-from)*qrEase(t));
+    if(t<1) qrFrame=requestAnimationFrame(step);
+    else stopAssembly();
+  }
+  qrFrame=requestAnimationFrame(step);
 });
 $('qr-xray')?.addEventListener('click',event=>{
   cavityVisible=!cavityVisible;
@@ -580,6 +684,6 @@ try {
     badge=await import('./chevron-geometry.js');
   }
   if(stencilMode){stencil=await import('./stencil-geometry.js');enableBridges();}
-  if(qrMode) [qr,qrExport,qrContent]=await Promise.all([import('./qr-geometry.js?v=qr-kit-1'),import('./qr-export.js?v=qr-kit-1'),import('./qr-content.js')]);
+  if(qrMode) [qr,qrExport,qrContent]=await Promise.all([import('./qr-geometry.js?v=qr-assembly-1'),import('./qr-export.js?v=qr-assembly-1'),import('./qr-content.js')]);
   update();
 } catch { show('Не удалось загрузить CAD-движок. Обновите страницу.',true); }

@@ -1,5 +1,6 @@
 const choice=(name,label,options,when)=>({name,label,type:'select',options,when});
 const number=(name,label,value,min,max,step=.1,when)=>({name,label,type:'number',value,min,max,step,when});
+const range=(...args)=>({...number(...args),type:'range'});
 const input=(name,label,value='',when,maxLength=180)=>({name,label,type:'text',value,maxLength,when});
 const color=(name,label,value)=>({name,label,type:'color',value});
 const url=p=>p.content==='link'||p.content==='payment';
@@ -24,14 +25,23 @@ export const qrFields=[
   ['Форма и размеры',
     choice('shape','Форма',{vertical:'Прямоугольник вертикальный',horizontal:'Прямоугольник горизонтальный',square:'Квадрат со скруглением',round:'Круг',octagon:'Восьмиугольник',shield:'Щит',bubble:'Облако-выноска'}),
     number('width','Ширина, мм',90,45,230,1),
-    number('height','Высота, мм',116,45,230,1,p=>!['round','square'].includes(p.shape)),
+    number('height','Высота, мм',116,45,230,1,p=>insert(p)||!['round','square'].includes(p.shape)),
+    range('scale','Общий масштаб, %',100,50,200,1),
+    number('holderDepth','Глубина подставки, мм',36,24,110,1,p=>insert(p)&&p.mount!=='tent'),
+    number('tentDepth','Глубина домика, мм',0,0,500,1,p=>p.mount==='tent'),
+    '<small>Ширина и высота задают размер лицевой пластины до масштабирования. У домика глубина 0 означает автоматический расчёт. Итоговые габариты сборки видны под сценой. Слишком малая глубина увеличивается для устойчивой посадки.</small>',
     {...number('radius','Радиус скругления, мм',9,0,20,.5,p=>p.shape!=='round'),type:'range'},
     {...number('rim','Ширина канта, мм',1.5,0,5,.1),type:'range'},
     {...number('base','Толщина основы, мм',3,2,4,.1,p=>!insert(p)),type:'range'},
-    {...number('relief','Высота рельефа, мм',.65,.4,1,.05,p=>!insert(p)),type:'range'},
+    {...number('relief','Высота рельефа, мм',.4,.4,1.2,.05),type:'range'},
+    range('qrSize','Размер блока QR, %',100,45,100,1),
+    range('quietZone','Тихая зона, модулей',4,4,10,1),
+    '<small id="qr-layout-note" aria-live="polite"></small>',
     choice('modules','Стиль модулей',{square:'Классические квадраты',dot:'Скруглённые точки',hline:'Горизонтальные линии',vline:'Вертикальные линии'}),
     input('heading','Заголовок','DEXEL 3D',undefined,24),
+    range('headingSize','Размер заголовка, %',100,40,180,5,p=>Boolean(p.heading)),
     input('caption','Подпись','Сканируйте камерой',undefined,32),
+    range('captionSize','Размер подписи, %',100,40,180,5,p=>Boolean(p.caption)),
     color('body','Основа / светлое поле','#f1e7d2'),
     color('ink','Модули и текст','#182024'),
     {...color('border','Кант','#3e534b'),when:p=>!insert(p)},
@@ -45,12 +55,15 @@ export const qrFields=[
     {...choice('pocket','Карман NFC',{none:'Без кармана','25.5':'Ø25,5 × 1,2 мм','30':'Ø30 × 1,2 мм'}),value:'none'},
     {...number('insertThickness','Толщина вставки, мм',2,1.8,2.2,.1,insert),type:'range'},
     {...number('fit','Зазор паза на сторону, мм',.25,.15,.4,.05,insert),type:'range'},
-    '<small>В стоячих моделях используется прямоугольная вставка. Вся графика печатается одним цветом на высоте 0,4 мм. Карман вставки открыт сзади и закрывается корпусом.</small>'],
+    number('holderWall','Толщина стенок держателя, мм',2.1,1.6,6,.1,insert),
+    number('holderFloor','Толщина дна держателя, мм',3,2,8,.1,insert),
+    '<small>Для стоячих моделей вставка прямоугольная. Её графика печатается одним цветом. Зазор и диаметр NFC не масштабируются. При малом масштабе сохраняется минимальная толщина для печати.</small>'],
   ['Логотип и изображение',
     choice('logoPlace','Позиция изображения',{header:'В шапке / сбоку',center:'В центре QR'}),
     {name:'useLogo',label:'Использовать загруженный логотип',type:'checkbox',value:false},
     '<label>Логотип SVG, PNG или JPG<input type="file" id="qr-logo" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg"></label><small>Фото преобразуется в контрастный векторный силуэт.</small>',
     choice('centerIcon','Готовая иконка',{none:'Без иконки',wifi:'Wi-Fi',telegram:'Telegram',max:'MAX',phone:'Телефон',ruble:'Рубль ₽',nfc:'NFC',star:'Звезда отзыва'}),
+    range('logoSize','Размер логотипа / иконки, %',100,30,150,5,p=>p.useLogo||p.centerIcon!=='none'),
     choice('windowShape','Форма окна QR',{square:'Квадрат',round:'Круг'},central),
     {...number('windowSize','Размер окна QR, %',15,9,20,1,central),type:'range'},
     choice('imageBg','Фон PNG',{clear:'Прозрачный',white:'Белый'})]

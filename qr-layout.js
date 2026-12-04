@@ -54,20 +54,32 @@ export function designLayout(m,p,w,h,safe,logo){
   const code=generateCode(p,central), n=code.n;
   const horizontal=p.shape==='horizontal';
   const inset=Math.max(p.rim+2,3.8);
-  const textSpace=Boolean(p.heading||p.caption||(hasArt&&!central));
+  const externalArt=hasArt&&!central;
+  const textSpace=Boolean(p.heading||p.caption||externalArt);
+  const headingHeight=Math.min(h*.12,9)*p.headingSize/100;
+  const captionHeight=Math.min(h*.094,7)*p.captionSize/100;
+  const reserves=(p.heading?headingHeight+2:0)+(p.caption?captionHeight+2:0);
   const preferred=horizontal&&textSpace?[-w*.19,0]:[0,0];
-  const textHeight=textSpace?Math.min(h*.26,25):0;
-  const maxSquare=Math.min(w-2*inset,h-2*inset,horizontal?w*(textSpace?.60:.92):h-2*inset-textHeight);
-  let length=0, x=preferred[0], y=0;
+  const maxSquare=Math.min(w-2*inset,h-2*inset,
+    horizontal?w*(textSpace?.60:.92):h-2*inset-Math.min(h*.38,Math.max(reserves,externalArt?h*.16:0)));
   const centers=[preferred,[preferred[0]*.85,0],[0,0],[preferred[0]*.8,h*.06],[0,h*.1]];
-  for(let size=maxSquare;size>8&&!length;size-=1){
-    for(const [cx,cy] of centers){
-      const box=m.make([rect(cx,cy,size,size)]);
-      if(m.subtract(box,safe).area()<.001){ length=size;x=cx;y=cy;break; }
+  let best=null;
+  for(const [x,y] of centers){
+    let lo=0, hi=maxSquare;
+    for(let i=0;i<12;i++){
+      const side=(lo+hi)/2;
+      if(m.subtract(m.make([rect(x,y,side,side)]),safe).area()<.001) lo=side;
+      else hi=side;
     }
+    if(!best||lo>best.length+.5) best={x,y,length:lo};
+    if(lo>maxSquare-.2||(horizontal&&lo>maxSquare*.92)) break;
   }
-  const pitch=length/(n+8);
-  if(pitch<.6) throw new Error('Для этой формы и данных QR слишком мелкий. Увеличьте табличку или сократите данные.');
+  const {x,y}=best;
+  const cells=n+2*p.quietZone;
+  const requested=best.length*p.qrSize/100;
+  const length=Math.min(best.length,Math.max(requested,.25*cells));
+  const pitch=length/cells;
+  if(pitch<.2499) throw new Error('QR не помещается с выбранной тихой зоной. Увеличьте табличку или сократите данные.');
   const quiet=m.make([rect(x,y,length,length)]);
   const outside=m.subtract(safe,quiet);
   const position=(c,r)=>[x+(c-(n-1)/2)*pitch,y+((n-1)/2-r)*pitch];
@@ -106,35 +118,62 @@ export function designLayout(m,p,w,h,safe,logo){
   const qr=m.inner(m.make(runs),.012);
   push(qr,p.ink,'Модули QR');
   let captionWarning='';
-  function label(value,w,h,cx,cy,caption=false){
+  // Reserve independent rectangles for each item. Fit the full vector, including
+  // its counters; intersecting letter outlines with the face would cut glyphs.
+  function slot(cx,cy,width,height){
+    if(width<=0||height<=0) return null;
+    const source=m.make([rect(cx,cy,width,height)]);
+    const area=m.intersect(source,safe).area();
+    if(area<=.001) return null;
+    let lo=0,hi=1;
+    for(let i=0;i<10;i++){
+      const f=(lo+hi)/2;
+      if(m.subtract(m.make([rect(cx,cy,width*f,height*f)]),safe).area()<.001) lo=f;
+      else hi=f;
+    }
+    return {cx,cy,w:width*lo,h:height*lo};
+  }
+  function label(value,frame,caption=false){
+    if(!value.trim()) return;
+    if(!frame||frame.h<1.4||frame.w<2) { captionWarning='Для надписей мало места. Уменьшите блок QR или увеличьте табличку.'; return; }
+    const {w,h,cx,cy}=frame;
     const paths=vectorText(value,w,h,cx,cy,false,caption?{tracking:.8}:{});
-    if(!paths.length) return;
-    let letters=m.intersect(m.make(paths),outside);
+    let letters=m.make(paths);
     if(caption){
       const offset=(section,d)=>m.keep(section.offset(d,'Round',2,32));
-      // Open the contour at nozzle radius to detect features lost by a 0.4 mm pass.
       const survives=section=>{
         const core=offset(section,-.20);
         return !core.isEmpty()&&m.subtract(section,offset(core,.20)).area()<section.area()*.025;
       };
       if(!survives(letters)){
-        letters=m.intersect(offset(letters,.07),outside);
+        const enlarged=offset(letters,.07);
+        if(m.subtract(enlarged,outside).area()<.001) letters=enlarged;
         if(!survives(letters)) captionWarning='Подпись: есть штрихи тоньше 0,4 мм. Сократите текст или увеличьте вставку.';
       }
     }
     push(letters,p.ink,'Надписи');
   }
-  const halfText=Math.min(h*.12,9);
-  const textX=horizontal?(x+length/2+w/2)/2:0;
-  const avail=horizontal?Math.max(3,w/2-x-length/2-2*inset):w-2*inset;
-  const above=(y+length/2+h/2)/2, below=(y-length/2-h/2)/2;
-  label(p.heading,!horizontal&&hasArt&&!central?avail*.66:avail,halfText,
-    !horizontal&&hasArt&&!central?avail*.11:textX,horizontal?h*.23:above);
-  label(p.caption,avail,halfText*.78,textX,horizontal?-h*.23:below,true);
+  const right=x+length/2+1.4, left=-w/2+inset, edge=w/2-inset;
+  const sideWidth=edge-right;
+  const useSide=horizontal&&sideWidth>5;
+  const width=useSide?sideWidth:edge-left;
+  const textX=useSide?(right+edge)/2:0;
+  const top=h/2-inset, bottom=-top;
+  const above=y+length/2+1.4, below=y-length/2-1.4;
+  const titleY=useSide?h*.25:(top+above)/2;
+  const captionY=useSide?-h*.25:(bottom+below)/2;
+  const titleH=Math.min(headingHeight,useSide?h*.19:top-above);
+  const captionH=Math.min(captionHeight,useSide?h*.19:below-bottom);
+  const logoW=externalArt?Math.min(width*(p.heading&&!useSide?.30:.86),h*.17*p.logoSize/100):0;
+  const split=externalArt&&!useSide&&Boolean(p.heading);
+  label(p.heading,slot(textX+(split?logoW/2+.5:0),titleY,width-(split?logoW+1:0),titleH));
+  label(p.caption,slot(textX,captionY,width,captionH),true);
   if(hasArt){
-    const width=central?maxCenter*.73:Math.min(avail*(horizontal?.42:.22),h*.18);
-    const cx=central?x:horizontal?textX:-avail*.36;
-    const cy=central?y:horizontal?0:above;
+    const frame=central?null:slot(split?left+logoW/2:textX,useSide?0:titleY,logoW,
+      Math.min(logoW,useSide?h*.24:top-above));
+    const width=central?maxCenter*Math.min(.85,.70*p.logoSize/100):Math.min(frame?.w??0,frame?.h??0);
+    const cx=central?x:frame?.cx??0;
+    const cy=central?y:frame?.cy??0;
     let region=central?quiet:outside;
     if(central){
       for(let r=0;r<n;r++) for(let c=0;c<n;c++){
@@ -144,7 +183,8 @@ export function designLayout(m,p,w,h,safe,logo){
       }
       const keepClear=[m.keep(qr.offset(pitch*.22))];
       if(reserved.length) keepClear.push(m.make(reserved));
-      region=m.subtract(quiet,m.sectionUnion(keepClear));
+      const window=m.make([p.windowShape==='round'?circle(half,x,y):rect(x,y,maxCenter,maxCenter)]);
+      region=m.subtract(window,m.sectionUnion(keepClear));
     } else {
       const lettering=parts.filter(part=>part.name==='Надписи').map(part=>part.section);
       if(lettering.length) region=m.subtract(outside,m.keep(m.sectionUnion(lettering).offset(.6)));
@@ -153,7 +193,16 @@ export function designLayout(m,p,w,h,safe,logo){
       const paths=group.map(loop=>loop.map(([a,b])=>[a*width+cx,b*width+cy]));
       return icon.evenOdd?m.keep(new m.CrossSection(paths,'EvenOdd')):m.make(paths);
     });
-    if(contours.length) push(m.intersect(m.sectionUnion(contours),region),p.logoColor,'Логотип');
+    if(width>.05&&contours.length) push(m.intersect(m.sectionUnion(contours),region),p.logoColor,'Логотип');
   }
-  return {parts,pitch,ecc:code.ecc,captionWarning};
+  const moduleFeature=pitch*(p.modules==='dot'?.76:p.modules==='square'?1:.80)-.024;
+  const light=color=>[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)
+    .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+    .reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+  const warning=[
+    length>requested+.01?'Размер блока ограничен снизу для построения модели.':'',
+    moduleFeature<.8?'Модули мелкие для сопла 0,4 мм. Увеличьте блок QR или сократите данные.':'',
+    (light(p.body)+.05)/(light(p.ink)+.05)<3?'Для считывания выберите тёмные модули и светлую основу.':''
+  ].filter(Boolean).join(' ');
+  return {parts,pitch,ecc:code.ecc,captionWarning,warning};
 }

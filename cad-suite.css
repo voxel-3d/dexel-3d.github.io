@@ -96,3 +96,9 @@ body[data-generator=stencil] {
 [data-generator=qr] .qr-view-label { order:1; margin-inline-start:auto; }
 .qr-view-label { display:flex; align-items:center; gap:.3rem; font-size:.86rem; }
 .qr-view-label select { min-width:0; max-width:100%; color:#f5e6ae; background:#252419; border:1px solid #8e7935; border-radius:6px; padding:.35rem .45rem; }
+
+[data-generator=qr] .suite-camera { flex-wrap:wrap; }
+.qr-motion label { display:grid; grid-template-columns:auto auto; justify-content:space-between; flex:1 1 7rem; font-size:.84rem; min-width:0; max-width:23rem; }
+.qr-motion input { grid-column:1 / -1; width:100%; min-width:0; margin:.2rem 0 0; accent-color:var(--cad-gold); }
+#qr-layout-note[data-warning] { color:#ffd58b; }
+#qr-layout-note { display:block; margin:.4rem 0; }

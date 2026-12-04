@@ -27,10 +27,9 @@ export async function downloadQRStl(model){
     return;
   }
   const zip=new window.JSZip();
-  zip.file('holder.stl',await binarySTL(model.componentParts[0]).arrayBuffer());
-  for(const [index,part] of model.stl.slice(1).entries()){
-    zip.file('insert-'+(index+1)+'.stl',await binarySTL([part]).arrayBuffer());
+  for(const [index,part] of model.componentStl.entries()){
+    zip.file(model.printNames[index],await binarySTL([part]).arrayBuffer());
   }
-  zip.file('inserts-color.3mf',await (await color3MF(model.insertPrintParts,Array(model.kit.count).fill(2))).arrayBuffer());
+  if(model.kit) zip.file('inserts-color.3mf',await (await color3MF(model.insertPrintParts,model.insertGroups)).arrayBuffer());
   download(await zip.generateAsync({type:'blob',compression:'DEFLATE'}),'dexel-qr-stl.zip');
 }
