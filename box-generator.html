@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://dexel3d.ru/box-generator.html">
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
-  <link rel="stylesheet" href="./box-generator.css?v=cuts-1">
+  <link rel="stylesheet" href="./box-generator.css?v=cad-share-1">
   <script type="importmap">
     {"imports":{
       "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -17,7 +17,7 @@
     }}
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script src="./box-generator.js?v=cuts-1" type="module"></script>
+  <script src="./box-generator.js?v=cad-share-1" type="module"></script>
 </head>
 <body class="box-cad">
   <header class="cad-header">
@@ -141,8 +141,11 @@
         <p id="cad-status" role="status">Загружаем CAD-редактор…</p>
         <div class="cad-buttons cad-actions">
           <button type="button" id="zip-export" disabled>Скачать STL (ZIP)</button>
+          <button type="button" id="share-box">Скопировать ссылку на макет</button>
+          <button type="button" id="box-3mf" disabled>Скачать 3MF</button>
           <button type="button" id="box-order" disabled>Заказать печать в DEXEL 3D</button>
         </div>
+        <output id="box-link-status" aria-live="polite"></output>
         <div id="part-downloads" class="cad-buttons" aria-label="Скачать отдельные детали"></div>
       </div>
     </section>

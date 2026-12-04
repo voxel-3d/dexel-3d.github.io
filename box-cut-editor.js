@@ -54,13 +54,13 @@ export function mountCutEditor({getParameters,update,render}) {
     surface.value = cut.side;
   }
 
-  function addCut(raw) {
+  function addCut(raw,restoring=false) {
     if (list.children.length >= MAX_GROUPS) {
       announce('В модели может быть до '+MAX_GROUPS+' групп вырезов.',true);
       return;
     }
     const p = getParameters();
-    const cut = fitCut(p,raw,shouldSnap());
+    const cut = restoring ? raw : fitCut(p,raw,shouldSnap());
     const b = cutBounds(p,cut.side);
     const [x,y] = cutExtent(cut);
     if (b.right-b.left < 2*x || b.top-b.bottom < 2*y) {
@@ -387,5 +387,16 @@ export function mountCutEditor({getParameters,update,render}) {
     });
   }
 
-  return {getCuts,updateForm,showModel,attach,clear() {list.replaceChildren();selected=hover=undefined;}};
+  return {getCuts,updateForm,showModel,attach,
+    restore(cuts) {
+      this.clear();
+      for (const cut of cuts.slice(0,MAX_GROUPS)) {
+        const preset = Object.hasOwn(cutPresets,cut?.preset) && cutPresets[cut.preset];
+        if (!preset || !Object.hasOwn(surfaceNames,cut.side)) continue;
+        if (!['offset','z','width','height','n','m','step'].every(key=>Number.isFinite(cut[key]))) continue;
+        if (cut.n<1 || cut.n>12 || cut.m<1 || cut.m>12 || !Number.isInteger(cut.n) || !Number.isInteger(cut.m)) continue;
+        addCut({...cut,shape:preset.shape},true);
+      }
+    },
+    clear() {list.replaceChildren();selected=hover=undefined;}};
 }

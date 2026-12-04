@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Брелоки-госномера и адресники 3D | DEXEL 3D</title>
+  <meta name="description" content="Настройте брелок с госномером РФ или двусторонний адресник с телефоном. Бесплатный CAD-редактор DEXEL 3D с экспортом STL и 3MF.">
+  <link rel="canonical" href="https://dexel3d.ru/keychain-generator.html">
+  <link rel="icon" href="assets/dexel-icon.png">
+  <link rel="stylesheet" href="cad-suite.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
+  </script>
+  <script type="module" src="cad-suite.js"></script>
+</head>
+<body class="cad-suite" data-generator="keychain">
+  <header class="suite-head">
+    <a href="tools.html">← Инструменты DEXEL 3D</a>
+    <h1>Брелоки-госномера и адресники 3D</h1>
+  </header>
+  <main class="suite-layout">
+    <form class="suite-settings" id="settings" aria-label="Параметры модели"></form>
+    <section class="suite-preview" aria-label="Трёхмерная модель">
+      <div class="suite-camera"><span>3D-модель · сетка 10 мм</span><button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button></div>
+      <div id="scene" class="suite-scene"></div>
+      <footer class="suite-footer">
+        <output id="model-status" aria-live="polite">Загрузка CAD-движка…</output>
+        <div class="suite-actions">
+          <button class="suite-btn" type="button" id="share-layout">Скопировать ссылку на макет</button>
+          <button class="suite-btn" type="button" id="export-stl" disabled>Скачать STL</button>
+          <button class="suite-btn" type="button" id="export-3mf" disabled>Скачать 3MF</button>
+          <button class="suite-btn suite-order" type="button" id="print-order" disabled>Заказать печать</button>
+        </div>
+        <span class="suite-feedback" id="feedback" aria-live="polite"></span>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

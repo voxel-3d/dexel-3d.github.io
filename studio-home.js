@@ -47,6 +47,30 @@
     goToOrder();
   });
 
+  if (new URL(location.href).searchParams.get('from') === 'cad') {
+    (async () => {
+      const storageKey = 'dexel-cad-order';
+      const order = JSON.parse(sessionStorage.getItem(storageKey));
+      if (!order?.id) return;
+      const {takeCADOrder} = await import('./cad-order.js');
+      const file = await takeCADOrder(order.id);
+      if (file) {
+        const prepared = {file,summary:order.description};
+        const brief = document.getElementById('brief-form');
+        brief.dispatchEvent(new CustomEvent('voxel:prepare-stl',{detail:prepared}));
+        if (['PETG','PLA','ABS'].includes(order.material)) document.getElementById('order-material').value=order.material;
+        if (prepared.error) document.getElementById('order-status').textContent=prepared.error;
+        goToOrder();
+      }
+      sessionStorage.removeItem(storageKey);
+      const destination = new URL(location.href);
+      destination.searchParams.delete('from');
+      history.replaceState(history.state,'',destination);
+    })().catch(()=>{
+      document.getElementById('order-status').textContent='Не удалось прикрепить макет. Вернитесь в генератор и скачайте STL.';
+    });
+  }
+
   if (new URL(location.href).searchParams.get('from') === 'box') {
     try {
       const storageKey = 'dexel-box-order';

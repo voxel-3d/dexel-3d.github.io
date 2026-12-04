@@ -5,6 +5,9 @@ import {buildBox} from './box-geometry.js?v=cuts-1';
 import {cutPresets,surfaceNames} from './box-cut-shapes.js';
 import {mountCutEditor} from './box-cut-editor.js';
 
+import {linkButton,readConfiguration} from './project-link.js';
+import {color3MF} from './cad-export.js';
+
 const $ = id => document.getElementById(id);
 const form = $('cad-form');
 const status = $('cad-status');
@@ -27,7 +30,7 @@ let frame = 0;
 let initialViewReady = false;
 let mode = 'side';
 let meshes = [];
-let logoBitmap, logoName = '', logoVersion = 0;
+let restoredLogo, logoBitmap, logoName = '', logoVersion = 0;
 let logoLoading = false;
 let exporting = false;
 let rebuild = 0;
@@ -68,14 +71,15 @@ function updateFields() {
   $('slide-hint').hidden = lid !== 'slide';
   cutEditor.updateForm(parameters());
   for (const field of form.querySelectorAll('input,select')) field.disabled = Boolean(field.closest('[hidden]'));
-  $('clear-logo').hidden = !logoBitmap;
+  $('clear-logo').hidden = !(logoBitmap || restoredLogo);
   for (const button of form.querySelectorAll('[data-gap]')) {
     button.setAttribute('aria-pressed',String(Number($('gap').value) === Number(button.dataset.gap)));
   }
 }
 
-function reliefPolygons(p) {
-  if (p.lid === 'none' || (!p.text && !logoBitmap)) return [];
+function reliefMask(p,logoOnly=false) {
+  if (restoredLogo) return restoredLogo;
+  if (logoOnly && !logoBitmap) return null;
   const canvas = document.createElement('canvas');
   canvas.width = 160;
   canvas.height = 64;
@@ -94,12 +98,15 @@ function reliefPolygons(p) {
     ctx.fillText(p.text,80,32,154);
   }
   const pixels = ctx.getImageData(0,0,160,64).data;
+  return Array.from({length:160*64},(_,i)=>pixels[i*4]+pixels[i*4+1]+pixels[i*4+2]<360?'1':'0').join('');
+}
+
+function reliefPolygons(p) {
+  if (p.lid === 'none' || (!p.text && !logoBitmap && !restoredLogo)) return [];
+  const mask = reliefMask(p);
   const pitch = Math.min(p.width*.74/160,p.depth*.5/64);
   const runs = [];
-  const dark = (x,y) => {
-    const i = (y*160+x)*4;
-    return pixels[i]+pixels[i+1]+pixels[i+2] < 360;
-  };
+  const dark = (x,y) => mask[y*160+x] === '1';
   for (let y=0;y<64;y++) {
     for (let x=0;x<160;x++) {
       if (!dark(x,y)) continue;
@@ -243,7 +250,7 @@ function update() {
   cancelAnimationFrame(rebuild);
   updateFields();
   if (!wasm || logoLoading) return;
-  zipButton.disabled = orderButton.disabled = true;
+  zipButton.disabled = orderButton.disabled = $('box-3mf').disabled = true;
   downloads.replaceChildren();
   rebuild = requestAnimationFrame(() => {
     try {
@@ -260,7 +267,7 @@ function update() {
         downloads.append(button);
       }
       zipButton.disabled = exporting;
-      orderButton.disabled = false;
+      orderButton.disabled = $('box-3mf').disabled = false;
     } catch (error) {
       model = undefined;
       showStatus(error.message || 'Не удалось построить модель.',true);
@@ -382,12 +389,13 @@ $('relief-logo').addEventListener('change',async () => {
     return;
   }
   logoLoading = true;
-  zipButton.disabled = orderButton.disabled = true;
+  zipButton.disabled = orderButton.disabled = $('box-3mf').disabled = true;
   downloads.replaceChildren();
   try {
     const bitmap = await createImageBitmap(file);
     if (version !== logoVersion) { bitmap.close(); return; }
     logoBitmap?.close();
+    restoredLogo = undefined;
     logoBitmap = bitmap;
     logoName = file.name.slice(0,100);
     logoLoading = false;
@@ -402,7 +410,7 @@ $('clear-logo').addEventListener('click',() => {
   logoVersion++;
   logoLoading = false;
   logoBitmap?.close();
-  logoBitmap = undefined;
+  logoBitmap = restoredLogo = undefined;
   logoName = '';
   $('relief-logo').value = '';
   update();
@@ -419,3 +427,44 @@ try {
 } catch (error) {
   showStatus('Не удалось запустить CAD-редактор. '+error.message,true);
 }
+
+
+linkButton($('share-box'),$('box-link-status'),()=>({
+  ...Object.fromEntries([...form.querySelectorAll('input[id],select[id]')]
+    .filter(field=>field.type!=='file').map(field=>[field.id,field.type==='checkbox'?field.checked:field.value])),
+  cuts:parameters().cuts,logo:reliefMask(parameters(),true),logoName
+}));
+try {
+  const data = await readConfiguration();
+  if (data) {
+    for (const field of form.querySelectorAll('input[id],select[id]')) {
+      const value = data[field.id];
+      if (field.type==='checkbox') field.checked=value===true;
+      else if (field.type!=='file' && typeof value==='string') {
+        if (field.tagName==='SELECT' && ![...field.options].some(option=>option.value===value)) continue;
+        field.value=field.maxLength>0?value.slice(0,field.maxLength):value;
+      }
+    }
+    if (typeof data.logo==='string' && /^[01]{10240}$/.test(data.logo)) {
+      restoredLogo=data.logo;
+      logoName=typeof data.logoName==='string'?data.logoName.slice(0,100):'Логотип';
+    }
+    if (Array.isArray(data.cuts)) cutEditor.restore(data.cuts);
+    update();
+  }
+} catch (error) { $('box-link-status').textContent=error.message; }
+
+$('box-3mf').addEventListener('click',async ()=>{
+  if (!model) return;
+  let left=0;
+  try {
+    const parts=model.parts.map((part,index)=>{
+      const {min,max}=part.bounds;
+      const x=left-min[0];
+      left+=max[0]-min[0]+5;
+      const positions=part.positions.map((value,i)=>value+[x,0,-min[2]][i%3]);
+      return {positions,color:['#45564d','#dbb65a','#e8d6a2'][index]};
+    });
+    download(await color3MF(parts),'dexel-box.3mf');
+  } catch { $('box-link-status').textContent='Не удалось создать файл 3MF.'; }
+});

@@ -9,8 +9,8 @@
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
   <link rel="stylesheet" href="site-header.css?v=1">
-  <link rel="stylesheet" href="studio-tools.css">
-  <script src="studio-tools.js" defer></script>
+  <link rel="stylesheet" href="studio-tools.css?v=cad-1">
+  <script type="module" src="studio-tools.js?v=cad-1"></script>
 </head>
 <body class="studio-tools-page">
   <a class="skip" href="#main">К содержимому</a>
@@ -24,9 +24,52 @@
     <a class="studio-index-link" href="./">← На главную</a>
     <h1>Инструменты студии DEXEL 3D</h1>
     <div class="studio-grid">
-      <article class="studio-card" id="print-calculator">
-        <h2>Калькулятор 3D-печати и G-code</h2>
-        <p>Оценка затрат на материал и работу принтера. Время из G-code подставляется, если его записал слайсер.</p>
+      <article class="studio-card">
+        <img src="assets/cad/calculator.webp" width="640" height="400" loading="lazy" alt="">
+        <h2>Калькулятор G-code</h2>
+        <ul><li>Вес и время из G-code</li><li>Затраты на пластик и работу принтера</li></ul>
+        <a href="#print-calculator">Открыть генератор →</a>
+      </article>
+      <article class="studio-card">
+        <img src="assets/cad/box.webp" width="640" height="400" loading="lazy" alt="">
+        <h2>CAD-генератор коробок</h2>
+        <ul><li>Корпуса, крышки, отверстия</li><li>Интерактивная 3D-сцена и печатные файлы</li></ul>
+        <a href="box-generator.html">Открыть генератор →</a>
+      </article>
+      <article class="studio-card">
+        <img src="assets/cad/lithophane.webp" width="640" height="400" loading="lazy" alt="">
+        <h2>Картинка → 3D и литофания</h2>
+        <ul><li>Рельеф до четырёх цветов</li><li>Плоский или изогнутый ночник</li></ul>
+        <a href="lithophane-generator.html">Открыть генератор →</a>
+      </article>
+      <article class="studio-card" id="chevrons">
+        <img src="assets/cad/chevron.webp" width="640" height="400" loading="lazy" alt="">
+        <h2>Шевроны 3D</h2>
+        <ul><li>Кириллица, одна или две строки</li><li>Прямоугольник, щит или круг</li></ul>
+        <a href="chevron-generator.html">Открыть генератор →</a>
+      </article>
+      <article class="studio-card">
+        <img src="assets/cad/qr.webp" width="640" height="400" loading="lazy" alt="">
+        <h2>QR и NFC-таблички</h2>
+        <ul><li>Ссылка, гостевой Wi-Fi или визитка</li><li>Скрытый карман под NFC Ø25 мм</li></ul>
+        <a href="qr-generator.html">Открыть генератор →</a>
+      </article>
+      <article class="studio-card" id="plates">
+        <img src="assets/cad/keychain.webp" width="640" height="400" loading="lazy" alt="">
+        <h2>Брелоки-госномера 3D</h2>
+        <ul><li>Госномер РФ с регионом</li><li>Двусторонний адресник с телефоном</li></ul>
+        <a href="keychain-generator.html">Открыть генератор →</a>
+      </article>
+      <article class="studio-card">
+        <img src="assets/coasters-workshop.jpg" width="640" height="400" loading="lazy" alt="">
+        <h2>Трафареты и костеры</h2>
+        <ul><li>Текст или подставка под кружку</li><li>Настраиваемая форма и экспорт SVG</li></ul>
+        <a href="#stencils">Открыть генератор →</a>
+      </article>
+    </div>
+    <div class="studio-utilities">
+      <section class="studio-card" id="print-calculator">
+        <h2>Калькулятор G-code</h2>
         <form class="studio-form" id="gcode-form">
           <label for="gcode-file">Файл G-code (необязательно)</label>
           <input id="gcode-file" type="file" accept=".gcode,.gco,.g">
@@ -39,36 +82,17 @@
           <output id="gcode-result" aria-live="polite"></output>
         </form>
         <a href="./#calculator-title">Калькулятор заказа →</a>
-      </article>
-      <article class="studio-card" id="chevrons">
-        <h2>Конструктор именных шевронов</h2>
-        <p>Введите позывной или имя, выберите цвета основы и букв и перенесите результат в заявку.</p>
-        <a href="./#personalizer">Открыть конструктор →</a>
-      </article>
-      <article class="studio-card" id="plates">
-        <h2>Генератор брелоков-госномеров</h2>
-        <form class="studio-form" data-drawing="plate">
-          <label>Надпись<input name="label" maxlength="8" value="А123ВС" required></label>
-          <label>Код региона<input name="region" inputmode="numeric" pattern="[0-9]{2,3}" maxlength="3" value="23" required></label>
-          <div class="studio-drawing"></div>
-          <button class="button button-outline" type="submit">Скачать SVG</button>
-        </form>
-      </article>
-      <article class="studio-card" id="stencils">
-        <h2>Генератор трафаретов</h2>
-        <p>Макет надписи с перемычками. Перед резкой проверьте, что перемычки удерживают все внутренние части букв.</p>
+      </section>
+      <section class="studio-card" id="stencils">
+        <h2>Трафареты и костеры</h2>
         <form class="studio-form" data-drawing="stencil">
+          <label>Вид макета<select name="mode"><option value="stencil">Трафарет</option><option value="round">Круглый костер</option><option value="square">Квадратный костер</option></select></label>
           <label>Надпись<input name="label" maxlength="18" value="DEXEL 3D" required></label>
-          <label>Высота макета, мм<input name="height" type="number" min="20" max="200" value="40" required></label>
+          <label>Высота / диаметр, мм<input name="height" type="number" min="20" max="200" value="40" required></label>
           <div class="studio-drawing"></div>
           <button class="button button-outline" type="submit">Скачать SVG</button>
         </form>
-      </article>
-      <article class="studio-card" id="boxes">
-        <h2>CAD-генератор коробок</h2>
-        <p>Настройте размеры, крышку, перегородки и вырезы. Проверьте сборку и скачайте STL.</p>
-        <a href="box-generator.html">Открыть CAD →</a>
-      </article>
+      </section>
     </div>
   </main>
 </body>

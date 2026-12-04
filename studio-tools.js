@@ -1,4 +1,6 @@
-(() => {
+import {linkButton,readConfiguration} from './project-link.js';
+
+(async () => {
   const calculator = document.getElementById('gcode-form');
   const fileInput = document.getElementById('gcode-file');
   const status = document.getElementById('gcode-status');
@@ -51,28 +53,22 @@
     return node;
   }
   for (const form of document.querySelectorAll('[data-drawing]')) {
-    const plate = form.dataset.drawing === 'plate';
     const target = form.querySelector('.studio-drawing');
     function draw() {
       const data = new FormData(form);
       const label = String(data.get('label')).trim().toUpperCase();
-      const width = plate ? 100 : Math.max(100, label.length * 22);
-      const height = plate ? 28 : Math.max(20, Math.min(200, Number(data.get('height')) || 40));
-      const svg = svgNode('svg', { viewBox: '0 0 ' + width + ' ' + height, width: width + 'mm', height: height + 'mm', role: 'img', 'aria-label': plate ? 'Макет брелока' : 'Макет трафарета' });
+      const mode=data.get('mode');
+      const height = Math.max(20, Math.min(200, Number(data.get('height')) || 40));
+      const width = mode==='stencil' ? Math.max(100,label.length*22) : height;
+      const svg = svgNode('svg', { viewBox: '0 0 ' + width + ' ' + height, width: width + 'mm', height: height + 'mm', role: 'img', 'aria-label': mode==='stencil' ? 'Макет трафарета' : 'Макет костера' });
       const rect = svgNode('rect', { x: 1, y: 1, width: width - 2, height: height - 2, rx: 3, fill: '#fff', stroke: '#171916' });
       const textStyle = { fill: '#171916', 'text-anchor': 'middle', 'font-family': 'sans-serif', 'font-weight': 800 };
-      svg.append(rect);
-      if (plate) {
-        svg.append(svgNode('circle', { cx: 7, cy: 14, r: 2, fill: 'none', stroke: '#171916' }));
-        svg.append(svgNode('line', { x1: 77, x2: 77, y1: 2, y2: 26, stroke: '#171916' }));
-        svg.append(svgNode('text', { ...textStyle, x: 44, y: 18, 'font-size': label.length > 6 ? 9 : 12 }, label));
-        svg.append(svgNode('text', { ...textStyle, x: 88, y: 18, 'font-size': 9 }, String(data.get('region'))));
-      } else {
-        const size = Math.min(height * .65, (width - 10) / Math.max(1, label.length));
-        svg.append(svgNode('text', { ...textStyle, x: width / 2, y: height / 2 + size * .35, 'font-size': size }, label));
-        for (const offset of [-.16, .14]) {
-          svg.append(svgNode('rect', { x: 2, y: height / 2 + size * offset, width: width - 4, height: Math.max(.8, size * .06), fill: '#fff' }));
-        }
+      if (mode==='round') svg.append(svgNode('circle',{cx:width/2,cy:height/2,r:width/2-1,fill:'#fff',stroke:'#171916'}));
+      else svg.append(rect);
+      const size = Math.min(height*.65,(width-10)/Math.max(1,label.length));
+      svg.append(svgNode('text',{...textStyle,x:width/2,y:height/2+size*.35,'font-size':size},label));
+      if (mode==='stencil') {
+        for (const offset of [-.16,.14]) svg.append(svgNode('rect',{x:2,y:height/2+size*offset,width:width-4,height:Math.max(.8,size*.06),fill:'#fff'}));
       }
       target.replaceChildren(svg);
       return svg;
@@ -84,10 +80,37 @@
       const url = URL.createObjectURL(blob);
       const download = document.createElement('a');
       download.href = url;
-      download.download = plate ? 'dexel-number-plate.svg' : 'dexel-stencil.svg';
+      download.download = form.elements.mode.value==='stencil' ? 'dexel-stencil.svg' : 'dexel-coaster.svg';
       download.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
     draw();
+  }
+  const forms = {calculator,stencil:document.querySelector('[data-drawing]')};
+  try {
+    const data=await readConfiguration();
+    if (Object.hasOwn(forms,data?.tool)) {
+      const current=forms[data.tool];
+      for (const key of Object.keys(data.values||{})) {
+        const input=current.elements.namedItem(key);
+        const value=data.values[key];
+        if ((input instanceof HTMLInputElement||input instanceof HTMLSelectElement)&&input.type!=='file'&&typeof value==='string') {
+          input.value=input.maxLength>0?value.slice(0,input.maxLength):value;
+        }
+      }
+      current.dispatchEvent(new Event('input'));
+      if (data.tool==='calculator'&&current.checkValidity()) current.requestSubmit();
+      current.scrollIntoView();
+    }
+  } catch { status.textContent='Не удалось открыть сохранённую конфигурацию.'; }
+  for (const [tool,form] of Object.entries(forms)) {
+    const button=document.createElement('button');
+    const message=document.createElement('span');
+    button.type='button';
+    button.className='button button-outline';
+    button.textContent='Скопировать ссылку на макет';
+    message.setAttribute('role','status');
+    form.append(button,message);
+    linkButton(button,message,()=>({tool,values:Object.fromEntries([...new FormData(form)].filter(([,v])=>typeof v==='string'))}));
   }
 })();

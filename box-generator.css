@@ -49,3 +49,4 @@
 #viewport[data-placement] canvas { cursor: crosshair; }
 #viewport[data-cut-hover] canvas { cursor: grab; }
 #viewport[data-cut-drag] canvas { cursor: grabbing; }
+#box-link-status input { width:100%; min-width:0; }
