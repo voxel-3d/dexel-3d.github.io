@@ -134,11 +134,11 @@
   70%,100% { transform:translate(169px,38px) scale(.86); opacity:0; }
 }
 .is-animated :is(.is-active,.is-leaving) .cycle-van { animation:cycle-van var(--cycle-duration) cubic-bezier(.52,.04,.57,.99) both; }
-@keyframes cycle-van { 0%,59% { transform:none; } 100% { transform:translate(368px,-27px); } }
+@keyframes cycle-van { 0%,78% { transform:none; } 100% { transform:translate(368px,-27px); } }
 .is-animated :is(.is-active,.is-leaving) .cycle-smoke { animation:cycle-smoke var(--cycle-duration) both; }
 @keyframes cycle-smoke {
-  0%,61% { transform:none; opacity:0; }
-  72% { transform:translate(39px,1px); opacity:.53; }
+  0%,78% { transform:none; opacity:0; }
+  85% { transform:translate(39px,1px); opacity:.53; }
   94%,100% { transform:translate(148px,-22px); opacity:0; }
 }
 .is-animated :is(.is-active,.is-leaving) .cycle-destination { animation:cycle-dim var(--cycle-duration) both; }
@@ -149,4 +149,33 @@
 }
 @media(prefers-reduced-motion:reduce) {
   .cycle-scene { transition:none; }
+}
+
+.cycle-doors { transform-box:fill-box; transform-origin:right; }
+.is-animated :is(.is-active,.is-leaving) .cycle-doors { animation:cycle-doors var(--cycle-duration) ease-in-out both; }
+@keyframes cycle-doors {
+  0%,62% { transform:scaleX(.12); opacity:.15; }
+  76%,100% { transform:scaleX(1); opacity:1; }
+}
+@media (max-width:700px) {
+  .hero:has(.order-cycle) { gap:22px; padding-block:24px 36px; }
+  .hero:has(.order-cycle) h1 { font-size:clamp(34px,10.5vw,58px); letter-spacing:-.055em; margin-block:13px; }
+  .hero:has(.order-cycle) .hero-actions { margin-top:15px; gap:8px; }
+  .hero:has(.order-cycle) .hero-actions .button { min-height:42px; padding-block:10px; }
+  .hero:has(.order-cycle) .hero-foot { margin-top:12px; padding-top:10px; }
+}
+@media (max-width:500px) {
+  .hero:has(.order-cycle) { gap:12px; }
+  .hero:has(.order-cycle) .intro { line-height:1.55; }
+  .hero:has(.order-cycle) .hero-actions .button {
+    flex:1 1 0;
+    min-width:0;
+    justify-content:center;
+    padding-inline:9px;
+    text-align:center;
+  }
+  .hero:has(.order-cycle) .hero-quick-links { margin-top:10px; }
+  .order-cycle-header { padding-block:.45rem; }
+  .order-cycle-controls { padding:.45rem; gap:.3rem; }
+  .order-cycle-stage { min-height:38px; }
 }
