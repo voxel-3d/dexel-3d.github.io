@@ -2,7 +2,7 @@ import {mountBoxPanel,profiles} from './box-panel.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import ManifoldModule from 'manifold';
-import {buildBox} from './box-geometry.js?v=box-panel-1';
+import {buildBox} from './box-geometry.js?v=tambour-fit-1';
 import {cutPresets,surfaceNames} from './box-cut-shapes.js?v=box-panel-1';
 import {mountCutEditor} from './box-cut-editor.js?v=box-panel-1';
 
@@ -188,7 +188,7 @@ function fitCamera() {
 }
 
 const displayParts=()=>mode==='side'?model.parts:
-  mode==='open'?(model.openedParts??model.assembledParts??model.parts):(model.assembledParts??model.parts);
+  mode==='open'?(model.openedParts??model.assembledParts??model.parts):(model.closedParts??model.assembledParts??model.parts);
 
 const faceDown=(part,p)=>part.name==='lid.stl'&&part.bounds.min[2]<-.04&&
   !p.text&&!logoBitmap&&!restoredLogo;

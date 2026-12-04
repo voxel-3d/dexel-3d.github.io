@@ -254,25 +254,42 @@ export function buildBox(wasm, p, relief = []) {
       const track=Math.min(t*.52,1.8);
       const width=w+track*2;
       const bend=Math.min(13,d*.24,h*.28);
-      const back=d/2-2, front=-d/2-t-EPS;
-      lidSeat=top-3.2;
+      const web=.75, rib=1.1, thickness=web+rib;
+      const landing=.35;
+      const stopY=-d/2-landing-g;
+      const closedStart=stopY+g;
+      const back=d/2-thickness-g-.25;
+      lidSeat=top-thickness-g-.95;
       const center=[back-bend,lidSeat-bend];
-      const web=.75, rib=1.1, profileDepth=web+rib+2*g;
-      const arc=Array.from({length:25},(_,i)=>i*Math.PI/48);
-      const point=(a,r)=>[center[0]+r*Math.cos(a),center[1]+r*Math.sin(a)-g];
-      // One swept profile avoids coincident edges between the straight and curved track.
-      const trackOutline=[[front,lidSeat-g],...arc.slice().reverse().map(a=>point(a,bend)),
-        [back,b+1],[back+profileDepth,b+1],...arc.map(a=>point(a,bend+profileDepth)),
-        [front,lidSeat+profileDepth-g]];
+      const bottom=b+.35;
+      const straight=center[0]-stopY;
+      const arcLength=bend*Math.PI/2;
+      const drop=center[1]-bottom;
+      if(drop<.25) throw new Error('Для дуговой направляющей увеличьте высоту коробки.');
+      const trackLength=straight+arcLength+drop;
+      // The leading edge seats inside the front wall; the tail sits beneath the rear header.
+      const closedEnd=center[0]+landing;
+      const length=closedEnd-closedStart;
+      const arc=Array.from({length:49},(_,i)=>i*Math.PI/96);
+      const innerRadius=bend-g, outerRadius=bend+thickness+g;
+      const point=(a,r)=>[center[0]+r*Math.cos(a),center[1]+r*Math.sin(a)];
+      const trackOutline=[[stopY,lidSeat-g],...arc.slice().reverse().map(a=>point(a,innerRadius)),
+        [back-g,bottom],[back+thickness+g,bottom],...arc.map(a=>point(a,outerRadius)),
+        [stopY,lidSeat+thickness+g]];
       const curve=extrude(keep(new CrossSection([trackOutline])),width);
       const channel=keep(keep(curve.rotate([90,0,90])).translate([-width/2,0,0]));
+      const headerStart=center[0],headerEnd=d/2+t-EPS;
+      base=union([base,block(width,headerEnd-headerStart,.95,0,(headerStart+headerEnd)/2,top-.95)]);
       base=subtract(base,[channel]);
-      const length=center[0]-front-.6;
-      tambourPath={center,bend,back,seat:lidSeat,travel:Math.min(length*.82,bend*Math.PI/2+center[1]-b-2)};
-      const y=front+.4+length/2;
-      const skin=block(width-2*g,length,web,0,y,0);
-      const ribs=[];
-      for(let pos=front+2;pos<center[0]-.8;pos+=3.8) ribs.push(block(width-2*g-.2,2.4,rib+.06,0,pos,web-.06));
+      const travel=Math.max(0,Math.min(length*.82,trackLength-(closedEnd-stopY)-g));
+      tambourPath={center,bend,back,seat:lidSeat,travel};
+      const panelWidth=width-2*g;
+      const skin=block(panelWidth,length,web,0,closedStart+length/2,0);
+      const gap=.2;
+      const count=Math.max(1,Math.round(length/3.8));
+      const pitch=length/count;
+      const ribs=Array.from({length:count},(_,i)=>block(panelWidth-.2,pitch-gap,rib+EPS,0,
+        closedStart+(i+.5)*pitch,web-EPS));
       lid=union([skin,...ribs]);
       decoration=keep(inner.offset(-g-1));
     } else if (sliding) {
@@ -387,11 +404,13 @@ export function buildBox(wasm, p, relief = []) {
       return {name,positions,bounds,seat,volume:solid.volume()};
     });
     const cover=parts.find(part=>part.name==='lid.stl');
-    let openedParts;
+    let openedParts, closedParts;
     if(tambourPath&&cover){
+      const closed=bendTambour(cover.positions,{...tambourPath,travel:0});
+      closedParts=parts.map(part=>part===cover?{...part,positions:closed}:part);
       const positions=bendTambour(cover.positions,tambourPath);
       openedParts=parts.map(part=>part===cover?{...part,positions}:part);
     }
-    return {parts,openedParts,inner:[w,d,h],outlinePolygons};
+    return {parts,openedParts,closedParts,inner:[w,d,h],outlinePolygons};
   } finally { resources.reverse().forEach(item => item.delete()); }
 }
