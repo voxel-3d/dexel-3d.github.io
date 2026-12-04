@@ -8,13 +8,13 @@
   <meta name="description" content="Создайте именной патч с кириллицей, цветным кантом и рельефными буквами. Бесплатный CAD-редактор DEXEL 3D с экспортом STL и 3MF.">
   <link rel="canonical" href="https://dexel3d.ru/chevron-generator.html">
   <link rel="icon" href="assets/dexel-icon.png">
-  <link rel="stylesheet" href="cad-suite.css">
+  <link rel="stylesheet" href="cad-suite.css?v=badge-vector-1">
 
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="cad-suite.js"></script>
+  <script type="module" src="cad-suite.js?v=badge-vector-1"></script>
 </head>
 <body class="cad-suite" data-generator="chevron">
   <header class="suite-head">
@@ -24,7 +24,13 @@
   <main class="suite-layout">
     <form class="suite-settings" id="settings" aria-label="Параметры модели"></form>
     <section class="suite-preview" aria-label="Трёхмерная модель">
-      <div class="suite-camera"><span>3D-модель · сетка 10 мм</span><button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button></div>
+      <div class="suite-camera key-camera">
+        <div class="suite-actions" id="badge-sides">
+          <button class="suite-btn" id="key-front" type="button">Лицевая сторона</button>
+          <button class="suite-btn" id="key-back" type="button">Оборотная сторона</button>
+        </div>
+        <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
+      </div>
       <div id="scene" class="suite-scene"></div>
       <footer class="suite-footer">
         <output id="model-status" aria-live="polite">Загрузка CAD-движка…</output>

@@ -57,3 +57,6 @@ body.cad-suite { margin: 0; background:#141515; color:#f3f0e7; font: 16px system
   background:var(--cad-gold);
   color:#181813;
 }
+[data-generator=chevron] #badge-sides { margin-right:auto; }
+[data-generator=chevron] .suite-settings legend { font-size:.96rem; }
+[data-generator=chevron] .suite-settings small { display:block; margin-top:.4rem; }

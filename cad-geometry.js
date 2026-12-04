@@ -77,19 +77,7 @@ export function buildModel(wasm,kind,p,image,qrEncoder) {
     const rails=m.slice(m.make([rect(w,3,x,y-4),rect(w,3,x,y+4)]),4,3);
     add(m.combine([foot,rails]),color,true);
   };
-  const frame=(face,h,z,color)=>solid(m.subtract(face,m.inner(face,1.35)),h,z,color);
   try {
-    if (kind==='chevron') {
-      const [w,h0]=p.size.split('x').map(Number), h=p.shape==='round'?w:h0;
-      const face=m.make([shape(w,h,p.shape)]);
-      solid(face,p.base,0,p.body);
-      frame(face,p.rim,p.base,p.border);
-      const safe = m.inner(face,2.4);
-      const width=w*(p.shape==='shield'?.68:p.shape==='round'?.76:.91);
-      const double=p.lines==='2';
-      fitText(p.text,width,h*(double?.27:.53),0,double?h*.16:0,p.letters,p.base,p.ink,fonts[p.font],false,safe);
-      if (double) fitText(p.second,width,h*.24,0,-h*.14,p.letters,p.base,p.ink,fonts[p.font],false,safe);
-    }
     if (kind==='qr') {
       const escapeWifi = value => value.replace(/[\\;,:"]/g,'\\$&');
       const escapeVcard = value => value.replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n');

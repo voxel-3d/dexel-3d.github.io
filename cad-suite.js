@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {engine,buildModel} from './cad-geometry.js?v=photo-mesh-1';
-import {mountFields} from './cad-fields.js?v=photo-mesh-1';
+import {engine,buildModel} from './cad-geometry.js?v=badge-vector-1';
+import {mountFields} from './cad-fields.js?v=badge-vector-1';
 import {binarySTL,color3MF,download,triangleCount} from './cad-export.js?v=photo-mesh-1';
 import {linkButton,readConfiguration} from './project-link.js';
 import {sendCADOrder} from './cad-order.js';
+import {chevronPalettes} from './chevron-fields.js';
 
 const $ = id=>document.getElementById(id);
 const kind=document.body.dataset.generator;
 const photoMode=kind==='lithophane';
+const badgeMode=kind==='chevron';
 const photo=photoMode?await import('./lithophane-image.js'):null;
 const buildPhoto=photo?.createLithophaneBuilder();
 const form=$('settings'), status=$('model-status'), feedback=$('feedback'), host=$('scene');
@@ -20,6 +22,7 @@ let renderer, camera, controls, scene, group, box, model, config, wasm, grid, ke
 let frame, fileVersion=0, revision=0, pendingImage=false, initialized=false;
 let source=photo?.previewSource();
 let backlit=false;
+let badge, badgeLogo, badgeVersion=0, emblemEditor;
 const photoRasters=new Map();
 
 function rasterFor(quality) {
@@ -33,7 +36,7 @@ function show(message,error=false) {
 }
 
 function draw() {
-  grid.visible=(!photoMode||!backlit)&&(kind!=='keychain'||camera.position.z>=0);
+  grid.visible=(!photoMode||!backlit)&&(!(kind==='keychain'||badgeMode)||camera.position.z>=0);
   renderer.render(scene,camera);
 }
 
@@ -48,7 +51,7 @@ function resetView() {
   draw();
 }
 
-function viewKeychainSide(back) {
+function viewModelSide(back) {
   if (!box || !controls) return;
   const center=box.getCenter(new THREE.Vector3());
   const size=box.getSize(new THREE.Vector3());
@@ -152,6 +155,7 @@ function refreshBacklight() {
 function update() {
   const p=fields.values(), version=++revision;
   fields.refresh(p);
+  if (badgeMode) $('badge-logo-field').hidden=p.icon!=='upload';
   if ($('key-sides')) $('key-sides').hidden=p.style!=='pet';
   if (photoMode) {
     const toggle=$('light-test');
@@ -172,6 +176,7 @@ function update() {
       if (!form.checkValidity()) throw new Error('Проверьте диапазоны параметров.');
       if (buildPhoto) show('Строим сетку…');
       const result=buildPhoto ? await buildPhoto(p,rasterFor(p.quality)) :
+        badge ? badge.buildChevron(wasm,p,badgeLogo) :
         keychain ? keychain.buildKeychain(wasm,p) : buildModel(wasm,kind,p,null,encodeQR);
       if (version!==revision||!result) return;
       model=result;
@@ -229,10 +234,39 @@ $('image')?.addEventListener('change',async event=>{
   }
 });
 
+$('badge-logo')?.addEventListener('change',async event=>{
+  const file=event.target.files[0];
+  const version=++badgeVersion;
+  if (!file) return;
+  try {
+    emblemEditor??=await import('./chevron-emblems.js');
+    const artwork=await emblemEditor.readEmblem(file);
+    if(version!==badgeVersion) return;
+    badgeLogo=emblemEditor.restoreEmblem(emblemEditor.linkEmblem(artwork));
+    feedback.textContent='Эмблема загружена.';
+    update();
+  } catch (error) {
+    if(version===badgeVersion) feedback.textContent=error.message;
+  }
+});
+
+const paletteColors=['body','border','ink','iconColor'];
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{
   const id=event.target.id;
-  if (id==='image') return;
+  if (id==='image'||id==='badge-logo') return;
+  if (badgeMode) {
+    if (id==='palette'&&event.target.value!=='custom') {
+      chevronPalettes[event.target.value].forEach((value,i)=>$(paletteColors[i]).value=value);
+      if (event.target.value==='medical') $('icon').value='cross';
+    }
+    if (paletteColors.includes(id)) $('palette').value='custom';
+    if (id==='size'&&event.target.value==='80x80') $('shape').value='round';
+    if (id==='mount'&&event.target.value==='molle'&&['80x25','100x25','120x30'].includes($('size').value)&&$('shape').value!=='round') {
+      $('size').value='80x50';
+      feedback.textContent='Для прорезей MOLLE выбран размер 80 × 50 мм.';
+    }
+  }
   if (photoMode) {
     if (id==='arcPreset'&&event.target.value!=='custom') $('curve').value=event.target.value;
     if (id==='curve') $('arcPreset').value=['120','180'].includes(event.target.value)?event.target.value:'custom';
@@ -254,8 +288,8 @@ $('light-test')?.addEventListener('click',event=>{
   refreshBacklight();
   draw();
 });
-$('key-front')?.addEventListener('click',()=>viewKeychainSide(false));
-$('key-back')?.addEventListener('click',()=>viewKeychainSide(true));
+$('key-front')?.addEventListener('click',()=>viewModelSide(false));
+$('key-back')?.addEventListener('click',()=>viewModelSide(true));
 const filename='dexel-'+kind;
 $('export-stl').addEventListener('click',()=>download(binarySTL(model.stl),filename+'.stl'));
 $('export-3mf').addEventListener('click',async ()=>{
@@ -275,22 +309,26 @@ $('print-order').addEventListener('click',async ()=>{
       kind==='qr'&&config.nfc&&'Карман NFC Ø25 мм',
       kind==='qr'&&config.heading&&`Заголовок: ${config.heading}`,
       kind==='qr'&&config.caption&&`Подпись: ${config.caption}`,
-      kind==='chevron'&&`Основа / кант / буквы: ${config.base} / ${config.rim} / ${config.letters} мм`,
+      badgeMode&&`Текст: ${[1,2,3].slice(0,Number(config.lines)).map(i=>config['line'+i]).filter(Boolean).join(' / ')}`,
+      badgeMode&&`Форма: ${$('shape').selectedOptions[0].textContent}. Крепление: ${$('mount').selectedOptions[0].textContent}`,
+      badgeMode&&`Эмблема: ${$('icon').selectedOptions[0].textContent} (${config.iconColor}). Тираж: ${config.quantity} шт.`,
       photoMode&&style==='light'&&`Литофания, изгиб: ${config.panel==='arc'?config.curve:0}°, толщина: ${config.minThickness}–${config.maxThickness} мм, белый пластик`,
       body&&`Основа: ${body}`,border&&`Кант: ${border}`,ink&&`Символы: ${ink}`,
       kind==='lithophane'&&style==='relief'&&`Слои: ${[config.color1,config.color2,config.color3].slice(0,Number(config.layers)-1).join(', ')}`]
       .filter(Boolean).join('\n');
-    await sendCADOrder(details,material,new File([binarySTL(model.stl)],filename+'.stl',{type:'model/stl'}));
+    await sendCADOrder(details,material,new File([binarySTL(model.stl)],filename+'.stl',{type:'model/stl'}),badgeMode?Number(config.quantity):undefined);
   } catch { feedback.textContent='Не удалось перенести файл. Скачайте STL и приложите его к заявке вручную.'; }
 });
 linkButton($('share-layout'),feedback,()=>({
-  ...fields.values(),...(photoMode?{image:photo.encodeThumbnail(source)}:{})
+  ...fields.values(),...(photoMode?{image:photo.encodeThumbnail(source)}:{}),
+  ...(badgeMode&&$('icon').value==='upload'?{logo:emblemEditor?.linkEmblem(badgeLogo)}:{})
 }));
 
 try { preview(); }
 catch { $('camera-reset').disabled=true; }
 
 try {
+  if(badgeMode) emblemEditor=await import('./chevron-emblems.js');
   const data=await readConfiguration();
   if (data) {
     if (kind==='keychain'&&!data.theme) {
@@ -303,6 +341,11 @@ try {
       data.panel=data.style==='light'&&Number(data.curve)?'arc':'stand';
       data.curve=Number(data.curve)||120;
       if (data.relief==='key') data.ear='left';
+    }
+    if (badgeMode) {
+      if (typeof data.text==='string'&&!data.line1) data.line1=data.text;
+      if (typeof data.second==='string'&&!data.line2) data.line2=data.second;
+      if (data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
     }
     fields.restore(data);
     const restored=photoMode&&photo.decodeThumbnail(data.image);
@@ -319,6 +362,9 @@ try {
     const modelSource=kind==='keychain' ? import('./keychain-geometry.js') :
       Promise.all(['CadSans','CadMono','CadSerif'].map(name=>document.fonts.load('bold 16px '+name))).then(()=>null);
     [wasm,keychain]=await Promise.all([engine,modelSource]);
+  }
+  if (badgeMode) {
+    badge=await import('./chevron-geometry.js');
   }
   update();
 } catch { show('Не удалось загрузить CAD-движок. Обновите страницу.',true); }

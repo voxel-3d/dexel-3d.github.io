@@ -19,11 +19,11 @@ async function transaction(mode,action) {
   } finally { db.close(); }
 }
 
-export async function sendCADOrder(description,material,file) {
+export async function sendCADOrder(description,material,file,quantity) {
   const id = crypto.randomUUID();
   await transaction('readwrite',store=>store.put(file,id));
   try {
-    sessionStorage.setItem('dexel-cad-order',JSON.stringify({id,description,material}));
+    sessionStorage.setItem('dexel-cad-order',JSON.stringify({id,description,material,quantity}));
     location.href='./?from=cad#request';
   } catch (error) {
     await transaction('readwrite',store=>store.delete(id));

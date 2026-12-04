@@ -58,6 +58,11 @@
         const prepared = {file,summary:order.description};
         const brief = document.getElementById('brief-form');
         brief.dispatchEvent(new CustomEvent('voxel:prepare-stl',{detail:prepared}));
+        if ([1,2,5,10].includes(order.quantity)) {
+          const quantity=document.getElementById('qty');
+          quantity.value=order.quantity;
+          quantity.dispatchEvent(new Event('input',{bubbles:true}));
+        }
         if (['PETG','PLA','ABS'].includes(order.material)) document.getElementById('order-material').value=order.material;
         if (prepared.error) document.getElementById('order-status').textContent=prepared.error;
         goToOrder();

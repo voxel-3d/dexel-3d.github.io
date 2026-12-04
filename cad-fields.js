@@ -1,3 +1,5 @@
+import {chevronFields} from './chevron-fields.js';
+
 const choice = (name,label,options,when) => ({name,label,type:'select',options,when});
 const number = (name,label,value,min,max,step=.1,when) => ({name,label,value,min,max,step,when,type:'number'});
 const color = (name,label,value,when) => ({name,label,value,when,type:'color'});
@@ -14,19 +16,7 @@ const customPalette = p => p.style==='pet'||p.theme==='custom';
 const material = choice('material','Материал для оценки массы',{PETG:'PETG',PLA:'PLA',ABS:'ABS'});
 
 export const editors = {
-  chevron:[
-    ['Форма и надпись',
-      choice('shape','Форма',{rectangle:'Прямоугольник',shield:'Щит',round:'Круг'}),
-      choice('size','Размер, мм',{'80x25':'80 × 25','100x25':'100 × 25','120x30':'120 × 30','80x50':'80 × 50'}),
-      '<small>У круга первое число задаёт диаметр.</small>',
-      choice('lines','Число строк',{'1':'Одна','2':'Две'}),
-      text('text','Первая строка','СЕВЕР',20),
-      text('second','Вторая строка','КОМАНДА',24,p=>p.lines==='2'),
-      choice('font','Шрифт',{sans:'Гротеск',mono:'Моноширинный',serif:'С засечками'})],
-    ['Толщины и цвета',number('base','Толщина основы, мм',2.4,1,6),number('rim','Высота канта, мм',.8,.4,3),
-      number('letters','Высота букв, мм',.8,.4,3),
-      color('body','Основа','#303d30'),color('border','Кант','#bda957'),color('ink','Буквы','#e9dfbc')]
-  ],
+  chevron:chevronFields,
   keychain:[
     ['Формат и надписи',
       choice('style','Формат',{plate:'Автомобильный госномер РФ',moto:'Мотономер',pet:'Двусторонний адресник / жетон'}),
