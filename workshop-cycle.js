@@ -4,7 +4,7 @@ if(cycle){
   const toggle=cycle.querySelector('button');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let enabled=!motion.matches;
-  let visible=true;
+  let visible=true, pendingPlay=null;
 
   function updateButton(){
     const label=enabled?'Приостановить видео':'Воспроизвести видео';
@@ -18,10 +18,16 @@ if(cycle){
       video.pause();
       return;
     }
-    video.play().catch(error=>{
+    if(!video.paused||pendingPlay) return;
+    const request=video.play();
+    pendingPlay=request;
+    request.catch(error=>{
       if(error.name==='AbortError'||!enabled||!visible||document.hidden) return;
       enabled=false;
       updateButton();
+    }).finally(()=>{
+      pendingPlay=null;
+      if(enabled&&visible&&!document.hidden&&video.paused) sync();
     });
   }
 
@@ -32,6 +38,7 @@ if(cycle){
     cycle.classList.add('is-playing');
   });
   function fallback(){
+    enabled=false;
     video.pause();
     cycle.classList.remove('is-playing');
     toggle.hidden=true;

@@ -79,3 +79,17 @@
 @media (prefers-reduced-motion: reduce) {
   .studio-showcase .studio-card:hover, .studio-showcase .studio-card:focus-within { transform: none; }
 }
+.studio-sign-card ul { margin:0; padding-inline-start:1.15rem; color:#c4c0b4; }
+.studio-sign-card .studio-art {
+  aspect-ratio:8/5;
+  overflow:hidden;
+  border-radius:6px;
+  background:#212321;
+}
+.studio-sign-card .studio-art .studio-sign-photo {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 55%;
+}

@@ -1,7 +1,7 @@
 .order-cycle {
   position:relative;
   min-width:0;
-  aspect-ratio:552/306;
+  aspect-ratio:16/9;
   overflow:hidden;
   isolation:isolate;
   border:1px solid #d4af3766;
@@ -34,6 +34,7 @@
   border-radius:50%;
   background:#111317dd;
   color:#efd285;
+  cursor:pointer;
 }
 .order-cycle-toggle[hidden] { display:none; }
 .order-cycle-toggle::before { content:''; width:8px; height:12px; border-inline:2px solid currentColor; }
