@@ -130,3 +130,14 @@
   .studio-tools-page .site-header-order { flex:0 1 auto; }
 }
 body.studio-tools-page { background-color:#111317; }
+
+.home-workshop .hero-copy { min-width:0; }
+.home-workshop .hero-brand {
+  display:block;
+  margin-bottom:.35em;
+  color:#e8dfcb;
+  font-size:.45em;
+  font-weight:750;
+  letter-spacing:.04em;
+}
+.home-workshop .hero-copy h1 em { color:#d4af37; }
