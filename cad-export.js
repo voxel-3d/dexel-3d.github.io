@@ -1,17 +1,27 @@
+export const triangleCount = ({indices,positions})=>indices?indices.length/3:positions.length/9;
+
 export function binarySTL(parts) {
-  const count = parts.reduce((sum,part)=>sum+part.positions.length/9,0);
+  const count = parts.reduce((sum,part)=>sum+triangleCount(part),0);
   const bytes = new ArrayBuffer(84+count*50);
   const out = new DataView(bytes);
   out.setUint32(80,count,true);
   let offset = 84;
-  for (const {positions:p} of parts) {
-    for (let i=0;i<p.length;i+=9,offset+=50) {
-      const ax=p[i+3]-p[i], ay=p[i+4]-p[i+1], az=p[i+5]-p[i+2];
-      const bx=p[i+6]-p[i], by=p[i+7]-p[i+1], bz=p[i+8]-p[i+2];
-      const normal=[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx];
-      const length=Math.hypot(...normal)||1;
-      normal.forEach((value,j)=>out.setFloat32(offset+j*4,value/length,true));
-      for (let j=0;j<9;j++) out.setFloat32(offset+12+j*4,p[i+j],true);
+  for (const {positions:p,indices} of parts) {
+    const end=indices?.length ?? p.length/3;
+    for (let i=0;i<end;i+=3,offset+=50) {
+      const a=indices?indices[i]*3:i*3, b=indices?indices[i+1]*3:a+3, c=indices?indices[i+2]*3:a+6;
+      const ax=p[b]-p[a], ay=p[b+1]-p[a+1], az=p[b+2]-p[a+2];
+      const bx=p[c]-p[a], by=p[c+1]-p[a+1], bz=p[c+2]-p[a+2];
+      const nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+      const length=Math.hypot(nx,ny,nz)||1;
+      out.setFloat32(offset,nx/length,true);
+      out.setFloat32(offset+4,ny/length,true);
+      out.setFloat32(offset+8,nz/length,true);
+      for (let j=0;j<3;j++) {
+        out.setFloat32(offset+12+j*4,p[a+j],true);
+        out.setFloat32(offset+24+j*4,p[b+j],true);
+        out.setFloat32(offset+36+j*4,p[c+j],true);
+      }
     }
   }
   return new Blob([bytes],{type:'model/stl'});
@@ -23,21 +33,28 @@ const xmlName = name => name ? ' name="'+name.replace(/[&<>"']/g,char=>xmlEscape
 export async function color3MF(parts) {
   const JSZip = window.JSZip;
   const colors = [...new Set(parts.map(part=>part.color))];
-  const objects = parts.map(({positions,color,name},i)=>{
+  const objects = parts.map(({positions,color,name,indices},i)=>{
     const points = new Map(), vertices = [], faces = [];
-    let face = [];
-    for (let j=0;j<positions.length;j+=3) {
-      const coordinates = [...positions.subarray(j,j+3)].map(v=>Math.round(v*1e6)/1e6);
-      const key = coordinates.join(',');
-      if (!points.has(key)) {
-        points.set(key,vertices.length);
-        const [x,y,z] = coordinates;
-        vertices.push(`<vertex x="${x}" y="${y}" z="${z}"/>`);
-      }
-      face.push(points.get(key));
-      if (face.length === 3) {
-        if (new Set(face).size === 3) faces.push(`<triangle v1="${face[0]}" v2="${face[1]}" v3="${face[2]}"/>`);
-        face = [];
+    const vertex = (x,y,z)=>`<vertex x="${x}" y="${y}" z="${z}"/>`;
+    const triangle = (a,b,c)=>`<triangle v1="${a}" v2="${b}" v3="${c}"/>`;
+    const round=n=>Math.round(n*1e6)/1e6;
+    if (indices) {
+      for (let j=0;j<positions.length;j+=3) vertices.push(vertex(round(positions[j]),round(positions[j+1]),round(positions[j+2])));
+      for (let j=0;j<indices.length;j+=3) faces.push(triangle(indices[j],indices[j+1],indices[j+2]));
+    } else {
+      let face = [];
+      for (let j=0;j<positions.length;j+=3) {
+        const x=round(positions[j]),y=round(positions[j+1]),z=round(positions[j+2]);
+        const key = `${x},${y},${z}`;
+        if (!points.has(key)) {
+          points.set(key,vertices.length);
+          vertices.push(vertex(x,y,z));
+        }
+        face.push(points.get(key));
+        if (face.length === 3) {
+          if (new Set(face).size === 3) faces.push(triangle(...face));
+          face = [];
+        }
       }
     }
     return `<object id="${i+2}" type="model" pid="1" pindex="${colors.indexOf(color)}"${xmlName(name)}><mesh><vertices>${vertices.join('')}</vertices><triangles>${faces.join('')}</triangles></mesh></object>`;

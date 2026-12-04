@@ -69,21 +69,32 @@ export const editors = {
       '<small>Карман Ø25,6 × 1,25 мм. Для закладки метки поставьте печать на паузу перед закрывающими слоями (уровень 2,5 мм). QR имеет свободное поле в четыре модуля; проверьте считывание готовой детали.</small>']
   ],
   lithophane:[
-    ['Изображение','<label>Файл PNG, JPG или SVG<input id="image" type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"></label>',
-      '<small>Изображение обрабатывается в браузере. В ссылку включается карта яркости до 72 × 72 точек.</small>',
-      choice('style','Тип изделия',{relief:'Многослойный рельеф',light:'Литофания-ночник'}),
-      number('size','Ширина изображения, мм',76,26,180,1)],
-    ['Параметры рельефа',
-      choice('relief','Изделие',{magnet:'Магнит / значок',key:'Брелок с ушком',stand:'Панель с подставкой'},p=>p.style==='relief'),
+    ['Изображение и сетка','<label>Файл PNG, JPG или SVG<input id="image" type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"></label>',
+      '<small>Экспорт использует выбранную сетку. Ссылка хранит миниатюру до 72 × 72: для восстановления исходной детализации загрузите оригинал.</small>',
+      choice('style','Тип изделия',{relief:'Многослойный цветной рельеф',light:'Литофания-ночник'}),
+      choice('quality','Качество / детализация сетки',{'100':'100 · Черновик','180':'180 · Стандарт','280':'280 · Высокое','400':'400 · Ультра HD'}),
+      number('size','Ширина изображения, мм',76,20,250,1),
+      range('contrast','Контраст, %',100,25,200,5),
+      range('smoothing','Сглаживание рельефа',0,0,5,1),
+      check('invert','Негатив (инверсия яркости)')],
+    ['Литофания',
+      choice('panel','Форма панели',{flat:'Плоская панель',arc:'Изогнутая дуга',stand:'С подставкой-ножкой'},p=>p.style==='light'),
+      choice('arcPreset','Пресеты дуги',{'120':'120°','180':'180°',custom:'Свой угол'},p=>p.style==='light'&&p.panel==='arc'),
+      range('curve','Угол изгиба, °',120,25,180,1,p=>p.style==='light'&&p.panel==='arc'),
+      range('minThickness','Мин. толщина (светлый участок), мм',.8,.4,4,.1,p=>p.style==='light'),
+      range('maxThickness','Макс. толщина (тёмный участок), мм',3.2,.4,8,.1,p=>p.style==='light'),
+      range('frame','Ширина рамки по краям, мм',0,0,6,.1,p=>p.style==='light')],
+    ['Цветной рельеф',
+      choice('outline','Контур основы',{rectangle:'Прямоугольник со скруглением',alpha:'По контуру картинки / альфа-каналу',circle:'Круг',shield:'Щит'},p=>p.style==='relief'),
+      choice('ear','Ушко под кольцо',{none:'Без ушка',top:'Сверху',left:'Слева'},p=>p.style==='relief'),
       number('base','Толщина подложки, мм',2,1,6,.1,p=>p.style==='relief'),
+      range('layerHeight','Высота цветового слоя, мм',.6,.4,1,.1,p=>p.style==='relief'),
       choice('layers','Число цветов вместе с основой',{'4':'Четыре','3':'Три','2':'Два'},p=>p.style==='relief'),
       check('rim','Добавить бортик',p=>p.style==='relief'),
       color('body','Подложка','#f1e5c4',p=>p.style==='relief'),
       color('color1','Светлый слой','#ba8852',p=>p.style==='relief'),
       color('color2','Средний слой','#7c4c34',p=>p.style==='relief'&&Number(p.layers)>=3),
-      color('color3','Тёмный слой','#2c2521',p=>p.style==='relief'&&Number(p.layers)>=4),
-      choice('curve','Изгиб панели',{'0':'Плоская','35':'Дуга 35°','60':'Дуга 60°'},p=>p.style==='light'),
-      '<small>Литофания: светлые участки 0,8 мм, тёмные 3,2 мм. Цвет белый, подставка включена.</small>']
+      color('color3','Тёмный слой','#2c2521',p=>p.style==='relief'&&Number(p.layers)>=4)]
   ]
 };
 
@@ -126,6 +137,7 @@ function mountSwatches(input,parent,label) {
 export function mountFields(form,kind) {
   const fields = [...editors[kind],['Печать',material]];
   const controls = [];
+  const groups = [];
   for (const [heading,...group] of fields) {
     const fieldset=document.createElement('fieldset');
     const legend=document.createElement('legend');
@@ -143,7 +155,8 @@ export function mountFields(form,kind) {
         for (const [value,name] of Object.entries(field.options)) input.add(new Option(name,value));
         input.value=Object.keys(field.options)[0];
         if (field.name==='layers') input.value='4';
-        if (field.name==='curve') input.value='0';
+        if (field.name==='quality') input.value='180';
+        if (field.name==='arcPreset') input.value='120';
       } else {
         const {name,when,type,...attributes}=field;
         input.type=type==='swatch'?'text':type;
@@ -168,6 +181,7 @@ export function mountFields(form,kind) {
       controls.push({field,input,label,sync});
     }
     form.append(fieldset);
+    groups.push(fieldset);
   }
   function values() {
     return Object.fromEntries(controls.map(({input,field})=>[field.name,
@@ -178,6 +192,7 @@ export function mountFields(form,kind) {
       input.disabled=label.hidden=Boolean(field.when&&!field.when(values));
       sync?.();
     }
+    for (const group of groups) group.hidden=!group.querySelector('input:not(:disabled), select:not(:disabled)');
     if (kind==='keychain') {
       const size=document.getElementById('size');
       const [regular,large]={

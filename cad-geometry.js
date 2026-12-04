@@ -1,4 +1,6 @@
 import ManifoldModule from 'manifold';
+import {context,readMesh} from './mesh-solid.js';
+export {context,readMesh} from './mesh-solid.js';
 
 export const engine = ManifoldModule().then(wasm => { wasm.setup(); return wasm; });
 
@@ -46,31 +48,6 @@ function textPolygons(text,w,h,x,y,font,mirror=false) {
   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
   return maskRows(canvas.width,canvas.height,w,h,(i,j)=>pixels[(j*canvas.width+i)*4+3]>127)
     .map(poly=>poly.map(([px,py])=>[x+(mirror?-px:px),y+py]));
-}
-
-export function readMesh(solid,color) {
-  const {triVerts,vertProperties,numProp} = solid.getMesh();
-  const positions = new Float32Array(triVerts.length*3);
-  for (let i=0;i<triVerts.length;i++) positions.set(vertProperties.subarray(triVerts[i]*numProp,triVerts[i]*numProp+3),i*3);
-  if (!positions.length || positions.some(n=>!Number.isFinite(n))) throw new Error('Не удалось построить замкнутую модель.');
-  return {positions,color,volume:solid.volume()};
-}
-
-export function context(wasm) {
-  const {CrossSection:C,Manifold:M} = wasm;
-  const resources=[];
-  const keep = resource => { resources.push(resource); return resource; };
-  const make = polygons => keep(new C(polygons,'NonZero'));
-  const combine = solids => solids.length===1 ? solids[0] : keep(M.union(solids));
-  const sectionUnion = sections => sections.length===1 ? sections[0] : keep(C.union(sections));
-  const slice = (section,h,z=0) => {
-    const solid = keep(section.extrude(h));
-    return z ? keep(solid.translate([0,0,z])) : solid;
-  };
-  const subtract = (a,b) => keep(a.subtract(b));
-  const intersect = (a,b) => keep(a.intersect(b));
-  const inner = (section,amount) => keep(section.offset(-amount,'Round',2,48));
-  return {make,combine,sectionUnion,slice,subtract,intersect,inner,keep,dispose:()=>resources.reverse().forEach(x=>x.delete())};
 }
 
 const fonts={sans:'CadSans',mono:'CadMono',serif:'CadSerif'};
@@ -149,75 +126,10 @@ export function buildModel(wasm,kind,p,image,qrEncoder) {
       fitText(p.caption,w-12,7,0,-h/2+5,.65,3.8,'#141414');
       if (p.style==='desk') stand(w*.68,0,h/2+15,white);
     }
-    if (kind==='lithophane') {
-      const w=p.size, h=w*image.height/image.width;
-      if (h>245 || h<8) throw new Error('Измените ширину. Высота рисунка должна быть от 8 до 245 мм.');
-      if (p.style==='light') {
-        const panel=lightPanel(image,w,h,Number(p.curve));
-        const holderOffset = h/2+16;
-        const foot=m.slice(m.make([rect(w*.76,26,0,holderOffset)]),3);
-        // A wide channel seats a straight panel or the middle section of a curved panel.
-        const rails=m.slice(m.make([rect(w*.29,4,0,holderOffset-4),rect(w*.29,4,0,holderOffset+4)]),6,3);
-        const holder=readMesh(m.combine([foot,rails]),white);
-        return {parts:[panel,holder],stl:[panel,holder]};
-      }
-      const backing=m.make([shape(w+4,h+4,'rectangle')]);
-      const base=p.relief==='key' ? ear(backing,(w+4)/2+2,0) : backing;
-      solid(base,p.base,0,p.body);
-      if (p.rim) frame(backing,.7,p.base,p.body);
-      const levels=Number(p.layers);
-      for (let i=0;i<levels-1;i++) {
-        const regions=maskRows(image.width,image.height,w,h,(x,y)=>{
-          const pixel=image.pixels[y*image.width+x];
-          return Math.floor((255-pixel)*levels/256)===i+1;
-        });
-        if (regions.length) solid(m.inner(m.make(regions),.035),.45*(i+1),p.base,p['color'+(i+1)]);
-      }
-      if (p.relief==='stand') stand(w*.7,0,h/2+15,p.body);
-    }
     const model = parts.map(({solid:mesh,color})=>readMesh(mesh,color));
     return {parts:model,stl:[...m.combine(fused).decompose().map(piece=>{
       m.keep(piece);
       return readMesh(piece,'#ffffff');
     }),...separate.map(mesh=>readMesh(mesh,white))]};
   } finally { m.dispose(); }
-}
-
-function lightPanel(image,w,h,degrees) {
-  const cols=image.width, rows=image.height, angle=degrees*Math.PI/180, r=angle?w/angle:0;
-  const vertices=[], indices=[];
-  let volume=0;
-  for (let layer=0;layer<2;layer++) {
-    for (let y=0;y<=rows;y++) for (let x=0;x<=cols;x++) {
-      const px=(x/cols-.5)*w, py=(y/rows-.5)*h;
-      const brightness=image.pixels[Math.min(rows-1,rows-y)*cols+Math.min(cols-1,x)];
-      const thickness=layer?.8+2.4*(255-brightness)/255:0;
-      const theta=x/cols*angle-angle/2;
-      vertices.push(r?(r-thickness)*Math.sin(theta):px,py,r?r*(1-Math.cos(theta))+thickness*Math.cos(theta):thickness);
-    }
-  }
-  const stride=cols+1, plane=stride*(rows+1);
-  const quad=(a,b,c,d)=>indices.push(a,b,c,a,c,d);
-  for (let y=0;y<rows;y++) for (let x=0;x<cols;x++) {
-    const a=y*stride+x, b=a+1, c=b+stride, d=a+stride;
-    quad(a,d,c,b);
-    quad(a+plane,b+plane,c+plane,d+plane);
-  }
-  for (let x=0;x<cols;x++) {
-    const far=rows*stride+x;
-    quad(x,x+1,x+1+plane,x+plane);
-    quad(far+1,far,far+plane,far+1+plane);
-  }
-  for (let y=0;y<rows;y++) {
-    const left=y*stride, right=left+cols;
-    quad(left+stride,left,left+plane,left+stride+plane);
-    quad(right,right+stride,right+stride+plane,right+plane);
-  }
-  const positions=new Float32Array(indices.length*3);
-  indices.forEach((v,i)=>positions.set(vertices.slice(v*3,v*3+3),i*3));
-  for (let i=0;i<positions.length;i+=9) {
-    const [a,b,c,d,e,f,g,j,k]=positions.subarray(i,i+9);
-    volume+=(a*(e*k-f*j)+b*(f*g-d*k)+c*(d*j-e*g))/6;
-  }
-  return {positions,color:white,volume:Math.abs(volume)};
 }

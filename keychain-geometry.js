@@ -1,5 +1,5 @@
 import {Path} from 'three';
-import {context,readMesh} from './cad-geometry.js?v=keychain-vector';
+import {context,readMesh} from './cad-geometry.js?v=photo-mesh-1';
 import {glyphs} from './keychain-glyphs.js';
 
 export const platePalettes = {

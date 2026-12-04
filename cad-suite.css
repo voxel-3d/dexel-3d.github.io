@@ -52,3 +52,8 @@ body.cad-suite { margin: 0; background:#141515; color:#f3f0e7; font: 16px system
 .key-swatches button[aria-pressed=true] { border-color:#171817; outline:2px solid var(--cad-gold); }
 .key-swatches button:focus-visible { outline:2px dashed #fff; outline-offset:3px; }
 [data-generator=keychain] input[pattern] { text-transform:uppercase; }
+[data-generator=lithophane] .suite-camera { flex-wrap:wrap; }
+[data-generator=lithophane] .suite-btn[aria-pressed=true] {
+  background:var(--cad-gold);
+  color:#181813;
+}

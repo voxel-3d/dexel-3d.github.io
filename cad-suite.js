@@ -1,36 +1,30 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {engine,buildModel} from './cad-geometry.js?v=keychain-vector';
-import {mountFields} from './cad-fields.js?v=keychain-vector';
-import {binarySTL,color3MF,download} from './cad-export.js?v=keychain-vector';
+import {engine,buildModel} from './cad-geometry.js?v=photo-mesh-1';
+import {mountFields} from './cad-fields.js?v=photo-mesh-1';
+import {binarySTL,color3MF,download,triangleCount} from './cad-export.js?v=photo-mesh-1';
 import {linkButton,readConfiguration} from './project-link.js';
 import {sendCADOrder} from './cad-order.js';
 
 const $ = id=>document.getElementById(id);
 const kind=document.body.dataset.generator;
+const photoMode=kind==='lithophane';
+const photo=photoMode?await import('./lithophane-image.js'):null;
+const buildPhoto=photo?.createLithophaneBuilder();
 const form=$('settings'), status=$('model-status'), feedback=$('feedback'), host=$('scene');
 const title=document.querySelector('h1').textContent;
 const fields=mountFields(form,kind);
 const buttons=[$('export-stl'),$('export-3mf'),$('print-order')];
 const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
-let renderer, camera, controls, scene, group, box, model, config, wasm, grid, keychain;
-let frame, fileVersion=0, pendingImage=false, initialized=false;
-let image=defaultImage();
+let renderer, camera, controls, scene, group, box, model, config, wasm, grid, keychain, lamp;
+let frame, fileVersion=0, revision=0, pendingImage=false, initialized=false;
+let source=photo?.previewSource();
+let backlit=false;
+const photoRasters=new Map();
 
-function defaultImage() {
-  const size=40;
-  return {width:size,height:size,pixels:Array.from({length:size*size},(_,i)=>{
-    const r=Math.hypot(i%size-size/2,Math.floor(i/size)-size/2);
-    return r<5?22:r<10?100:r<15?170:255;
-  })};
-}
-
-function decodeImage(data) {
-  if (!Number.isInteger(data?.width)||!Number.isInteger(data?.height)||
-      data.width<2||data.width>72||data.height<2||data.height>72||
-      typeof data.samples!=='string'||data.samples.length>6912) return null;
-  const pixels=Array.from(atob(data.samples),char=>char.charCodeAt(0));
-  return pixels.length===data.width*data.height ? {width:data.width,height:data.height,pixels} : null;
+function rasterFor(quality) {
+  if (!photoRasters.has(quality)) photoRasters.set(quality,photo.makeRaster(source,Number(quality)));
+  return photoRasters.get(quality);
 }
 
 function show(message,error=false) {
@@ -39,7 +33,7 @@ function show(message,error=false) {
 }
 
 function draw() {
-  grid.visible=kind!=='keychain'||camera.position.z>=0;
+  grid.visible=(!photoMode||!backlit)&&(kind!=='keychain'||camera.position.z>=0);
   renderer.render(scene,camera);
 }
 
@@ -88,6 +82,12 @@ function preview() {
   grid.rotation.x=Math.PI/2;
   grid.position.z=-.15;
   scene.add(grid);
+  if (photoMode) {
+    lamp=new THREE.DirectionalLight('#ffe3a3',4);
+    lamp.position.set(0,0,-100);
+    lamp.visible=false;
+    scene.add(lamp);
+  }
   group=new THREE.Group();
   scene.add(group);
   new ResizeObserver(()=>{
@@ -101,48 +101,96 @@ function preview() {
 
 function renderModel(parts) {
   if (group) {
-    for (const mesh of group.children) { mesh.geometry.dispose(); mesh.material.dispose(); }
+    for (const mesh of group.children) {
+      mesh.geometry.dispose();
+      (mesh.userData.plastic??mesh.material).dispose();
+      mesh.userData.transmission?.dispose();
+    }
     group.clear();
   }
   box=new THREE.Box3();
   for (const part of parts) {
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
+    if (part.indices) geometry.setIndex(new THREE.BufferAttribute(part.indices,1));
     geometry.computeBoundingBox();
     box.union(geometry.boundingBox);
     if (!group) { geometry.dispose(); continue; }
     geometry.computeVertexNormals();
-    group.add(new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:part.color,roughness:.7,metalness:.06})));
+    const plastic=new THREE.MeshStandardMaterial({color:part.color,roughness:.7,metalness:.06});
+    const mesh=new THREE.Mesh(geometry,plastic);
+    if (part.light) {
+      const colors=new Float32Array(part.light.length*3);
+      for (let i=0;i<part.light.length;i++) {
+        // Approximate light transmission with exponential attenuation through the actual thickness.
+        const level=.018+.96*Math.exp(-.9*Math.max(0,part.light[i]-.4));
+        colors.set([level,level*.83,level*.6],i*3);
+      }
+      geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+      mesh.userData.plastic=plastic;
+      mesh.userData.transmission=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.94,toneMapped:false});
+    }
+    group.add(mesh);
   }
   if (group) {
+    refreshBacklight();
     if (!initialized) { resetView(); initialized=true; }
     else draw();
   }
 }
 
+function refreshBacklight() {
+  if (!lamp) return;
+  lamp.visible=backlit;
+  lamp.position.set(0,config?.panel==='arc'?100:0,config?.panel==='arc'?0:-100);
+  scene.background.set(backlit?'#141410':'#212321');
+  for (const mesh of group.children) {
+    if (mesh.userData.transmission) mesh.material=backlit?mesh.userData.transmission:mesh.userData.plastic;
+  }
+}
+
 function update() {
-  const p=fields.values();
+  const p=fields.values(), version=++revision;
   fields.refresh(p);
   if ($('key-sides')) $('key-sides').hidden=p.style!=='pet';
+  if (photoMode) {
+    const toggle=$('light-test');
+    toggle.hidden=p.style!=='light';
+    toggle.disabled=!renderer;
+    if (toggle.hidden&&backlit) {
+      backlit=false;
+      toggle.setAttribute('aria-pressed','false');
+      refreshBacklight();
+      if (renderer) draw();
+    }
+  }
   buttons.forEach(button=>button.disabled=true);
-  if (!wasm||pendingImage) return;
   clearTimeout(frame);
-  frame=setTimeout(()=>{
+  if ((!wasm&&!photoMode)||pendingImage) return;
+  frame=setTimeout(async ()=>{
     try {
       if (!form.checkValidity()) throw new Error('Проверьте диапазоны параметров.');
-      model=keychain ? keychain.buildKeychain(wasm,p) : buildModel(wasm,kind,p,image,encodeQR);
+      if (buildPhoto) show('Строим сетку…');
+      const result=buildPhoto ? await buildPhoto(p,rasterFor(p.quality)) :
+        keychain ? keychain.buildKeychain(wasm,p) : buildModel(wasm,kind,p,null,encodeQR);
+      if (version!==revision||!result) return;
+      model=result;
       config=p;
       renderModel(model.parts);
       const dimensions=box.getSize(new THREE.Vector3()).toArray().map(n=>format.format(n)).join(' × ');
       const density={PETG:1.27,PLA:1.24,ABS:1.04}[p.material];
       const mass=model.parts.reduce((sum,part)=>sum+part.volume,0)/1000*density;
-      show(dimensions+' мм · ≈ '+format.format(mass)+' г ('+p.material+', сплошной объём)'+(renderer?'':' · 3D-просмотр недоступен'));
+      const mesh=model.metrics;
+      const precision=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+      const stats=mesh?` · ${mesh.width} × ${mesh.height} точек · шаг ${precision.format(mesh.pitch)} мм · ${format.format(model.stl.reduce((sum,part)=>sum+triangleCount(part),0))} треугольников`:'';
+      show(dimensions+' мм · ≈ '+format.format(mass)+' г ('+p.material+', сплошной объём)'+stats+(renderer?'':' · 3D-просмотр недоступен'));
       buttons.forEach(button=>button.disabled=false);
     } catch (error) {
+      if (version!==revision) return;
       model=undefined;
       show(error.message,true);
     }
-  },70);
+  },photoMode?120:70);
 }
 
 function encodeQR(payload) {
@@ -153,22 +201,6 @@ function encodeQR(payload) {
   qr.addData(payload,'Byte');
   try { qr.make(); } catch { throw new Error('Данные слишком длинные для QR. Сократите текст.'); }
   return qr;
-}
-
-function readImage(file) {
-  return new Promise((resolve,reject)=>{
-    const img=new Image();
-    const url=URL.createObjectURL(file);
-    img.onload=()=>{
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror=()=>{
-      URL.revokeObjectURL(url);
-      reject(new Error('Не удалось прочитать изображение.'));
-    };
-    img.src=url;
-  });
 }
 
 $('image')?.addEventListener('change',async event=>{
@@ -182,24 +214,13 @@ $('image')?.addEventListener('change',async event=>{
     return;
   }
   pendingImage=true;
-  clearTimeout(frame);
-  buttons.forEach(button=>button.disabled=true);
+  update();
   show('Читаем изображение…');
   try {
-    const source=await readImage(file);
+    const bitmap=await photo.openImage(file);
     if (version!==fileVersion) return;
-    if (!source.naturalWidth||!source.naturalHeight) throw new Error('У изображения нет размеров.');
-    const scale=72/Math.max(source.naturalWidth,source.naturalHeight);
-    const canvas=document.createElement('canvas');
-    const width=canvas.width=Math.max(2,Math.round(source.naturalWidth*scale));
-    const height=canvas.height=Math.max(2,Math.round(source.naturalHeight*scale));
-    const ctx=canvas.getContext('2d',{willReadFrequently:true});
-    ctx.fillStyle='white';
-    ctx.fillRect(0,0,width,height);
-    ctx.drawImage(source,0,0,width,height);
-    const rgba=ctx.getImageData(0,0,width,height).data;
-    const pixels=Array.from({length:width*height},(_,i)=>Math.round(rgba[i*4]*.2126+rgba[i*4+1]*.7152+rgba[i*4+2]*.0722));
-    image={width,height,pixels};
+    source=bitmap;
+    photoRasters.clear();
     feedback.textContent='Изображение добавлено.';
   } catch (error) {
     if (version===fileVersion) feedback.textContent=error.message;
@@ -209,8 +230,30 @@ $('image')?.addEventListener('change',async event=>{
 });
 
 form.addEventListener('submit',event=>event.preventDefault());
-form.addEventListener('input',event=>{ if (event.target.id!=='image') update(); });
+form.addEventListener('input',event=>{
+  const id=event.target.id;
+  if (id==='image') return;
+  if (photoMode) {
+    if (id==='arcPreset'&&event.target.value!=='custom') $('curve').value=event.target.value;
+    if (id==='curve') $('arcPreset').value=['120','180'].includes(event.target.value)?event.target.value:'custom';
+    if (id==='minThickness'&&+$('minThickness').value>+$('maxThickness').value) $('maxThickness').value=$('minThickness').value;
+    if (id==='maxThickness'&&+$('maxThickness').value<+$('minThickness').value) $('minThickness').value=$('maxThickness').value;
+    if (id==='size'&&(!Number.isFinite(event.target.valueAsNumber)||event.target.valueAsNumber<20||event.target.valueAsNumber>250)) return;
+  }
+  update();
+});
+if (photoMode) $('size').addEventListener('change',event=>{
+  const input=event.target;
+  input.value=Math.max(20,Math.min(250,Math.round(input.valueAsNumber||20)));
+  update();
+});
 $('camera-reset').addEventListener('click',resetView);
+$('light-test')?.addEventListener('click',event=>{
+  backlit=!backlit;
+  event.currentTarget.setAttribute('aria-pressed',String(backlit));
+  refreshBacklight();
+  draw();
+});
 $('key-front')?.addEventListener('click',()=>viewKeychainSide(false));
 $('key-back')?.addEventListener('click',()=>viewKeychainSide(true));
 const filename='dexel-'+kind;
@@ -233,7 +276,7 @@ $('print-order').addEventListener('click',async ()=>{
       kind==='qr'&&config.heading&&`Заголовок: ${config.heading}`,
       kind==='qr'&&config.caption&&`Подпись: ${config.caption}`,
       kind==='chevron'&&`Основа / кант / буквы: ${config.base} / ${config.rim} / ${config.letters} мм`,
-      kind==='lithophane'&&style==='light'&&`Литофания, изгиб: ${config.curve}°, белый пластик`,
+      photoMode&&style==='light'&&`Литофания, изгиб: ${config.panel==='arc'?config.curve:0}°, толщина: ${config.minThickness}–${config.maxThickness} мм, белый пластик`,
       body&&`Основа: ${body}`,border&&`Кант: ${border}`,ink&&`Символы: ${ink}`,
       kind==='lithophane'&&style==='relief'&&`Слои: ${[config.color1,config.color2,config.color3].slice(0,Number(config.layers)-1).join(', ')}`]
       .filter(Boolean).join('\n');
@@ -241,7 +284,7 @@ $('print-order').addEventListener('click',async ()=>{
   } catch { feedback.textContent='Не удалось перенести файл. Скачайте STL и приложите его к заявке вручную.'; }
 });
 linkButton($('share-layout'),feedback,()=>({
-  ...fields.values(),...(kind==='lithophane'?{image:{width:image.width,height:image.height,samples:btoa(String.fromCharCode(...image.pixels))}}:{})
+  ...fields.values(),...(photoMode?{image:photo.encodeThumbnail(source)}:{})
 }));
 
 try { preview(); }
@@ -256,18 +299,26 @@ try {
       if (data.ear==='right') data.ear='left';
       if (data.mark==='none') data.mark='rus';
     }
+    if (photoMode&&!data.panel) {
+      data.panel=data.style==='light'&&Number(data.curve)?'arc':'stand';
+      data.curve=Number(data.curve)||120;
+      if (data.relief==='key') data.ear='left';
+    }
     fields.restore(data);
-    const restored=kind==='lithophane'&&decodeImage(data.image);
+    const restored=photoMode&&photo.decodeThumbnail(data.image);
     if (restored) {
-      image=restored;
-      feedback.textContent='Изображение восстановлено из ссылки.';
+      source=restored;
+      photoRasters.clear();
+      feedback.textContent='Восстановлена миниатюра из ссылки. Для исходной детализации загрузите оригинал.';
     }
   }
 } catch (error) { feedback.textContent=error.message; }
 
 try {
-  const modelSource=kind==='keychain' ? import('./keychain-geometry.js') :
-    Promise.all(['CadSans','CadMono','CadSerif'].map(name=>document.fonts.load('bold 16px '+name))).then(()=>null);
-  [wasm,keychain]=await Promise.all([engine,modelSource]);
+  if (!photoMode) {
+    const modelSource=kind==='keychain' ? import('./keychain-geometry.js') :
+      Promise.all(['CadSans','CadMono','CadSerif'].map(name=>document.fonts.load('bold 16px '+name))).then(()=>null);
+    [wasm,keychain]=await Promise.all([engine,modelSource]);
+  }
   update();
 } catch { show('Не удалось загрузить CAD-движок. Обновите страницу.',true); }
