@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://dexel3d.ru/box-generator.html">
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
-  <link rel="stylesheet" href="./box-generator.css?v=cad-share-1">
+  <link rel="stylesheet" href="./box-generator.css?v=box-wizard-1">
   <script type="importmap">
     {"imports":{
       "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -17,25 +17,52 @@
     }}
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script src="./box-generator.js?v=cad-share-1" type="module"></script>
+  <script src="./box-generator.js?v=box-wizard-1" type="module"></script>
 </head>
 <body class="box-cad">
   <header class="cad-header">
     <a class="cad-brand" href="./" aria-label="На главную DEXEL 3D">DEXEL <strong>3D</strong></a>
     <a href="tools.html">← Инструменты</a>
-    <h1>Генератор коробок</h1>
+
   </header>
   <main class="cad-layout">
     <form class="cad-settings" id="cad-form" aria-label="Параметры модели">
-      <fieldset>
-        <legend>Шаблон</legend>
-        <label for="preset">Быстрые шаблоны</label>
+      <div class="box-wizard-head">
+        <h1>Генератор коробок для 3D-печати</h1>
+        <button id="box-help" type="button" aria-label="Справка по размерам и зазорам" aria-haspopup="dialog">?</button>
+      </div>
+      <p class="box-wizard-subtitle">Коробки, лотки и корпуса для электроники — STL и 3MF бесплатно</p>
+      <nav id="box-steps" aria-label="Шаги настройки">
+        <button type="button" data-step-link="1" aria-label="1. Сценарий">1</button>
+        <button type="button" data-step-link="2" aria-label="2. Габариты и форма">2</button>
+        <button type="button" data-step-link="3" aria-label="3. Крышка и закрывание">3</button>
+        <button type="button" data-step-link="4" aria-label="4. Внутреннее устройство и отверстия">4</button>
+        <button type="button" data-step-link="5" aria-label="5. Проверка и экспорт">5</button>
+      </nav>
+      <h2 id="box-step-title" tabindex="-1">Что будете хранить?</h2>
+      <section data-box-step="1">
+        <div id="box-scenarios"></div>
+        <div class="box-wizard-shortcuts">
+          <button type="button" id="box-resume" hidden></button>
+          <button type="button" id="box-expert">Пропустить — сразу к настройкам</button>
+        </div>
+      </section>
+      <button type="button" id="box-wizard-return" hidden>Вернуться к мастеру</button>
+      <fieldset data-box-step="expert" hidden>
+        <legend>Шаблон</legend>        <label for="preset">Быстрые шаблоны</label>
         <select id="preset">
+          <option value="tambour">Коробка со шторкой</option>
+          <option value="tools">Мелочи и инструменты</option>
+          <option value="packaging">Упаковка PETG</option>
           <option value="basic">Обычная коробка</option>
           <option value="tray">Лоток-органайзер</option>
           <option value="jewelry">Шкатулка со вкладышем</option>
           <option value="electronics">Корпус для электроники</option>
         </select>
+      </fieldset>
+      <fieldset data-box-step="4" id="board-panel" hidden>
+        <legend>Внутреннее оснащение</legend>
+        <label for="insert" id="insert-field">Ложемент<select id="insert"><option value="no">Без ложемента</option><option value="yes">Съёмный ложемент</option></select></label>
         <div id="board-settings" hidden>
           <label for="board">Монтажные стойки для платы</label>
           <select id="board">
@@ -51,7 +78,7 @@
           <p>Перед печатью сверьте расположение отверстий с вашей платой. Для ESP32 измерьте расстояния между центрами.</p>
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset data-box-step="2" hidden>
         <legend>Форма и внутренние размеры</legend>
         <label for="shape">Форма</label>
         <select id="shape">
@@ -60,37 +87,47 @@
           <option value="oval">Овал</option>
           <option value="polygon">Многогранник</option>
         </select>
+        <label id="corner-field">Углы<select id="corner"><option value="round">Скруглённые</option><option value="square">Прямые</option><option value="chamfer">Фаска</option></select></label>
+        <label id="grid-field" hidden>Gridfinity, шаг 42 мм<select id="grid">
+          <option value="custom">Свой размер</option><option value="1x1">1 × 1</option><option value="2x1">2 × 1</option>
+          <option value="2x2">2 × 2</option><option value="3x2">3 × 2</option><option value="3x3">3 × 3</option>
+        </select></label>
         <div class="cad-fields">
           <label id="radius-field">Скругление, мм<input id="radius" type="number" min="0" max="100" step="any" value="4"></label>
           <label id="sides-field" hidden>Количество граней<select id="sides"><option>6</option><option>8</option></select></label>
           <label><span id="width-label">Ширина, мм</span><input id="width" type="number" min="16" max="240" step="any" value="100" required></label>
           <label id="depth-field">Глубина, мм<input id="depth" type="number" min="16" max="240" step="any" value="70" required></label>
           <label>Высота, мм<input id="height" type="number" min="8" max="200" step="any" value="35" required></label>
-          <label>Стенка, мм<input id="wall" type="number" min="1.2" max="10" step="any" value="2.4" required></label>
-          <label>Дно / верх, мм<input id="skin" type="number" min="1.2" max="10" step="any" value="2.4" required></label>
+          <label>Стенка, мм<input id="wall" type="number" min=".8" max="10" step="any" value="2.4" required></label>
+          <label>Дно / верх, мм<input id="skin" type="number" min=".8" max="10" step="any" value="2.4" required></label>
           <label>Материал<select id="material"><option>PETG</option><option>PLA</option></select></label>
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset data-box-step="3" hidden>
         <legend>Крышка и посадка</legend>
         <label for="lid">Тип крышки</label>
         <select id="lid">
           <option value="flush">Вровень с уступом</option>
-          <option value="overlap">Внахлёст</option>
+          <option value="overlap">Нахлобучка</option>
+          <option value="hinge">Откидная на петле</option>
+          <option value="tambour">Гибкая шторка</option>
           <option value="none">Без крышки</option>
           <option value="slide">Сдвижная-пенал</option>
           <option value="snap">На защёлках</option>
           <option value="magnet">Под магниты</option>
         </select>
+        <p id="box-hinge-hint" hidden>Петля собирается на стержне Ø2 мм. Стержень приобретается отдельно.</p>
+        <p id="box-tambour-hint" hidden>Стенки печатайте из жёсткого пластика, шторку — из TPU. Снимите крышку перед установкой шторки в направляющие.</p>
+        <p id="box-fold-hint" hidden>Печатайте развёртку из PETG. Согните стенки по тонким полосам и зафиксируйте язычки.</p>
         <div id="lid-settings">
           <div class="cad-fields">
             <label>Глубина посадки, мм<input id="lip" type="number" min="2" max="30" step="any" value="5" required></label>
-            <label>Зазор на сторону, мм<input id="gap" type="number" min=".05" max="2" step="any" value=".3" required></label>
+            <label>Зазор на сторону, мм<input id="gap" type="number" min=".15" max=".45" step="any" value=".25" required></label>
           </div>
           <div class="cad-buttons" aria-label="Быстрый выбор зазора">
             <button type="button" data-gap=".2">0,2 мм</button>
-            <button type="button" data-gap=".3">0,3 мм</button>
-            <button type="button" data-gap=".5">0,5 мм</button>
+            <button type="button" data-gap=".25">0,25 мм</button>
+            <button type="button" data-gap=".4">0,4 мм</button>
           </div>
           <div class="cad-fields" id="magnet-settings" hidden>
             <label>Диаметр магнита, мм<input id="magnetDiameter" type="number" min="2" max="16" step="any" value="5"></label>
@@ -99,7 +136,7 @@
           <p id="slide-hint" hidden>Крышка выдвигается вперёд по прямым пазам. Подходит для прямоугольника без скругления.</p>
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset data-box-step="4" hidden>
         <legend>Ячейки и рельеф крышки</legend>
         <div class="cad-fields" id="cell-fields">
           <label>Ячеек по ширине<input id="columns" type="number" min="1" max="6" step="1" value="1" required></label>
@@ -112,7 +149,7 @@
           <p>Чёрные участки логотипа становятся рельефом. Загруженный логотип заменяет текст.</p>
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset data-box-step="4" id="box-cut-panel" hidden>
         <legend>Отверстия и вырезы</legend>
         <div class="cad-fields">
           <label>Стенка на чертеже<select id="cut-surface"></select></label>
@@ -127,11 +164,29 @@
         <div id="cuts"></div>
         <p>Потяните вырез на чертеже или за золотой контур в 3D. X — от середины, Y — от стола на стенке или от середины на крышке и дне.</p>
       </fieldset>
+      <section class="box-review" data-box-step="5" hidden>
+        <output id="box-review-status" aria-live="polite"></output>
+        <p>Оценка времени использует расход 3,5 мм³/с для сплошного объёма. Точное время зависит от профиля слайсера.</p>
+        <div class="cad-buttons">
+          <button type="button" data-box-action="box-view-closed">В сборе</button>
+          <button type="button" data-box-action="box-view-side">Раскладка для печати</button>
+        </div>
+        <div class="cad-buttons">
+          <button type="button" data-box-action="zip-export">Скачать STL (ZIP)</button>
+          <button type="button" data-box-action="box-3mf">Скачать 3MF</button>
+          <button type="button" data-box-action="share-box">Скопировать ссылку</button>
+          <button type="button" data-box-action="box-order">Заказать печать в DEXEL 3D</button>
+        </div>
+      </section>
+      <div class="cad-buttons" id="box-nav">
+        <button type="button" id="box-previous" disabled>← Назад</button>
+        <button type="button" id="box-next">Далее →</button>
+      </div>
     </form>
     <section class="cad-scene" aria-label="Трёхмерная сцена">
       <div class="cad-view cad-buttons" role="group" aria-label="Режим просмотра">
-        <button type="button" data-view="side" aria-pressed="true">Рядом</button>
-        <button type="button" data-view="closed" aria-pressed="false">Закрыта</button>
+        <button type="button" id="box-view-side" data-view="side" aria-pressed="true">Рядом</button>
+        <button type="button" id="box-view-closed" data-view="closed" aria-pressed="false">Закрыта</button>
         <button type="button" data-view="section" aria-pressed="false">Разрез</button>
         <button type="button" id="cut-placement" aria-pressed="false" disabled>Клик по стенке — поставить вырез</button>
         <button class="cad-reset" type="button" id="reset-camera" disabled>Сбросить вид</button>
@@ -151,6 +206,12 @@
     </section>
   </main>
 
+  <dialog id="box-help-dialog">
+    <h2>Зазор и толщина стенок</h2>
+    <p>Начните с зазора 0,25 мм на сторону. Для тугой посадки уменьшите его, а если крышка заедает, увеличьте до 0,4–0,45 мм.</p>
+    <p>Для сопла 0,4 мм попробуйте стенки 1,6–2,4 мм. У складной упаковки стенки 0,8–1,2 мм, а линии сгиба тоньше.</p>
+    <button id="box-help-close" type="button">Закрыть</button>
+  </dialog>
   <template id="cut-template">
     <div class="cad-cut">
       <strong data-cut-title></strong>

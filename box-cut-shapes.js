@@ -12,6 +12,7 @@ export const cutPresets = {
   toggle:{label:'Тумблер 6 мм',shape:'circle',width:6,height:6},
   cable:{label:'Кабельный ввод с фаской',shape:'chamfer',width:8,height:8},
   keyhole:{label:'Замочная скважина (пара)',shape:'keyhole',width:8,height:13,n:2,m:1,step:28,surface:'back'},
+  slots:{label:'Вентиляционные прорези',shape:'oval',width:12,height:2.6,n:4,m:1,step:15},
   vents:{label:'Массив вентиляции (4×2)',shape:'circle',width:4,height:4,n:4,m:2,step:8}
 };
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {surfaceNames,cutPresets,isFlatCut,usesWidth,cutBounds,cutExtent,cutProfiles,fitCut,wallCoordinate} from './box-cut-shapes.js';
+import {surfaceNames,cutPresets,isFlatCut,usesWidth,cutBounds,cutExtent,cutProfiles,fitCut,wallCoordinate} from './box-cut-shapes.js?v=box-wizard-1';
 
 const $ = id => document.getElementById(id);
 const svgNS = 'http://www.w3.org/2000/svg';

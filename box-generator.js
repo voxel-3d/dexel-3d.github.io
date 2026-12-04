@@ -1,9 +1,10 @@
+import {mountWizard,scenarios} from './box-wizard.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import ManifoldModule from 'manifold';
-import {buildBox} from './box-geometry.js?v=cuts-1';
-import {cutPresets,surfaceNames} from './box-cut-shapes.js';
-import {mountCutEditor} from './box-cut-editor.js';
+import {buildBox} from './box-geometry.js?v=box-wizard-1';
+import {cutPresets,surfaceNames} from './box-cut-shapes.js?v=box-wizard-1';
+import {mountCutEditor} from './box-cut-editor.js?v=box-wizard-1';
 
 import {linkButton,readConfiguration} from './project-link.js';
 import {color3MF} from './cad-export.js';
@@ -34,43 +35,70 @@ let restoredLogo, logoBitmap, logoName = '', logoVersion = 0;
 let logoLoading = false;
 let exporting = false;
 let rebuild = 0;
-const cutEditor = mountCutEditor({getParameters:parameters,update,render});
+let dirty=false;
+const edit=()=>{dirty=true;update();};
+const cutEditor = mountCutEditor({getParameters:parameters,update:edit,render});
+const wizard=mountWizard(form,{select:applyScenario,restore(data){restoreConfiguration(data);update();}});
 
 function showStatus(message, error = false) {
   status.textContent = message;
   status.toggleAttribute('data-error',error);
+  $('box-review-status').textContent=message;
+  for(const button of form.querySelectorAll('[data-box-action]')) button.disabled=$(button.dataset.boxAction).disabled;
 }
 
 function parameters() {
   const values = {};
-  for (const id of ['preset','shape','lid','material','board']) values[id] = $(id).value;
+  for (const id of ['preset','shape','lid','material','board','corner','grid']) values[id] = $(id).value;
   for (const id of ['width','depth','height','radius','sides','wall','skin','lip','gap','columns','rows','pitchX','pitchY','magnetDiameter','magnetDepth']) {
     values[id] = $(id).valueAsNumber || (id === 'sides' ? Number($(id).value) : 0);
   }
   if (values.shape === 'circle') values.depth = values.width;
-  values.insert = values.preset === 'jewelry';
-  values.tray = values.preset === 'tray';
+  if(values.corner==='square') values.radius=0;
+  values.insert = $('insert').value==='yes';
+  values.tray = ['tray','tools'].includes(values.preset);
+  if(values.preset==='packaging'){
+    values.shape='rectangle';
+    values.depth=$('depth').valueAsNumber;
+  }
   if (values.preset !== 'electronics') values.board = 'none';
   values.text = $('relief-text').value.trim();
-  values.cuts = cutEditor.getCuts();
+  values.cuts = values.preset==='packaging'?[]:cutEditor.getCuts();
   return values;
 }
 
 function updateFields() {
   const shape = $('shape').value;
   const lid = $('lid').value;
-  const board = $('preset').value === 'electronics';
+  const selected=$('preset').value;
+  const board=selected==='electronics';
+  const packaging=selected==='packaging';
+  $('insert-field').hidden=packaging || board;
+  $('box-cut-panel').toggleAttribute('inert',packaging);
+  $('box-cut-panel').classList.toggle('box-na',packaging);
+  $('grid-field').hidden=selected!=='tray';
+  $('corner-field').hidden=shape!=='rectangle'||packaging||['slide','tambour'].includes(lid);
+  $('box-fold-hint').hidden=!packaging;
+  $('box-hinge-hint').hidden=packaging||lid!=='hinge';
+  $('box-tambour-hint').hidden=packaging||lid!=='tambour';
+  const placement=$('cut-placement');
+  if(packaging&&placement.getAttribute('aria-pressed')==='true') placement.click();
+  placement.disabled=packaging||!renderer;
   $('board-settings').hidden = !board;
   $('esp-settings').hidden = !board || $('board').value !== 'esp';
-  $('radius-field').hidden = shape !== 'rectangle';
+  $('radius-field').hidden = shape !== 'rectangle'||$('corner').value==='square'||packaging;
   $('sides-field').hidden = shape !== 'polygon';
   $('depth-field').hidden = shape === 'circle';
   $('width-label').textContent = shape === 'circle' ? 'Диаметр, мм' : 'Ширина, мм';
-  $('lid-settings').hidden = $('relief-settings').hidden = lid === 'none';
+  $('lid-settings').hidden = packaging||lid==='none';
+  $('relief-settings').hidden=packaging||['none','tambour'].includes(lid);
   $('magnet-settings').hidden = lid !== 'magnet';
   $('slide-hint').hidden = lid !== 'slide';
   cutEditor.updateForm(parameters());
-  for (const field of form.querySelectorAll('input,select')) field.disabled = Boolean(field.closest('[hidden]'));
+  for (const field of form.querySelectorAll('input,select')) {
+    const hidden=field.closest('[hidden]:not([data-box-step])');
+    field.disabled=Boolean(hidden)||(packaging&&['lid','shape','skin','material','columns','rows'].includes(field.id));
+  }
   $('clear-logo').hidden = !(logoBitmap || restoredLogo);
   for (const button of form.querySelectorAll('[data-gap]')) {
     button.setAttribute('aria-pressed',String(Number($('gap').value) === Number(button.dataset.gap)));
@@ -154,11 +182,13 @@ function fitCamera() {
   render();
 }
 
+const displayParts=()=>mode==='side'?model.parts:model.assembledParts??model.parts;
+
 function layout() {
   if (!model || !renderer) return;
   let nextX = 0;
   meshes.forEach((mesh,i) => {
-    const part = model.parts[i];
+    const part = displayParts()[i];
     if (mode === 'side') {
       mesh.position.set(nextX-part.bounds.min[0],0,-part.bounds.min[2]);
       nextX += part.bounds.max[0]-part.bounds.min[0]+12;
@@ -212,12 +242,12 @@ function renderModel() {
     mesh.geometry.dispose();
     mesh.material.dispose();
   }
-  meshes = model.parts.map((part,i) => {
+  meshes = displayParts().map((part,i) => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
     geometry.computeVertexNormals();
     const material = new THREE.MeshStandardMaterial({
-      color:['#b69345','#d9b752','#929484'][i], roughness:.5, metalness:.16, side:THREE.DoubleSide
+      color:['#b69345','#d9b752','#929484'][i%3], roughness:.5, metalness:.16, side:THREE.DoubleSide
     });
     const mesh = new THREE.Mesh(geometry,material);
     scene.add(mesh);
@@ -233,9 +263,16 @@ function renderModel() {
 }
 
 function statusText(result, p) {
+  const estimate=result.parts.reduce((sum,part)=>sum+part.volume,0)/1000;
+  const duration=format.format(Math.max(.1,estimate/(3.5*3.6)+.20));
+  if(result.assembledParts){
+    const part=result.parts[0];
+    const net=[0,1].map(i=>part.bounds.max[i]-part.bounds.min[i]);
+    return 'Внутри '+mm(result.inner)+' мм · развёртка '+mm(net)+' мм · ~'+format.format(estimate*1.27)+
+      ' г · ~'+duration+' ч (оценка)'+(Math.max(...net)>260?' · Развёртка больше стола 260 мм':'');
+  }
   const lid = result.parts.find(part => part.name === 'lid.stl');
-  const volume = result.parts.reduce((sum,part) => sum+part.volume,0);
-  const grams = volume*(p.material === 'PETG' ? 1.27 : 1.24)/1000;
+  const grams=estimate*(p.material==='PETG'?1.27:1.24);
   const outside = [0,1,2].map(axis => {
     const lows = result.parts.map(part => part.bounds.min[axis]+(axis === 2 ? part.seat : 0));
     const highs = result.parts.map(part => part.bounds.max[axis]+(axis === 2 ? part.seat : 0));
@@ -243,7 +280,7 @@ function statusText(result, p) {
   });
   return 'Снаружи '+mm(outside)+' мм · внутри '+mm(result.inner)+' мм · крышка '+
     (lid ? format.format(lid.bounds.max[2]-lid.bounds.min[2])+' мм' : 'нет')+
-    ' · ~'+format.format(grams)+' г ('+p.material+', сплошной пластик)';
+    ' · ~'+format.format(grams)+' г ('+p.material+', сплошной пластик) · ~'+duration+' ч (оценка)';
 }
 
 function update() {
@@ -256,9 +293,12 @@ function update() {
     try {
       if (!form.checkValidity()) throw new Error('Проверьте значения и допустимые диапазоны размеров.');
       const p = parameters();
+      if(dirty){
+        dirty=false;
+        wizard.save(getConfiguration(),option('preset')+' · '+mm([p.width,p.depth,p.height])+' мм');
+      }
       model = buildBox(wasm,p,reliefPolygons(p));
       renderModel();
-      showStatus(statusText(model,p) + (renderer ? '' : ' · 3D-сцена недоступна на этом устройстве'));
       for (const part of model.parts) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -268,6 +308,7 @@ function update() {
       }
       zipButton.disabled = exporting;
       orderButton.disabled = $('box-3mf').disabled = false;
+      showStatus(statusText(model,p) + (renderer ? '' : ' · 3D-сцена недоступна на этом устройстве'));
     } catch (error) {
       model = undefined;
       showStatus(error.message || 'Не удалось построить модель.',true);
@@ -350,31 +391,49 @@ orderButton.addEventListener('click',() => {
   }
 });
 
+function applyScenario(id){
+  $('preset').value=id;
+  applyPreset();
+}
+
 function applyPreset() {
-  const preset = presets[$('preset').value];
-  $('shape').value = 'rectangle';
-  for (const [key,value] of Object.entries(preset)) $(key).value = value;
-  cutEditor.clear();
-  update();
+  const id=$('preset').value;
+  const preset=scenarios[id]?.values??presets[id];
+  const defaults={shape:'rectangle',corner:'round',wall:2.4,skin:2.4,gap:.25,lip:5,
+    columns:1,rows:1,board:'none',grid:'custom',insert:'no'};
+  for (const [key,value] of Object.entries({...defaults,...preset})) $(key).value=value;
+  if($('lid').value==='tambour') $('corner').value='square';
+  cutEditor.restore(id==='electronics'?[
+    {preset:'usbC',side:'front',offset:-20,z:13,width:9,height:3.2,n:1,m:1,step:8},
+    {preset:'jack',side:'right',offset:-10,z:13,width:8,height:8,n:1,m:1,step:8},
+    {preset:'slots',side:'back',offset:0,z:17,width:12,height:2.6,n:4,m:1,step:15}
+  ]:[]);
+  edit();
 }
 
 form.addEventListener('submit',event => event.preventDefault());
 form.addEventListener('input',event => {
-  if (['preset','relief-logo','cut-preset','cut-surface','cut-snap'].includes(event.target.id)) return;
-  if (event.target === $('lid') && $('lid').value === 'slide') {
+  if (['preset','relief-logo','cut-preset','cut-surface'].includes(event.target.id)) return;
+  if(event.target===$('grid')&&$('grid').value!=='custom'){
+    const [x,y]=$('grid').value.split('x').map(Number);
+    for(const [id,n] of [['width',x],['depth',y]]) $(id).value=(42*n-.4-2*Number($('wall').value)).toFixed(1);
+  }else if(['width','depth','wall'].includes(event.target.id)) $('grid').value='custom';
+  if (event.target === $('lid') && ['slide','tambour'].includes($('lid').value)) {
     $('shape').value = 'rectangle';
     $('radius').value = '0';
+    $('corner').value='square';
   }
-  update();
+  edit();
 });
 $('preset').addEventListener('change',applyPreset);
 for (const button of form.querySelectorAll('[data-gap]')) button.addEventListener('click',() => {
   $('gap').value = button.dataset.gap;
-  update();
+  edit();
 });
 for (const button of modeButtons) button.addEventListener('click',() => {
   mode = button.dataset.view;
-  layout();
+  if(model?.assembledParts) renderModel();
+  else layout();
 });
 resetCameraButton.addEventListener('click',() => {
   if (initialViewReady) controls.reset();
@@ -399,7 +458,7 @@ $('relief-logo').addEventListener('change',async () => {
     logoBitmap = bitmap;
     logoName = file.name.slice(0,100);
     logoLoading = false;
-    update();
+    edit();
   } catch {
     if (version !== logoVersion) return;
     logoLoading = false;
@@ -413,7 +472,7 @@ $('clear-logo').addEventListener('click',() => {
   logoBitmap = restoredLogo = undefined;
   logoName = '';
   $('relief-logo').value = '';
-  update();
+  edit();
 });
 
 try {
@@ -429,30 +488,40 @@ try {
 }
 
 
-linkButton($('share-box'),$('box-link-status'),()=>({
-  ...Object.fromEntries([...form.querySelectorAll('input[id],select[id]')]
-    .filter(field=>field.type!=='file').map(field=>[field.id,field.type==='checkbox'?field.checked:field.value])),
-  cuts:parameters().cuts,logo:reliefMask(parameters(),true),logoName
-}));
-try {
-  const data = await readConfiguration();
-  if (data) {
-    for (const field of form.querySelectorAll('input[id],select[id]')) {
-      const value = data[field.id];
-      if (field.type==='checkbox') field.checked=value===true;
-      else if (field.type!=='file' && typeof value==='string') {
-        if (field.tagName==='SELECT' && ![...field.options].some(option=>option.value===value)) continue;
-        field.value=field.maxLength>0?value.slice(0,field.maxLength):value;
-      }
+function getConfiguration(){
+  return {
+    ...Object.fromEntries([...form.querySelectorAll('input[id],select[id]')]
+      .filter(field=>field.type!=='file').map(field=>[field.id,field.type==='checkbox'?field.checked:field.value])),
+    cuts:parameters().cuts,logo:reliefMask(parameters(),true),logoName
+  };
+}
+
+function restoreConfiguration(data){
+  logoBitmap?.close();
+  logoBitmap=restoredLogo=undefined;
+  logoName='';
+  $('relief-logo').value='';
+  for (const field of form.querySelectorAll('input[id],select[id]')) {
+    const value=data[field.id];
+    if (field.type==='checkbox'&&typeof value==='boolean') field.checked=value;
+    else if (field.type!=='file' && typeof value==='string') {
+      if (field.tagName==='SELECT' && ![...field.options].some(option=>option.value===value)) continue;
+      field.value=field.maxLength>0?value.slice(0,field.maxLength):value;
     }
-    if (typeof data.logo==='string' && /^[01]{10240}$/.test(data.logo)) {
-      restoredLogo=data.logo;
-      logoName=typeof data.logoName==='string'?data.logoName.slice(0,100):'Логотип';
-    }
-    if (Array.isArray(data.cuts)) cutEditor.restore(data.cuts);
-    update();
   }
-} catch (error) { $('box-link-status').textContent=error.message; }
+  if(!Object.hasOwn(data,'insert')&&data.preset==='jewelry') $('insert').value='yes';
+  if(typeof data.logo==='string'&&/^[01]{10240}$/.test(data.logo)){
+    restoredLogo=data.logo;
+    logoName=typeof data.logoName==='string'?data.logoName.slice(0,100):'Логотип';
+  }
+  cutEditor.restore(Array.isArray(data.cuts)?data.cuts:[]);
+}
+
+linkButton($('share-box'),$('box-link-status'),getConfiguration);
+try {
+  const data=await readConfiguration();
+  if(data){restoreConfiguration(data);update();}
+} catch (error) {$('box-link-status').textContent=error.message;}
 
 $('box-3mf').addEventListener('click',async ()=>{
   if (!model) return;
@@ -463,8 +532,8 @@ $('box-3mf').addEventListener('click',async ()=>{
       const x=left-min[0];
       left+=max[0]-min[0]+5;
       const positions=part.positions.map((value,i)=>value+[x,0,-min[2]][i%3]);
-      return {positions,color:['#45564d','#dbb65a','#e8d6a2'][index]};
+      return {positions,name:part.name,color:['#45564d','#dbb65a','#e8d6a2'][index]};
     });
-    download(await color3MF(parts),'dexel-box.3mf');
+    download(await color3MF(parts,parts.map(()=>1)),'dexel-box.3mf');
   } catch { $('box-link-status').textContent='Не удалось создать файл 3MF.'; }
 });

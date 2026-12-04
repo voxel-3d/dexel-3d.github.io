@@ -50,3 +50,28 @@
 #viewport[data-cut-hover] canvas { cursor: grab; }
 #viewport[data-cut-drag] canvas { cursor: grabbing; }
 #box-link-status input { width:100%; min-width:0; }
+.box-wizard-head { display:flex; align-items:flex-start; gap:.7rem; }
+.box-wizard-head h1 { font-size:clamp(1.28rem,2vw,1.58rem); line-height:1.13; margin:0; letter-spacing:-.025em; }
+#box-help { border-radius:50%; flex:none; width:34px; padding:0; color:var(--accent); }
+.box-wizard-subtitle { margin:.6rem 0 1rem !important; }
+#box-steps { display:flex; align-items:center; justify-content:space-between; margin-block:1rem; position:relative; isolation:isolate; }
+#box-steps::before { content:''; position:absolute; inset-inline:12px; top:50%; border-top:1px solid #d4af374f; z-index:-1; }
+#box-steps button { width:35px; border-radius:50%; padding:0; }
+#box-steps button.completed { color:#f1d777; }
+#box-steps button[aria-current] { color:#151610; background:#d4af37; font-weight:800; }
+#box-step-title { margin:.8rem 0; font-size:1.17rem; line-height:1.25; }
+#box-scenarios { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#box-scenarios button { text-align:left; display:grid; align-content:start; gap:5px; padding:11px 9px; overflow-wrap:anywhere; }
+#box-scenarios button:last-child { grid-column:1/-1; }
+#box-scenarios svg { width:24px; height:24px; color:var(--accent); }
+#box-scenarios button[aria-pressed=true] svg { color:inherit; }
+#box-scenarios span { font-size:.72rem; line-height:1.3; }
+.box-wizard-shortcuts { display:grid; gap:6px; margin-block:10px; }
+#box-nav { justify-content:space-between; margin-block:12px 4px; }
+#box-next { background:#d4af37; color:#151610; font-weight:780; }
+#box-wizard-return { margin-bottom:12px; }
+.box-review { display:grid; gap:12px; }
+.box-review output { font-size:.86rem; overflow-wrap:anywhere; }
+#box-help-dialog { color:var(--paper); background:#1b1d17; border:1px solid #d4af3777; border-radius:10px; max-width:min(420px,calc(100vw - 32px)); }
+#box-help-dialog::backdrop { background:#101210bb; }
+.box-na { display:none !important; }

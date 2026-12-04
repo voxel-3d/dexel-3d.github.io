@@ -1,9 +1,10 @@
-import {cutBounds,cutExtent,cutProfiles,isFlatCut,usesWidth,wallCoordinate} from './box-cut-shapes.js';
+import {buildPackaging} from './box-special.js';
+import {cutBounds,cutExtent,cutProfiles,isFlatCut,usesWidth,wallCoordinate} from './box-cut-shapes.js?v=box-wizard-1';
 
 const EPS = .02;
 const CELL_GAP = 1.5;
 
-function outline({shape, width, depth, radius, sides}) {
+function outline({shape, width, depth, radius, sides, corner}) {
   if (shape !== 'rectangle') {
     const n = shape === 'polygon' ? sides : 96;
     const points = Array.from({length:n}, (_, i) => {
@@ -16,6 +17,7 @@ function outline({shape, width, depth, radius, sides}) {
   }
   const x = width / 2, y = depth / 2;
   const r = Math.min(radius, x-EPS, y-EPS);
+  if(r&&corner==='chamfer') return [[x-r,y],[-x+r,y],[-x,y-r],[-x,-y+r],[-x+r,-y],[x-r,-y],[x,-y+r],[x,y-r]];
   if (!r) return [[-x,-y],[x,-y],[x,y],[-x,y]];
   return [[x-r,y-r],[-x+r,y-r],[-x+r,-y+r],[x-r,-y+r]].flatMap(([cx,cy], corner) =>
     Array.from({length:9}, (_, i) => {
@@ -33,6 +35,7 @@ function boardHoles(p) {
 }
 
 export function buildBox(wasm, p, relief = []) {
+  if(p.preset==='packaging') return buildPackaging(wasm,p);
   const {CrossSection,Manifold} = wasm;
   const resources = [];
   const keep = item => { resources.push(item); return item; };
@@ -47,9 +50,11 @@ export function buildBox(wasm, p, relief = []) {
   const subtract = (solid, cuts) => cuts.length ? keep(Manifold.difference([solid,...cuts])) : solid;
   const intersect = (a,b) => keep(Manifold.intersection(a,b));
   const sectionRect = (x,y,w,d) => keep(new CrossSection([[[x,y],[x+w,y],[x+w,y+d],[x,y+d]]]));
-  const shift = (section, amount) => keep(section.offset(amount,p.shape === 'polygon' || !p.radius ? 'Miter' : 'Round',2,96));
+  const shift = (section, amount) => keep(section.offset(amount,p.shape === 'polygon' || !p.radius || p.corner==='chamfer' ? 'Miter' : 'Round',2,96));
   const {width:w,depth:d,height:h,wall:t,skin:b,gap:g,lip:l} = p;
   const top = b+h;
+  const tambour=p.lid==='tambour';
+  const hinged=p.lid==='hinge';
   const sliding = p.lid === 'slide';
   const snap = p.lid === 'snap';
   const magnetic = p.lid === 'magnet';
@@ -183,9 +188,53 @@ export function buildBox(wasm, p, relief = []) {
       base = subtract(base,[intersect(union(wallCuts),shell)]);
     }
 
+    if(p.tray&&p.lid==='none'){
+      if(p.grid&&p.grid!=='custom'){
+        const [nx,ny]=p.grid.split('x').map(Number);
+        const feet=[];
+        for(let x=0;x<nx;x++) for(let y=0;y<ny;y++){
+          const cx=(x-(nx-1)/2)*42, cy=(y-(ny-1)/2)*42;
+          const pad=(size,r,z)=>{
+            const square=sectionRect(cx-size/2+r,cy-size/2+r,size-2*r,size-2*r);
+            return extrude(keep(square.offset(r,'Round',2,48)),EPS,z);
+          };
+          const foot=[pad(35.6,1.6,-4.75),pad(37.2,2.4,-3.95),pad(37.2,2.4,-2.15),pad(41.5,4,0)];
+          for(let index=1;index<foot.length;index++) feet.push(keep(Manifold.hull([foot[index-1],foot[index]])));
+        }
+        base=union([base,...feet]);
+      }else{
+        const stackProfile=keep(shift(inner,-.25).subtract(shift(inner,-1.7)));
+        base=union([base,extrude(stackProfile,1.3,-1.24)]);
+      }
+    }
     let lid, lidSeat = top;
     let decoration;
-    if (sliding) {
+    if(tambour){
+      if(p.shape!=='rectangle'||p.radius) throw new Error('Для шторки нужен прямоугольник с прямыми углами.');
+      const track=Math.min(t*.52,1.8);
+      const width=w+track*2;
+      const bend=Math.min(13,d*.24,h*.28);
+      const back=d/2-2, front=-d/2-t-EPS;
+      lidSeat=top-3.2;
+      const center=[back-bend,lidSeat-bend];
+      const web=.75, rib=1.1, profileDepth=web+rib+2*g;
+      const arc=Array.from({length:25},(_,i)=>i*Math.PI/48);
+      const point=(a,r)=>[center[0]+r*Math.cos(a),center[1]+r*Math.sin(a)-g];
+      // One swept profile avoids coincident edges between the straight and curved track.
+      const trackOutline=[[front,lidSeat-g],...arc.slice().reverse().map(a=>point(a,bend)),
+        [back,b+1],[back+profileDepth,b+1],...arc.map(a=>point(a,bend+profileDepth)),
+        [front,lidSeat+profileDepth-g]];
+      const curve=extrude(keep(new CrossSection([trackOutline])),width);
+      const channel=keep(keep(curve.rotate([90,0,90])).translate([-width/2,0,0]));
+      base=subtract(base,[channel]);
+      const length=center[0]-front-.6;
+      const y=front+.4+length/2;
+      const skin=block(width-2*g,length,web,0,y,0);
+      const ribs=[];
+      for(let pos=front+2;pos<center[0]-.8;pos+=3.8) ribs.push(block(width-2*g-.2,2.4,rib+.06,0,pos,web-.06));
+      lid=union([skin,...ribs]);
+      decoration=keep(inner.offset(-g-1));
+    } else if (sliding) {
       const rail = Math.min(t*.52,1.8);
       const lip = Math.min(l,h*.3);
       lidSeat = top-lip-b-g;
@@ -250,7 +299,23 @@ export function buildBox(wasm, p, relief = []) {
       }
     }
 
-    if (lid && relief.length) {
+    if(hinged&&lid){
+      if(p.shape!=='rectangle') throw new Error('Для петли выберите прямоугольник.');
+      const axisY=d/2+t+2.1, axisZ=top+1.25, rad=2;
+      const barrel=(a,c,z,r)=>keep(keep(Manifold.cylinder(c,r,r,48).rotate([0,90,0])).translate([a,axisY,z]));
+      const span=Math.min(w*.68,62), segment=span/3, hingeGap=Math.max(g,.2);
+      const bore=1+g/2;
+      const baseEar=(x)=>block(segment-hingeGap,4.2,.79,x,axisY-1.6,axisZ-2.1);
+      const root=union([base,baseEar(-segment),baseEar(segment),
+        barrel(-span/2+hingeGap/2,segment-hingeGap,axisZ,rad),
+        barrel(segment/2+hingeGap/2,segment-hingeGap,axisZ,rad)]);
+      base=subtract(root,[barrel(-span/2-.4,span+.8,axisZ,bore)]);
+      const localZ=axisZ-lidSeat;
+      const lidHinge=union([lid,block(segment-hingeGap,4.3,b,0,axisY-1.5,0),
+        barrel(-segment/2+hingeGap/2,segment-hingeGap,localZ,rad)]);
+      lid=subtract(lidHinge,[barrel(-span/2-.4,span+.8,localZ,bore)]);
+    }
+    if (lid && relief.length && !tambour) {
       const marks = keep(CrossSection.union(relief));
       const safe = keep(marks.intersect(decoration));
       if (!safe.isEmpty()) lid = union([lid,extrude(safe,.8+EPS,b-EPS)]);
@@ -263,7 +328,7 @@ export function buildBox(wasm, p, relief = []) {
     const liner = p.insert ? extrude(shift(inner,-Math.max(g,.6)),1.6) : null;
     const solids = [['box.stl',base,0],['lid.stl',lid,lidSeat],['insert.stl',liner,b]];
     const parts = solids.filter(([,solid]) => solid).map(([name,raw,seat]) => {
-      const solid = keep(raw.setTolerance(.002));
+      const solid=keep(tambour||hinged||p.grid!=="custom"?raw.simplify(.002):raw.setTolerance(.002));
       const components = solid.decompose();
       try {
         if (solid.status() !== 'NoError' || solid.isEmpty() || components.length !== 1) {
