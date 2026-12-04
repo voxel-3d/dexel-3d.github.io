@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {engine,buildModel} from './cad-geometry.js';
-import {mountFields} from './cad-fields.js';
-import {binarySTL,color3MF,download} from './cad-export.js';
+import {engine,buildModel} from './cad-geometry.js?v=keychain-vector';
+import {mountFields} from './cad-fields.js?v=keychain-vector';
+import {binarySTL,color3MF,download} from './cad-export.js?v=keychain-vector';
 import {linkButton,readConfiguration} from './project-link.js';
 import {sendCADOrder} from './cad-order.js';
 
@@ -13,7 +13,7 @@ const title=document.querySelector('h1').textContent;
 const fields=mountFields(form,kind);
 const buttons=[$('export-stl'),$('export-3mf'),$('print-order')];
 const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
-let renderer, camera, controls, scene, group, box, model, config, wasm;
+let renderer, camera, controls, scene, group, box, model, config, wasm, grid, keychain;
 let frame, fileVersion=0, pendingImage=false, initialized=false;
 let image=defaultImage();
 
@@ -38,7 +38,10 @@ function show(message,error=false) {
   status.toggleAttribute('data-error',error);
 }
 
-function draw() { renderer.render(scene,camera); }
+function draw() {
+  grid.visible=kind!=='keychain'||camera.position.z>=0;
+  renderer.render(scene,camera);
+}
 
 function resetView() {
   if (!box || !controls) return;
@@ -47,6 +50,18 @@ function resetView() {
   const distance=size*(camera.aspect<1?1.65:1.35);
   controls.target.copy(center);
   camera.position.copy(center).add(new THREE.Vector3(.58,-.8,1).normalize().multiplyScalar(distance));
+  controls.update();
+  draw();
+}
+
+function viewKeychainSide(back) {
+  if (!box || !controls) return;
+  const center=box.getCenter(new THREE.Vector3());
+  const size=box.getSize(new THREE.Vector3());
+  const viewHeight=Math.max(size.y,size.x/Math.min(1,camera.aspect));
+  const distance=viewHeight/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)))*1.18;
+  controls.target.copy(center);
+  camera.position.copy(center).add(new THREE.Vector3(0,back?.14:-.14,back?-1:1).multiplyScalar(distance));
   controls.update();
   draw();
 }
@@ -69,7 +84,7 @@ function preview() {
     light.position.set(x,y,z);
     scene.add(light);
   }
-  const grid=new THREE.GridHelper(260,26,'#6d6036','#373c37');
+  grid=new THREE.GridHelper(260,26,'#6d6036','#373c37');
   grid.rotation.x=Math.PI/2;
   grid.position.z=-.15;
   scene.add(grid);
@@ -108,14 +123,14 @@ function renderModel(parts) {
 function update() {
   const p=fields.values();
   fields.refresh(p);
+  if ($('key-sides')) $('key-sides').hidden=p.style!=='pet';
   buttons.forEach(button=>button.disabled=true);
   if (!wasm||pendingImage) return;
   clearTimeout(frame);
   frame=setTimeout(()=>{
     try {
       if (!form.checkValidity()) throw new Error('Проверьте диапазоны параметров.');
-      if (kind==='keychain'&&p.style==='plate'&&!/^\d{2,3}$/.test(p.region)) throw new Error('Код региона должен содержать 2 или 3 цифры.');
-      model=buildModel(wasm,kind,p,image,encodeQR);
+      model=keychain ? keychain.buildKeychain(wasm,p) : buildModel(wasm,kind,p,image,encodeQR);
       config=p;
       renderModel(model.parts);
       const dimensions=box.getSize(new THREE.Vector3()).toArray().map(n=>format.format(n)).join(' × ');
@@ -196,6 +211,8 @@ $('image')?.addEventListener('change',async event=>{
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{ if (event.target.id!=='image') update(); });
 $('camera-reset').addEventListener('click',resetView);
+$('key-front')?.addEventListener('click',()=>viewKeychainSide(false));
+$('key-back')?.addEventListener('click',()=>viewKeychainSide(true));
 const filename='dexel-'+kind;
 $('export-stl').addEventListener('click',()=>download(binarySTL(model.stl),filename+'.stl'));
 $('export-3mf').addEventListener('click',async ()=>{
@@ -204,10 +221,14 @@ $('export-3mf').addEventListener('click',async ()=>{
 });
 $('print-order').addEventListener('click',async ()=>{
   try {
-    const {material,body,border,ink,text,second,style}=config;
+    const {material,text,second,style}=config;
+    const [body,border,ink]=keychain&&style!=='pet'&&config.theme!=='custom'
+      ? keychain.platePalettes[config.theme] : [config.body,config.border,config.ink];
     const details=[title,status.textContent,style&&`Формат: ${form.querySelector('#style').selectedOptions[0].textContent}`,
-      text&&`Надпись: ${text}`,config.lines==='2'&&second&&`Вторая строка: ${second}`,
-      kind==='keychain'&&style==='plate'&&`Регион: ${config.region}`,
+      text&&!keychain&&`Надпись: ${text}`,config.lines==='2'&&second&&`Вторая строка: ${second}`,
+      keychain&&`Надпись: ${style==='pet'?config.petName:style==='moto'?config.motoNumber:text}`,
+      keychain&&style!=='pet'&&`Регион: ${config.region}. Флаг: ${config.mark==='flag'?'да':'нет'}`,
+      keychain&&style==='pet'&&`Оборот: ${[config.phone,config.backLines==='2'&&config.phone2].filter(Boolean).join(' / ')}`,
       kind==='qr'&&config.nfc&&'Карман NFC Ø25 мм',
       kind==='qr'&&config.heading&&`Заголовок: ${config.heading}`,
       kind==='qr'&&config.caption&&`Подпись: ${config.caption}`,
@@ -229,6 +250,12 @@ catch { $('camera-reset').disabled=true; }
 try {
   const data=await readConfiguration();
   if (data) {
+    if (kind==='keychain'&&!data.theme) {
+      data.theme='custom';
+      if (data.style==='pet') data.petName=data.text;
+      if (data.ear==='right') data.ear='left';
+      if (data.mark==='none') data.mark='rus';
+    }
     fields.restore(data);
     const restored=kind==='lithophane'&&decodeImage(data.image);
     if (restored) {
@@ -239,6 +266,8 @@ try {
 } catch (error) { feedback.textContent=error.message; }
 
 try {
-  [wasm]=await Promise.all([engine,...['CadSans','CadMono','CadSerif'].map(name=>document.fonts.load('bold 16px '+name))]);
+  const modelSource=kind==='keychain' ? import('./keychain-geometry.js') :
+    Promise.all(['CadSans','CadMono','CadSerif'].map(name=>document.fonts.load('bold 16px '+name))).then(()=>null);
+  [wasm,keychain]=await Promise.all([engine,modelSource]);
   update();
 } catch { show('Не удалось загрузить CAD-движок. Обновите страницу.',true); }

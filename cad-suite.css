@@ -37,3 +37,18 @@ body.cad-suite { margin: 0; background:#141515; color:#f3f0e7; font: 16px system
 @font-face { font-family:CadSerif; src:url('assets/cad/Serif-Bold.woff') format('woff'); font-weight:700; font-display:block; }
 .suite-feedback { display:block; margin-top:.4rem; overflow-wrap:anywhere; }
 .suite-feedback input { width:100%; min-width:0; }
+
+.key-intro { margin:0 0 1rem; font-size:.9rem; }
+.key-camera { flex-wrap:wrap; justify-content:flex-end; }
+.key-camera #key-sides { margin-right:auto; }
+.key-range span { display:flex; gap:.7rem; align-items:center; justify-content:space-between; }
+.key-range output { font-variant-numeric:tabular-nums; color:var(--cad-gold); }
+.suite-settings input[type=range] { accent-color:var(--cad-gold); padding:0; }
+.key-swatches { display:flex; flex-wrap:wrap; gap:.35rem; margin:.45rem 0; }
+.key-swatches button {
+  width:29px; height:29px; padding:0; border-radius:50%; border:1px solid #736d5c;
+  background:var(--swatch); cursor:pointer;
+}
+.key-swatches button[aria-pressed=true] { border-color:#171817; outline:2px solid var(--cad-gold); }
+.key-swatches button:focus-visible { outline:2px dashed #fff; outline-offset:3px; }
+[data-generator=keychain] input[pattern] { text-transform:uppercase; }

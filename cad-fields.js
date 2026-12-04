@@ -3,9 +3,14 @@ const number = (name,label,value,min,max,step=.1,when) => ({name,label,value,min
 const color = (name,label,value,when) => ({name,label,value,when,type:'color'});
 const text = (name,label,value,maxLength,when) => ({name,label,value,maxLength,when,type:'text'});
 const check = (name,label,when) => ({name,label,value:false,when,type:'checkbox'});
-const appearance = [
-  color('body','Основа','#efeee6'),color('border','Кант','#292822'),color('ink','Символы','#181916')
-];
+const keyColors = {
+  'Белый':'#f4f3eb','Чёрный':'#161719','Золотой':'#c6a147','Серебро':'#bfc4cb',
+  'Красный':'#c53438','Синий':'#224f9a','Олива':'#575d37','Койот':'#a5855e'
+};
+const range = (...args) => ({...number(...args),type:'range'});
+const swatch = (...args) => ({...color(...args),type:'swatch'});
+const isNumber = p => p.style!=='pet';
+const customPalette = p => p.style==='pet'||p.theme==='custom';
 const material = choice('material','Материал для оценки массы',{PETG:'PETG',PLA:'PLA',ABS:'ABS'});
 
 export const editors = {
@@ -23,15 +28,30 @@ export const editors = {
       color('body','Основа','#303d30'),color('border','Кант','#bda957'),color('ink','Буквы','#e9dfbc')]
   ],
   keychain:[
-    ['Тип брелока',
-      choice('style','Формат',{plate:'Госномер РФ',pet:'Двусторонний адресник'}),
-      text('text','Номер или имя','А123ВС',16),
-      text('region','Код региона','23',3,p=>p.style==='plate'),
-      choice('mark','Оформление региона',{flag:'Флаг РФ',rus:'RUS',none:'Без маркировки'},p=>p.style==='plate'),
-      text('phone','Телефон на обратной стороне','+7 900 000-00-00',22,p=>p.style==='pet'),
-      choice('ear','Ушко',{left:'Слева',right:'Справа',top:'Сверху',none:'Без ушка'}),
-      '<small>Для двустороннего адресника проверьте ориентацию и опоры в слайсере.</small>'],
-    ['Цвета брелока',...appearance]
+    ['Формат и надписи',
+      choice('style','Формат',{plate:'Автомобильный госномер РФ',moto:'Мотономер',pet:'Двусторонний адресник / жетон'}),
+      {...text('text','Госномер','А123ВС',12,p=>p.style==='plate'),placeholder:'А123ВС'},
+      {...text('motoNumber','Мотономер','1234 АВ',12,p=>p.style==='moto'),placeholder:'1234 АВ'},
+      {...text('region','Код региона','23',3,isNumber),inputMode:'numeric'},
+      choice('mark','Флаг РФ',{flag:'С флагом',rus:'Без флага'},isNumber),
+      text('petName','Имя, марка автомобиля или позывной','БАРС',24,p=>p.style==='pet'),
+      choice('backLines','Число строк на обороте',{'1':'Одна','2':'Две'},p=>p.style==='pet'),
+      {...text('phone','Телефон на обороте','+7 900 000-00-00',24,p=>p.style==='pet'),inputMode:'tel'},
+      {...text('phone2','Вторая строка на обороте','',24,p=>p.style==='pet'&&p.backLines==='2'),inputMode:'tel'}],
+    ['Габариты и крепление',
+      choice('size','Размер брелока',{standard:'Стандарт 52 × 11,2 мм',large:'Крупный 65 × 14 мм',custom:'Свой размер'}),
+      number('width','Ширина корпуса, мм',52,32,115,.1,p=>p.size==='custom'),
+      number('height','Высота корпуса, мм',11.2,10,75,.1,p=>p.size==='custom'),
+      choice('ear','Ушко',{left:'Слева по центру',top:'Сверху по центру',corner:'В углу корпуса (внутреннее отверстие)',none:'Без ушка'}),
+      range('diameter','Диаметр отверстия, мм',3.5,3,6,.1,p=>p.ear!=='none'),
+      range('base','Толщина базы, мм',2,1.6,3,.1),
+      range('relief','Высота букв и канта, мм',.6,.4,1.2,.1),
+      '<small>Рельеф 0,6 мм соответствует трём слоям по 0,2 мм.</small>'],
+    ['Цвет пластика',
+      choice('theme','Тип номера',{white:'Стандартный белый',black:'Чёрный военный / дип',yellow:'Жёлтый такси',blue:'Синий МВД',custom:'Свои цвета'},isNumber),
+      swatch('body','Основа','#f4f3eb',customPalette),
+      swatch('border','Кант','#161719',customPalette),
+      swatch('ink','Символы','#161719',customPalette)]
   ],
   qr:[
     ['Данные для QR',
@@ -67,6 +87,42 @@ export const editors = {
   ]
 };
 
+function mountSwatches(input,parent,label) {
+  input.type='text';
+  input.pattern='#[0-9a-fA-F]{6}';
+  input.maxLength=7;
+  input.required=true;
+  input.spellcheck=false;
+  input.setAttribute('aria-label',label+' — свой HEX-цвет');
+  const swatches=document.createElement('div');
+  swatches.className='key-swatches';
+  swatches.setAttribute('role','group');
+  swatches.setAttribute('aria-label',label+' — палитра');
+  const buttons=Object.entries(keyColors).map(([name,value])=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.title=name;
+    button.setAttribute('aria-label',name);
+    button.style.setProperty('--swatch',value);
+    button.addEventListener('click',()=>{
+      input.value=value;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    swatches.append(button);
+    return [button,value];
+  });
+  const title=document.createElement('label');
+  title.htmlFor=input.id;
+  title.textContent=label;
+  parent.append(title,swatches,input);
+  return ()=>{
+    for (const [button,value] of buttons) {
+      button.disabled=input.disabled;
+      button.setAttribute('aria-pressed',String(input.value.toLowerCase()===value));
+    }
+  };
+}
+
 export function mountFields(form,kind) {
   const fields = [...editors[kind],['Печать',material]];
   const controls = [];
@@ -80,7 +136,7 @@ export function mountFields(form,kind) {
         fieldset.insertAdjacentHTML('beforeend',field);
         continue;
       }
-      const label=document.createElement('label');
+      const label=document.createElement(field.type==='swatch'?'div':'label');
       const input=document.createElement(field.type==='select'?'select':'input');
       input.id=field.name;
       if (field.type==='select') {
@@ -89,31 +145,56 @@ export function mountFields(form,kind) {
         if (field.name==='layers') input.value='4';
         if (field.name==='curve') input.value='0';
       } else {
-        const {name,when,...attributes}=field;
-        Object.assign(input,attributes);
+        const {name,when,type,...attributes}=field;
+        input.type=type==='swatch'?'text':type;
+        // Set range bounds first so the browser does not clamp its initial value to the default range.
+        const {value,...rest}=attributes;
+        Object.assign(input,rest);
+        input.value=value;
       }
       input.required=field.type==='number';
-      label.append(field.label,input);
+      let sync;
+      if (field.type==='swatch') sync=mountSwatches(input,label,field.label);
+      else if (field.type==='range') {
+        label.className='key-range';
+        const value=document.createElement('output');
+        value.htmlFor=input.id;
+        const caption=document.createElement('span');
+        caption.append(field.label,value);
+        label.append(caption,input);
+        sync=()=>value.textContent=input.value.replace('.',',');
+      } else label.append(field.label,input);
       fieldset.append(label);
-      controls.push({field,input,label});
+      controls.push({field,input,label,sync});
     }
     form.append(fieldset);
   }
   function values() {
     return Object.fromEntries(controls.map(({input,field})=>[field.name,
-      field.type==='checkbox'?input.checked:field.type==='number'?input.valueAsNumber:input.value]));
+      field.type==='checkbox'?input.checked:['number','range'].includes(field.type)?input.valueAsNumber:input.value]));
   }
   function refresh(values) {
-    for (const {input,field,label} of controls) input.disabled=label.hidden=Boolean(field.when&&!field.when(values));
+    for (const {input,field,label,sync} of controls) {
+      input.disabled=label.hidden=Boolean(field.when&&!field.when(values));
+      sync?.();
+    }
+    if (kind==='keychain') {
+      const size=document.getElementById('size');
+      const [regular,large]={
+        plate:['52 × 11,2','65 × 14'],moto:['40 × 31','48 × 37'],pet:['55 × 27','65 × 32']
+      }[values.style];
+      size.options[0].textContent='Стандарт '+regular+' мм';
+      size.options[1].textContent='Крупный '+large+' мм';
+    }
   }
   function restore(data) {
     for (const {input,field} of controls) {
       const value=data[field.name];
       if (field.type==='checkbox') input.checked=value===true;
       else if (field.type==='select'&&Object.hasOwn(field.options,value)) input.value=value;
-      else if (field.type==='number'&&Number.isFinite(value)&&value>=field.min&&value<=field.max) input.value=value;
+      else if (['number','range'].includes(field.type)&&Number.isFinite(value)&&value>=field.min&&value<=field.max) input.value=value;
       else if (field.type==='text'&&typeof value==='string') input.value=value.slice(0,field.maxLength);
-      else if (field.type==='color'&&/^#[a-f0-9]{6}$/i.test(value)) input.value=value;
+      else if (['color','swatch'].includes(field.type)&&/^#[a-f0-9]{6}$/i.test(value)) input.value=value;
     }
   }
   return {values,refresh,restore};

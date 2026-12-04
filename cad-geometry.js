@@ -48,7 +48,7 @@ function textPolygons(text,w,h,x,y,font,mirror=false) {
     .map(poly=>poly.map(([px,py])=>[x+(mirror?-px:px),y+py]));
 }
 
-function readMesh(solid,color) {
+export function readMesh(solid,color) {
   const {triVerts,vertProperties,numProp} = solid.getMesh();
   const positions = new Float32Array(triVerts.length*3);
   for (let i=0;i<triVerts.length;i++) positions.set(vertProperties.subarray(triVerts[i]*numProp,triVerts[i]*numProp+3),i*3);
@@ -56,7 +56,7 @@ function readMesh(solid,color) {
   return {positions,color,volume:solid.volume()};
 }
 
-function context(wasm) {
+export function context(wasm) {
   const {CrossSection:C,Manifold:M} = wasm;
   const resources=[];
   const keep = resource => { resources.push(resource); return resource; };
@@ -112,26 +112,6 @@ export function buildModel(wasm,kind,p,image,qrEncoder) {
       const double=p.lines==='2';
       fitText(p.text,width,h*(double?.27:.53),0,double?h*.16:0,p.letters,p.base,p.ink,fonts[p.font],false,safe);
       if (double) fitText(p.second,width,h*.24,0,-h*.14,p.letters,p.base,p.ink,fonts[p.font],false,safe);
-    }
-    if (kind==='keychain') {
-      const pet=p.style==='pet', w=pet?63:75, h=pet?29:19;
-      const face=m.make([shape(w,h,'rectangle')]);
-      const base = p.ear==='none' ? face : p.ear==='top' ? ear(face,0,h/2+2) :
-        ear(face,(p.ear==='right'?1:-1)*(w/2+2),0);
-      solid(base,2.7,pet?.65:0,p.body);
-      const top=pet?3.35:2.7;
-      frame(face,.65,top,p.border);
-      const safe=m.inner(face,2);
-      fitText(p.text.toUpperCase(),pet?w-7:w-25,h*.68,pet?0:-8,0,.65,top,p.ink,fonts.mono,false,safe);
-      if (pet) {
-        fitText(p.phone,w-6,h*.47,0,0,.65,0,p.ink,fonts.mono,true,safe);
-      } else {
-        fitText(p.region,12,p.mark==='none'?11:7,w/2-9,p.mark==='none'?0:3,.65,top,p.ink,fonts.mono);
-        solid(m.make([rect(.7,h-3,w/2-17,0)]),.65,top,p.border);
-        if (p.mark==='rus') fitText('RUS',10,4,w/2-9,-3.6,.65,top,p.ink,fonts.mono);
-        if (p.mark==='flag') ['#ffffff','#1643a0','#cf292d'].forEach((color,i)=>
-          solid(m.make([rect(10,1.15,w/2-9,-2.5-i*1.15)]),.45,top,color));
-      }
     }
     if (kind==='qr') {
       const escapeWifi = value => value.replace(/[\\;,:"]/g,'\\$&');

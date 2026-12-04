@@ -17,10 +17,13 @@ export function binarySTL(parts) {
   return new Blob([bytes],{type:'model/stl'});
 }
 
+const xmlEscapes={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'};
+const xmlName = name => name ? ' name="'+name.replace(/[&<>"']/g,char=>xmlEscapes[char])+'"' : '';
+
 export async function color3MF(parts) {
   const JSZip = window.JSZip;
   const colors = [...new Set(parts.map(part=>part.color))];
-  const objects = parts.map(({positions,color},i)=>{
+  const objects = parts.map(({positions,color,name},i)=>{
     const points = new Map(), vertices = [], faces = [];
     let face = [];
     for (let j=0;j<positions.length;j+=3) {
@@ -37,7 +40,7 @@ export async function color3MF(parts) {
         face = [];
       }
     }
-    return `<object id="${i+2}" type="model" pid="1" pindex="${colors.indexOf(color)}"><mesh><vertices>${vertices.join('')}</vertices><triangles>${faces.join('')}</triangles></mesh></object>`;
+    return `<object id="${i+2}" type="model" pid="1" pindex="${colors.indexOf(color)}"${xmlName(name)}><mesh><vertices>${vertices.join('')}</vertices><triangles>${faces.join('')}</triangles></mesh></object>`;
   });
   const bases = colors.map((color,i)=>`<base name="Color ${i+1}" displaycolor="${color.toUpperCase()}"/>`).join('');
   const components = parts.map((_,i)=>`<component objectid="${i+2}"/>`).join('');
