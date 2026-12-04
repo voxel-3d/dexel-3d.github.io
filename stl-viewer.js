@@ -1,3 +1,5 @@
+import {parse3MF} from './catalog/model-files.js';
+
 const byId = id => document.getElementById(id);
 const sourceInput = byId('stl-file');
 const drop = byId('stl-drop');
@@ -316,8 +318,8 @@ function updateButtons() {
 async function loadModel(file) {
   if (!file || loading || exporting) return;
   manual.hidden = true;
-  if (!/\.stl$/i.test(file.name) || !file.size || file.size > MAX_INPUT_BYTES) {
-    status.textContent = 'Выберите непустой файл .STL размером до 50 МБ.';
+  if (!/\.(stl|3mf)$/i.test(file.name) || !file.size || file.size > MAX_INPUT_BYTES) {
+    status.textContent = 'Выберите непустой файл STL или 3MF размером до 50 МБ.';
     return;
   }
   status.textContent = 'Читаем модель…';
@@ -329,13 +331,17 @@ async function loadModel(file) {
     try { lib = await libraries(); }
     catch { throw new Error('Не удалось загрузить Three.js. Проверьте подключение и попробуйте снова.'); }
     const buffer = await file.arrayBuffer();
-    validateSTLBytes(buffer);
-    try { geometry = new lib.STLLoader().parse(buffer); }
-    catch { throw new Error('Не удалось прочитать STL. Проверьте файл и попробуйте снова.'); }
+    if (/\.3mf$/i.test(file.name)) {
+      geometry = await parse3MF(lib.THREE, buffer);
+    } else {
+      validateSTLBytes(buffer);
+      try { geometry = new lib.STLLoader().parse(buffer); }
+      catch { throw new Error('Не удалось прочитать STL. Проверьте файл и попробуйте снова.'); }
+    }
     const position = geometry.getAttribute('position');
     if (!position || position.count < 3 || position.count % 3 !== 0) throw new Error('В файле нет корректных треугольников.');
     for (const coordinate of position.array) {
-      if (!Number.isFinite(coordinate)) throw new Error('STL содержит некорректные координаты.');
+      if (!Number.isFinite(coordinate)) throw new Error('Модель содержит некорректные координаты.');
     }
     geometry.computeBoundingBox();
     const { min } = geometry.boundingBox;
@@ -365,7 +371,7 @@ async function loadModel(file) {
     document.dispatchEvent(new Event('voxel:stl-loaded'));
   } catch (error) {
     geometry?.dispose();
-    status.textContent = error.message || 'Не удалось загрузить STL.';
+    status.textContent = error.message || 'Не удалось загрузить модель.';
   } finally {
     loading = false;
     updateButtons();
@@ -373,7 +379,7 @@ async function loadModel(file) {
 }
 
 function makeName(size) {
-  const base = model.fileName.replace(/\.stl$/i, '').replace(/[^0-9\p{L}_.-]/gu, '_').slice(0, 74) || 'voxel-model';
+  const base = model.fileName.replace(/\.(stl|3mf)$/i, '').replace(/[^0-9\p{L}_.-]/gu, '_').slice(0, 74) || 'voxel-model';
   return base + '_' + size.map(value => rawNumber(value)).join('x') + 'mm.stl';
 }
 

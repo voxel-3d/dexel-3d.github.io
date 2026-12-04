@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Бесплатные инструменты для 3D-печати | DEXEL 3D</title>
-  <meta name="description" content="Оцените стоимость 3D-печати по весу и G-code, настройте именной шеврон и скачайте макеты брелока-госномера или трафарета.">
+  <meta name="description" content="Конструкторы 3D-моделей, просмотр STL и 3MF, калькулятор G-code и каталог готовых моделей DEXEL 3D.">
   <link rel="canonical" href="https://dexel3d.ru/tools.html">
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
-  <link rel="stylesheet" href="site-header.css?v=1">
-  <link rel="stylesheet" href="studio-tools.css?v=letters-preview-1">
+  <link rel="stylesheet" href="site-header.css?v=task-navigation-1">
+  <link rel="stylesheet" href="studio-tools.css?v=task-navigation-1">
   <script>
     if (location.hash === '#stencils') {
       location.replace('stencil-generator.html' + (location.search || '?mode=stencil'));
@@ -23,62 +23,90 @@
   <header class="site-header">
     <div class="site-header-inner">
       <a class="site-header-brand" href="./" aria-label="DEXEL 3D, на главную"><img src="assets/dexel-logo-clear.webp?v=gold" alt="DEXEL 3D" width="384" height="461"></a>
+      <nav class="site-hub-nav" aria-label="Навигация по сайту">
+        <a href="tools.html" aria-current="page">Инструменты</a>
+        <a href="catalog/">Каталог моделей</a>
+      </nav>
       <a class="site-header-order" href="./#request">Заказать печать ↗</a>
     </div>
   </header>
   <main id="main" class="wrap studio-section">
-    <a class="studio-index-link" href="./">← На главную</a>
     <h1>Инструменты студии DEXEL 3D</h1>
-    <div class="studio-grid studio-showcase">
-      <article class="studio-card">
-        <div class="studio-art"><img src="assets/tools/gcode.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">Смета</span></div>
-        <h2>Калькулятор G-code</h2>
-        <ul><li>Вес и время из G-code</li><li>Затраты на пластик и работу принтера</li></ul>
-        <a href="studio-utilities.html#print-calculator">Открыть генератор →</a>
-      </article>
+    <nav class="studio-hub-jump" aria-label="Разделы инструментов">
+      <a href="#constructors">Конструкторы моделей</a>
+      <a href="#check-file">Проверка и расчёт</a>
+      <a href="#ready-models">Готовые модели</a>
+    </nav>
+    <section class="studio-hub-section" id="constructors" aria-labelledby="constructors-title">
+      <h2 id="constructors-title">Конструкторы моделей</h2>
+      <div class="studio-grid studio-showcase">
       <article class="studio-card">
         <div class="studio-art"><img src="assets/tools/enclosure.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">3D CAD</span></div>
-        <h2>CAD-генератор коробок</h2>
+        <h3>CAD-генератор коробок</h3>
         <ul><li>Корпуса, крышки, отверстия</li><li>Интерактивная 3D-сцена и печатные файлы</li></ul>
         <a href="box-generator.html">Открыть генератор →</a>
       </article>
       <article class="studio-card">
-        <div class="studio-art"><img src="assets/tools/lithophane.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">STL / 3MF</span></div>
-        <h2>Картинка → 3D и литофания</h2>
-        <ul><li>Рельеф до четырёх цветов</li><li>Плоский или изогнутый ночник</li></ul>
-        <a href="lithophane-generator.html">Открыть генератор →</a>
+        <div class="studio-art"><img src="assets/tools/qr-nfc.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">STL / 3MF</span></div>
+        <h3>QR и NFC-таблички</h3>
+        <ul><li>Ссылка, гостевой Wi-Fi или визитка</li><li>Скрытый карман под NFC Ø25 мм</li></ul>
+        <a href="qr-generator.html">Открыть генератор →</a>
       </article>
       <article class="studio-card studio-sign-card">
         <div class="studio-art"><img class="studio-sign-photo" src="images/work-gold-letters.webp" width="922" height="1080" loading="lazy" decoding="async" alt="Золотые объёмные буквы на текстурированном столе PEI"><span class="studio-badge">STL / 3MF</span></div>
-        <h2>Объёмные буквы и вывески</h2>
+        <h3>Объёмные буквы и вывески</h3>
         <ul><li>Кириллица и латиница, крышки и подсветка</li><li>Сегментация под размер рабочего стола</li></ul>
         <a href="sign-generator.html">Открыть генератор →</a>
       </article>
       <article class="studio-card" id="chevrons">
         <div class="studio-art"><img src="assets/tools/chevron.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">3D CAD</span></div>
-        <h2>Шевроны 3D</h2>
+        <h3>Шевроны 3D</h3>
         <ul><li>Кириллица, до трёх строк</li><li>Семь форм и векторные эмблемы</li></ul>
         <a href="chevron-generator.html">Открыть генератор →</a>
       </article>
-      <article class="studio-card">
-        <div class="studio-art"><img src="assets/tools/qr-nfc.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">STL / 3MF</span></div>
-        <h2>QR и NFC-таблички</h2>
-        <ul><li>Ссылка, гостевой Wi-Fi или визитка</li><li>Скрытый карман под NFC Ø25 мм</li></ul>
-        <a href="qr-generator.html">Открыть генератор →</a>
-      </article>
       <article class="studio-card" id="plates">
         <div class="studio-art"><img src="assets/tools/keychain.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">STL / 3MF</span></div>
-        <h2>Брелоки-госномера 3D</h2>
+        <h3>Брелоки-госномера 3D</h3>
         <ul><li>Госномер РФ с регионом</li><li>Двусторонний адресник с телефоном</li></ul>
         <a href="keychain-generator.html">Открыть генератор →</a>
       </article>
       <article class="studio-card">
         <div class="studio-art"><img src="assets/tools/stencils.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">STL / 3MF / SVG</span></div>
-        <h2>Трафареты и костеры 3D</h2>
+        <h3>Трафареты и костеры 3D</h3>
         <ul><li>Трафареты с перемычками и узорные костеры</li><li>Экспорт 3D-моделей и векторного SVG</li></ul>
         <a href="stencil-generator.html">Открыть генератор →</a>
       </article>
-    </div>
+      <article class="studio-card">
+        <div class="studio-art"><img src="assets/tools/lithophane.svg" width="640" height="400" loading="lazy" alt=""><span class="studio-badge">STL / 3MF</span></div>
+        <h3>Картинка → 3D и литофания</h3>
+        <ul><li>Рельеф до четырёх цветов</li><li>Плоский или изогнутый ночник</li></ul>
+        <a href="lithophane-generator.html">Открыть генератор →</a>
+      </article>
+      </div>
+    </section>
+    <section class="studio-hub-section" id="check-file" aria-labelledby="check-file-title">
+      <h2 id="check-file-title">Проверка и расчёт</h2>
+      <div class="studio-grid studio-showcase">
+        <article class="studio-card">
+          <h3>3D-просмотрщик STL / 3MF</h3>
+          <ul><li>Габариты, масштаб и вес модели</li><li>Предпросмотр на печатном столе и отправка в заявку</li></ul>
+          <a href="./#viewer">Открыть 3D-просмотрщик →</a>
+        </article>
+      <article class="studio-card">
+        <h3>Калькулятор печати и G-code</h3>
+        <ul><li>Вес и время из G-code</li><li>Затраты на пластик и работу принтера</li></ul>
+        <a href="studio-utilities.html#print-calculator">Рассчитать печать →</a>
+      </article>
+      </div>
+    </section>
+    <section class="studio-hub-section" id="ready-models" aria-labelledby="ready-models-title">
+      <h2 id="ready-models-title">Готовые модели</h2>
+      <article class="studio-card scenario-card">
+        <h3>Каталог 3D-моделей</h3>
+        <p>Выберите готовую модель, посмотрите её в 3D и закажите печать.</p>
+        <a href="catalog/">Открыть каталог →</a>
+      </article>
+    </section>
   </main>
 </body>
 </html>

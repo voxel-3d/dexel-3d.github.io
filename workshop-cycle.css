@@ -1,7 +1,7 @@
 .order-cycle {
   position:relative;
   min-width:0;
-  aspect-ratio:16/9;
+  aspect-ratio:480/266;
   overflow:hidden;
   isolation:isolate;
   border:1px solid #d4af3766;

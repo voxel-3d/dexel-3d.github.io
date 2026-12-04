@@ -69,18 +69,18 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="stl-viewer.js?v=order-flow-1"></script>
-<link rel="stylesheet" href="site-header.css?v=1">
-<script src="site-header.js?v=1" defer></script>
+<script type="module" src="stl-viewer.js?v=stl-3mf-1"></script>
+<link rel="stylesheet" href="site-header.css?v=task-navigation-1">
+<script src="site-header.js?v=task-navigation-1" defer></script>
 <link rel="stylesheet" href="legal.css?v=2">
 <script src="legal.js?v=2" defer></script>
 <meta property="og:locale" content="ru_RU">
-<link rel="stylesheet" href="studio-tools.css?v=letters-preview-1">
+<link rel="stylesheet" href="studio-tools.css?v=task-navigation-1">
 <script src="studio-home.js?v=sign-1" defer></script>
-<link rel="stylesheet" href="workshop-cycle.css?v=hero-video-hd-1">
-<script src="workshop-cycle.js?v=hero-video-hd-1" defer></script>
+<link rel="stylesheet" href="workshop-cycle.css?v=hero-video-original-1">
+<script src="workshop-cycle.js?v=hero-video-original-1" defer></script>
 </head>
-<body>
+<body class="home-workshop">
 
 <div id="ambient-bg" aria-hidden="true"><div class="ambient-smoke"></div><canvas id="sparks-canvas"></canvas></div>
 <a class="skip" href="#main">К содержимому</a>
@@ -99,7 +99,6 @@
     <div class="site-header-panel" id="site-header-panel">
       <nav class="site-header-nav" aria-label="Основная навигация">
         <a class="site-header-catalog" href="catalog/">Каталог моделей</a>
-        <a href="#viewer" data-legal-dialog="stl-viewer-dialog" aria-haspopup="dialog">3D-просмотрщик .STL</a>
         <a href="tools.html">Инструменты</a>
         <a href="#works">Работы</a>
         <a href="#prices">Цены</a>
@@ -117,30 +116,43 @@
   </div>
 </header>
 <main id="main">
-<section class="hero wrap"><div class="hero-copy"><div class="eyebrow"><span class="dot"></span> СДЕЛАНО СЛОЙ ЗА СЛОЕМ</div><h1>DEXEL 3D —<br><em>3D-печать</em> на заказ</h1><p class="intro">Мастерская DEXEL 3D и бесплатный онлайн-просмотр STL-моделей. Рассчитайте вес и ориентировочную стоимость печати.</p><div class="hero-actions"><a class="button" href="catalog/">Выбрать из каталога 3D</a><a class="button button-outline" href="#calculator-title">Рассчитать заказ</a></div><div class="hero-quick-links"><a class="hero-stl-link" href="#viewer" data-legal-dialog="stl-viewer-dialog" aria-haspopup="dialog">Открыть 3D-просмотрщик .STL</a><a class="hero-stl-link" href="catalog/">Каталог моделей →</a></div><div class="hero-foot"><span>Индивидуальные проекты</span><span>Малые серии</span><span>Объёмный рельеф</span></div></div><div class="order-cycle" data-order-cycle role="region" aria-label="Как создаётся заказ">
-  <img class="order-cycle-poster" src="assets/cycle-poster.webp?v=hd-1" width="640" height="360" alt="" fetchpriority="high">
-  <video autoplay loop muted playsinline preload="auto" poster="assets/cycle-poster.webp?v=hd-1"
-    width="960" height="540" aria-label="Моделирование, печать эмблемы, упаковка и доставка">
-    <source src="assets/cycle.mp4?v=hd-1" type="video/mp4">
+<section class="hero wrap">
+  <div class="hero-copy">
+    <h1>DEXEL 3D — <em>3D-печать</em> на заказ</h1>
+    <p class="intro">Напечатаем детали, корпуса и сувениры по вашему файлу или по готовой модели из каталога.</p>
+    <div class="hero-actions">
+      <a class="button" href="catalog/">Выбрать модель из каталога</a>
+      <a class="button button-outline" href="tools.html">Открыть инструменты</a>
+    </div>
+  </div>
+  <div class="order-cycle" data-order-cycle role="region" aria-label="Как создаётся заказ">
+  <img class="order-cycle-poster" src="assets/cycle-poster.webp?v=original-1" width="552" height="306" alt="" fetchpriority="high">
+  <video autoplay loop muted playsinline preload="auto" poster="assets/cycle-poster.webp?v=original-1"
+    width="480" height="266" aria-label="Процесс 3D-печати">
+    <source src="assets/cycle.mp4?v=original-1" type="video/mp4">
   </video>
   <button class="order-cycle-toggle" type="button" aria-label="Приостановить видео" hidden></button>
-</div></section>
-<section class="wrap studio-section" aria-labelledby="studio-tools-title">
-  <h2 id="studio-tools-title">Бесплатные онлайн-инструменты</h2>
-  <div class="studio-grid">
-    <article class="studio-card"><h3>Калькулятор 3D-печати и G-code</h3><p>Оцените затраты по весу и времени печати.</p><a href="studio-utilities.html#print-calculator" aria-label="Открыть: Калькулятор 3D-печати и G-code">Открыть →</a></article>
-    <article class="studio-card"><h3>Конструктор именных шевронов</h3><p>Примерьте надпись и выберите цвета шеврона.</p><a href="chevron-generator.html" aria-label="Открыть: Конструктор именных шевронов">Открыть →</a></article>
-    <article class="studio-card"><h3>Генератор брелоков-госномеров</h3><p>Соберите макет номера с кодом региона.</p><a href="keychain-generator.html" aria-label="Открыть: Генератор брелоков-госномеров">Открыть →</a></article>
-    <article class="studio-card"><h3>Генератор трафаретов</h3><p>Подготовьте SVG-макет надписи для трафарета.</p><a href="stencil-generator.html?mode=stencil" aria-label="Открыть: Генератор трафаретов">Открыть →</a></article>
-    <article class="studio-card studio-sign-card">
-      <div class="studio-art"><img class="studio-sign-photo" src="images/work-gold-letters.webp" width="922" height="1080" loading="lazy" decoding="async" alt="Золотые объёмные буквы на текстурированном столе PEI"><span class="studio-badge">STL / 3MF</span></div>
-      <h3>Объёмные буквы и вывески</h3>
-      <ul><li>Кириллица и латиница, крышки и подсветка</li><li>Сегментация под размер рабочего стола</li></ul>
-      <a href="sign-generator.html">Открыть генератор →</a>
+</div>
+</section>
+<section class="section wrap home-scenarios" id="start-order" aria-labelledby="home-scenarios-title">
+  <div class="section-heading"><h2 id="home-scenarios-title">С чего начать</h2></div>
+  <div class="studio-grid scenario-grid">
+    <article class="studio-card scenario-card">
+      <h3>Готовая модель или заказ печати</h3>
+      <p>Выберите готовую модель или опишите, что нужно изготовить.</p>
+      <div class="scenario-links"><a href="catalog/">Открыть каталог →</a><a href="#request">Оставить заявку</a></div>
     </article>
-    <article class="studio-card"><h3>Генератор коробок</h3><p>Спроектируйте коробку, шкатулку или корпус и скачайте STL.</p><a href="box-generator.html">Открыть CAD →</a></article>
+    <article class="studio-card scenario-card">
+      <h3>Создать корпус, табличку или надпись</h3>
+      <p>Настройте размеры модели в конструкторе и скачайте файл для печати.</p>
+      <div class="scenario-links"><a href="tools.html#constructors">Выбрать конструктор →</a></div>
+    </article>
+    <article class="studio-card scenario-card">
+      <h3>Проверить файл и посчитать печать</h3>
+      <p>Посмотрите размеры и вес STL или 3MF, либо оцените расход и время по G-code.</p>
+      <div class="scenario-links"><a href="#viewer" data-legal-dialog="stl-viewer-dialog" aria-haspopup="dialog">Открыть 3D-просмотрщик →</a><a href="studio-utilities.html#print-calculator">Калькулятор G-code</a></div>
+    </article>
   </div>
-  <a class="studio-index-link" href="tools.html">Все инструменты →</a>
 </section>
 <section id="home-catalog" class="section wrap home-catalog" aria-labelledby="home-catalog-title">
   <div class="section-heading">
@@ -263,11 +275,9 @@
 <div class="price-tool-links" aria-label="Инструменты расчёта">
   <a class="button button-outline" href="#cdek-delivery" data-legal-dialog="cdek-dialog" aria-haspopup="dialog">Рассчитать доставку СДЭК →</a>
   <a class="button button-outline" href="#pricing-details" data-legal-dialog="pricing-dialog" aria-haspopup="dialog">Из чего складывается цена?</a>
-  <a class="button button-outline" href="#viewer" data-legal-dialog="stl-viewer-dialog" aria-haspopup="dialog">Загрузить свой .STL в 3D-просмотрщик →</a>
 </div>
 </section>
 
-<section id="about" class="about section"><div class="wrap about-grid"><div><div class="eyebrow">04 / DEXEL 3D</div><h2>Маленькая мастерская.<br>Большое внимание<br><em>к деталям.</em></h2></div><div class="about-copy"><p>Слой за слоем обычная нить пластика становится вещью с собственным характером. В этом и есть магия 3D-печати.</p><p>Мы делаем именные аксессуары, рельефные шевроны, подарки и предметы для дома. Работаем с готовыми моделями и индивидуальными задумками: подбираем форму, надпись и цвет под вашу задачу.</p><div class="material-note"><span>01—∞</span><p>Один особенный предмет<br>или небольшая серия</p></div></div></div></section>
 <details id="materials" class="wrap workshop-details"><summary>Материалы для печати</summary><section class="materials section"><div class="wrap"><div class="section-heading"><div><div class="eyebrow">МАТЕРИАЛЫ ДЛЯ ПЕЧАТИ</div><h2>Выбираем пластик<br>под вашу задачу</h2></div><p>В основном печатаем PETG. Для индивидуальных заказов от 1 200 ₽ подберём другой материал и цвет по согласованию.</p></div><div class="material-grid"><article class="material-card material-card-featured"><span class="material-tag">ОСНОВНОЙ МАТЕРИАЛ</span><h3>PETG</h3><p>Прочный и немного гибкий пластик, хорошо подходит для повседневных вещей. Устойчивее к влаге и нагреву, чем PLA.</p></article><article class="material-card"><span class="material-tag">ДЕТАЛЬНЫЕ ИЗДЕЛИЯ</span><h3>PLA</h3><p>Удобен для аккуратных декоративных моделей и сложных форм. Не предназначен для длительного нагрева.</p></article><article class="material-card"><span class="material-tag">ПРОЧНЫЕ ДЕТАЛИ</span><h3>ABS</h3><p>Термостойкий и ударопрочный пластик для функциональных изделий. Требует подходящих условий печати.</p></article></div><p class="materials-note">Цвет и материал согласуем до начала работы: выбор зависит от модели, назначения изделия и доступности пластика.</p></div></section></details>
 <details id="process" class="wrap workshop-details"><summary>Как мы работаем</summary>
 <section class="section wrap" aria-labelledby="studio-process-title">
@@ -284,7 +294,7 @@
       <ol class="studio-steps"><li>ТЗ и заявка</li><li>Тестовый прототип</li><li>Договор и счёт с безналичным расчётом</li><li>Серийная печать с контролем качества</li><li>Отгрузка с закрывающими документами</li></ol>
     </div>
   </div>
-<a class="button process-cta" href="#request">Оставить заявку <span>→</span></a><div class="packing-proof"><div class="packing-heading"><div><span class="eyebrow">ПЕРЕД ОТПРАВКОЙ</span><h3 id="packing-title">Проверяем и бережно упаковываем</h3></div><p>Готовые изделия защищаем перед передачей в СДЭК. На фото — реальная упаковка заказов мастерской.</p></div><div class="packing-gallery"><figure class="packing-card"><button class="packing-image" data-image="images/process-pack.jpg" data-title="Готовый заказ: защитная упаковка и маркировка"><img src="images/process-pack.jpg" alt="Готовые изделия в зип-пакете и пузырчатой защитной упаковке перед отправкой" loading="lazy"><span class="zoom">↗</span></button><figcaption><strong>Защита каждой детали</strong><span>Пакет и дополнительная амортизация помогают уберечь изделие в дороге.</span></figcaption></figure><figure class="packing-card"><button class="packing-image" data-image="images/process-box.jpg" data-title="Партия готовых изделий перед упаковкой"><img src="images/process-box.jpg" alt="Партия разноцветных 3D-печатных изделий в коробке перед упаковкой" loading="lazy"><span class="zoom">↗</span></button><figcaption><strong>Проверка заказа</strong><span>Перед отправкой сверяем готовые изделия и собираем заказ в коробку.</span></figcaption></figure></div></div></section></details>
+<div class="packing-proof"><div class="packing-heading"><div><span class="eyebrow">ПЕРЕД ОТПРАВКОЙ</span><h3 id="packing-title">Проверяем и бережно упаковываем</h3></div><p>Готовые изделия защищаем перед передачей в СДЭК. На фото — реальная упаковка заказов мастерской.</p></div><div class="packing-gallery"><figure class="packing-card"><button class="packing-image" data-image="images/process-pack.jpg" data-title="Готовый заказ: защитная упаковка и маркировка"><img src="images/process-pack.jpg" alt="Готовые изделия в зип-пакете и пузырчатой защитной упаковке перед отправкой" loading="lazy"><span class="zoom">↗</span></button><figcaption><strong>Защита каждой детали</strong><span>Пакет и дополнительная амортизация помогают уберечь изделие в дороге.</span></figcaption></figure><figure class="packing-card"><button class="packing-image" data-image="images/process-box.jpg" data-title="Партия готовых изделий перед упаковкой"><img src="images/process-box.jpg" alt="Партия разноцветных 3D-печатных изделий в коробке перед упаковкой" loading="lazy"><span class="zoom">↗</span></button><figcaption><strong>Проверка заказа</strong><span>Перед отправкой сверяем готовые изделия и собираем заказ в коробку.</span></figcaption></figure></div></div></section></details>
 
 
 
@@ -296,6 +306,7 @@
     <li><strong>Назначение и точность.</strong> Изготавливаем шевроны, брелоки, сувениры, корпуса, держатели и бытовые детали. Высокоточные силовые шестерни с допусками в сотые доли миллиметра в работу не берём.</li>
   </ul>
 </details>
+<section id="about" class="about section"><div class="wrap about-grid"><div><div class="eyebrow">04 / DEXEL 3D</div><h2>Маленькая мастерская.<br>Большое внимание<br><em>к деталям.</em></h2></div><div class="about-copy"><p>Слой за слоем обычная нить пластика становится вещью с собственным характером. В этом и есть магия 3D-печати.</p><p>Мы делаем именные аксессуары, рельефные шевроны, подарки и предметы для дома. Работаем с готовыми моделями и индивидуальными задумками: подбираем форму, надпись и цвет под вашу задачу.</p><div class="material-note"><span>01—∞</span><p>Один особенный предмет<br>или небольшая серия</p></div></div></div></section>
 <section id="request" class="request section"><div class="wrap request-grid"><div><div class="eyebrow">06 / ОФОРМИТЬ ЗАКАЗ</div><h2>Что напечатаем<br><em>для вас?</em></h2><p>Заполните задачу и контакт для связи — заявка сразу уйдёт в мастерскую.</p>
   <form id="model-link-form" class="model-link-form">
     <h3>Печать по ссылке на модель</h3>
@@ -360,21 +371,21 @@
 </section>
 </main>
 <dialog id="stl-viewer-dialog" class="legal-dialog tool-dialog tool-dialog-wide" aria-labelledby="stl-heading">
-  <div class="legal-dialog-head"><span class="eyebrow">ИНСТРУМЕНТ / STL</span><button class="legal-close" type="button" aria-label="Закрыть">×</button></div>
+  <div class="legal-dialog-head"><span class="eyebrow">3D-ПРОСМОТРЩИК</span><button class="legal-close" type="button" aria-label="Закрыть">×</button></div>
   <p class="dexel-file-rights">Загружая файл, вы подтверждаете наличие прав на его использование и печать.</p><section id="stl-viewer" class="stl-viewer legal-content tool-dialog-content" aria-labelledby="stl-heading">
   <div class="tool-heading">
-    <div><h2 id="stl-heading">Онлайн-просмотр и подготовка <em>3D-модели (.STL)</em></h2></div>
-    <p>Бесплатный онлайн-просмотр <code>.stl</code> в браузере: проверьте геометрию, настройте точные размеры в мм, узнайте примерный вес пластика и при желании сразу отправьте модель в печать</p>
+    <div><h2 id="stl-heading">Онлайн-просмотр и подготовка <em>3D-модели (STL / 3MF)</em></h2></div>
+    <p>Откройте STL или 3MF, проверьте габариты, измените масштаб и оцените вес пластика. Подготовленную модель можно приложить к заявке.</p>
   </div>
   <div class="stl-layout">
     <div class="stl-preview">
       <div class="stl-drop" id="stl-drop">
-        <input id="stl-file" type="file" accept=".stl,model/stl">
-        <label class="button button-outline" for="stl-file">Выбрать STL</label>
+        <input id="stl-file" type="file" accept=".stl,.3mf,model/stl,model/3mf">
+        <label class="button button-outline" for="stl-file">Выбрать STL или 3MF</label>
         <span>Или перетащите файл сюда. Модель до 50 МБ обрабатывается в браузере.</span>
       </div>
-      <div id="stl-stage" class="stl-stage" aria-label="Предпросмотр STL на печатном столе">
-        <p id="stl-placeholder">Загрузите STL, чтобы увидеть модель на столе.</p>
+      <div id="stl-stage" class="stl-stage" aria-label="Предпросмотр модели на печатном столе">
+        <p id="stl-placeholder">Загрузите STL или 3MF, чтобы увидеть модель на столе.</p>
         <span class="stl-bed-label">Стол 260 × 260 мм · шаг сетки 10 мм</span>
       </div>
       <fieldset id="stl-view-options" class="stl-controls" disabled>
@@ -425,7 +436,7 @@
         <div><dt>Объём, см³</dt><dd id="stl-volume">—</dd></div>
         <div><dt>Примерный вес печати</dt><dd id="stl-weight">—</dd></div>
       </dl>
-      <p class="stl-note">STL не хранит единицы измерения. Координаты считаются миллиметрами. Вес оценивается для закрытой модели без учёта стенок и поддержек.</p>
+      <p class="stl-note">STL не хранит единицы измерения. Координаты STL считаются миллиметрами, а единицы 3MF берутся из файла. Вес оценивается для закрытой модели без учёта стенок и поддержек.</p>
       <div class="stl-actions">
         <button class="button" id="stl-order" type="button" disabled>Отправить эту модель в заказ →</button>
         <button class="button button-outline" id="stl-download" type="button" disabled>Скачать изменённый .STL</button>

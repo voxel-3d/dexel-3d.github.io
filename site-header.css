@@ -165,3 +165,16 @@
 @media (prefers-reduced-motion: reduce) {
   .site-header a { transition: none; }
 }
+
+@media (max-width:1130px) {
+  /* Expanded navigation takes up its own space, so it never covers the page. */
+  .site-header[data-enhanced][data-open] { position:relative; }
+  .site-header[data-enhanced] .site-header-panel {
+    position:static;
+    max-height:none;
+    padding:12px 0 8px;
+    background:transparent;
+    border:0;
+    box-shadow:none;
+  }
+}

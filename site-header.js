@@ -12,7 +12,13 @@
     toggle.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
   }
 
-  toggle.addEventListener('click', () => setOpen(!header.hasAttribute('data-open')));
+  toggle.addEventListener('click', () => {
+    const open = !header.hasAttribute('data-open');
+    setOpen(open);
+    if (open && mobile.matches && header.getBoundingClientRect().top < 0) {
+      header.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }
+  });
   panel.addEventListener('click', event => {
     if (mobile.matches && event.target.closest('a')) setOpen(false);
   });

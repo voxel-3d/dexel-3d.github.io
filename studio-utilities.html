@@ -8,8 +8,8 @@
   <link rel="canonical" href="https://dexel3d.ru/studio-utilities.html">
   <link rel="icon" href="assets/dexel-icon.png?v=gold">
   <link rel="stylesheet" href="style.css?v=order-flow-1">
-  <link rel="stylesheet" href="site-header.css?v=1">
-  <link rel="stylesheet" href="studio-tools.css?v=stencil-1">
+  <link rel="stylesheet" href="site-header.css?v=task-navigation-1">
+  <link rel="stylesheet" href="studio-tools.css?v=task-navigation-1">
   <script>
     if (location.hash === '#stencils') location.replace('stencil-generator.html' + (location.search || '?mode=stencil'));
   </script>
@@ -20,15 +20,16 @@
   <header class="site-header">
     <div class="site-header-inner">
       <a class="site-header-brand" href="./" aria-label="DEXEL 3D, на главную"><img src="assets/dexel-logo-clear.webp?v=gold" alt="DEXEL 3D" width="384" height="461"></a>
-      <a class="site-header-order" href="./#request">Заказать печать ↗</a>
+      <nav class="site-hub-nav" aria-label="Навигация по сайту">
+        <a href="tools.html#check-file">Инструменты</a>
+        <a href="catalog/">Каталог моделей</a>
+      </nav>
     </div>
   </header>
   <main id="main" class="wrap studio-section">
-    <a class="studio-index-link" href="tools.html">← Все инструменты</a>
     <h1>Калькулятор G-code</h1>
     <div class="studio-utilities">
       <section class="studio-card" id="print-calculator">
-        <h2>Калькулятор G-code</h2>
         <form class="studio-form" id="gcode-form">
           <label for="gcode-file">Файл G-code (необязательно)</label>
           <input id="gcode-file" type="file" accept=".gcode,.gco,.g">
