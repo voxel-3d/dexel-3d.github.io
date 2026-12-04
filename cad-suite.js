@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {engine,buildModel} from './cad-geometry.js?v=badge-vector-1';
-import {mountFields} from './cad-fields.js?v=badge-vector-1';
+import {engine} from './cad-geometry.js?v=qr-vector-1';
+import {mountFields} from './cad-fields.js?v=qr-vector-1';
 import {binarySTL,color3MF,download,triangleCount} from './cad-export.js?v=photo-mesh-1';
 import {linkButton,readConfiguration} from './project-link.js';
 import {sendCADOrder} from './cad-order.js';
@@ -11,18 +11,20 @@ const $ = id=>document.getElementById(id);
 const kind=document.body.dataset.generator;
 const photoMode=kind==='lithophane';
 const badgeMode=kind==='chevron';
+const qrMode=kind==='qr';
 const photo=photoMode?await import('./lithophane-image.js'):null;
 const buildPhoto=photo?.createLithophaneBuilder();
 const form=$('settings'), status=$('model-status'), feedback=$('feedback'), host=$('scene');
 const title=document.querySelector('h1').textContent;
 const fields=mountFields(form,kind);
-const buttons=[$('export-stl'),$('export-3mf'),$('print-order')];
+const buttons=[$('export-stl'),$('export-3mf'),$('print-order'),$('qr-png'),$('qr-svg')].filter(Boolean);
 const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 let renderer, camera, controls, scene, group, box, model, config, wasm, grid, keychain, lamp;
 let frame, fileVersion=0, revision=0, pendingImage=false, initialized=false;
 let source=photo?.previewSource();
 let backlit=false;
-let badge, badgeLogo, badgeVersion=0, emblemEditor;
+let badge, badgeLogo, badgeVersion=0, emblemEditor, qr, qrExport, qrContent;
+let cavityVisible=false;
 const photoRasters=new Map();
 
 function rasterFor(quality) {
@@ -108,6 +110,7 @@ function renderModel(parts) {
       mesh.geometry.dispose();
       (mesh.userData.plastic??mesh.material).dispose();
       mesh.userData.transmission?.dispose();
+      mesh.userData.xray?.dispose();
     }
     group.clear();
   }
@@ -133,10 +136,29 @@ function renderModel(parts) {
       mesh.userData.plastic=plastic;
       mesh.userData.transmission=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.94,toneMapped:false});
     }
+    if (qrMode) {
+      mesh.userData.plastic=plastic;
+      mesh.userData.xray=new THREE.MeshStandardMaterial({color:part.color,transparent:true,opacity:.27,depthWrite:false,roughness:.65});
+    }
     group.add(mesh);
   }
   if (group) {
     refreshBacklight();
+    if (qrMode) {
+      const toggle=$('qr-xray');
+      toggle.disabled=!model.cavity;
+      if (!model.cavity) cavityVisible=false;
+      toggle.setAttribute('aria-pressed',String(cavityVisible));
+      if(model.cavity) {
+        const geometry=new THREE.BufferGeometry();
+        geometry.setAttribute('position',new THREE.BufferAttribute(model.cavity.positions,3));
+        geometry.computeVertexNormals();
+        const marker=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:'#ffad37',emissive:'#77350d',roughness:.5}));
+        marker.userData.nfcMarker=true;
+        group.add(marker);
+      }
+      refreshCavity();
+    }
     if (!initialized) { resetView(); initialized=true; }
     else draw();
   }
@@ -149,6 +171,14 @@ function refreshBacklight() {
   scene.background.set(backlit?'#141410':'#212321');
   for (const mesh of group.children) {
     if (mesh.userData.transmission) mesh.material=backlit?mesh.userData.transmission:mesh.userData.plastic;
+  }
+}
+
+function refreshCavity() {
+  if(!group) return;
+  for(const mesh of group.children) {
+    if(mesh.userData.nfcMarker) mesh.visible=cavityVisible;
+    else if(mesh.userData.xray) mesh.material=cavityVisible?mesh.userData.xray:mesh.userData.plastic;
   }
 }
 
@@ -177,7 +207,7 @@ function update() {
       if (buildPhoto) show('Строим сетку…');
       const result=buildPhoto ? await buildPhoto(p,rasterFor(p.quality)) :
         badge ? badge.buildChevron(wasm,p,badgeLogo) :
-        keychain ? keychain.buildKeychain(wasm,p) : buildModel(wasm,kind,p,null,encodeQR);
+        qr ? qr.buildQR(wasm,p,badgeLogo) : keychain.buildKeychain(wasm,p);
       if (version!==revision||!result) return;
       model=result;
       config=p;
@@ -189,23 +219,19 @@ function update() {
       const precision=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
       const stats=mesh?` · ${mesh.width} × ${mesh.height} точек · шаг ${precision.format(mesh.pitch)} мм · ${format.format(model.stl.reduce((sum,part)=>sum+triangleCount(part),0))} треугольников`:'';
       show(dimensions+' мм · ≈ '+format.format(mass)+' г ('+p.material+', сплошной объём)'+stats+(renderer?'':' · 3D-просмотр недоступен'));
+      if(qrMode) {
+        $('export-stl').textContent=model.zip?'Скачать STL (ZIP)':'Скачать STL';
+        $('qr-info').textContent='Модуль QR: '+precision.format(model.pitch)+' мм · ECC '+model.ecc+
+          (model.cavity?' · NFC: пауза перед перекрытием на Z = 2,0 мм':'');
+      }
       buttons.forEach(button=>button.disabled=false);
     } catch (error) {
       if (version!==revision) return;
       model=undefined;
       show(error.message,true);
+      if(qrMode) $('qr-info').textContent='';
     }
   },photoMode?120:70);
-}
-
-function encodeQR(payload) {
-  const lib=window.qrcode;
-  if (!lib) throw new Error('Библиотека QR недоступна. Обновите страницу.');
-  lib.stringToBytes=value=>Array.from(new TextEncoder().encode(value));
-  const qr=lib(0,'M');
-  qr.addData(payload,'Byte');
-  try { qr.make(); } catch { throw new Error('Данные слишком длинные для QR. Сократите текст.'); }
-  return qr;
 }
 
 $('image')?.addEventListener('change',async event=>{
@@ -234,16 +260,17 @@ $('image')?.addEventListener('change',async event=>{
   }
 });
 
-$('badge-logo')?.addEventListener('change',async event=>{
+($('badge-logo')??$('qr-logo'))?.addEventListener('change',async event=>{
   const file=event.target.files[0];
   const version=++badgeVersion;
   if (!file) return;
   try {
     emblemEditor??=await import('./chevron-emblems.js');
-    const artwork=await emblemEditor.readEmblem(file);
+    const artwork=await emblemEditor.readEmblem(file,qrMode);
     if(version!==badgeVersion) return;
     badgeLogo=emblemEditor.restoreEmblem(emblemEditor.linkEmblem(artwork));
-    feedback.textContent='Эмблема загружена.';
+    if(qrMode) $('useLogo').checked=true;
+    feedback.textContent='Логотип загружен.';
     update();
   } catch (error) {
     if(version===badgeVersion) feedback.textContent=error.message;
@@ -254,7 +281,17 @@ const paletteColors=['body','border','ink','iconColor'];
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{
   const id=event.target.id;
-  if (id==='image'||id==='badge-logo') return;
+  if (id==='image'||id==='badge-logo'||id==='qr-logo') return;
+  if(qrMode) {
+    if(id==='preset'&&qrContent) $('payload').value=qrContent.presetURL(event.target.value);
+    if(id==='shape'&&event.target.value==='horizontal'&&+$('width').value<=+$('height').value) {
+      [$('width').value,$('height').value]=[$('height').value,$('width').value];
+    }
+    if(id==='shape'&&event.target.value==='vertical'&&+$('width').value>+$('height').value) {
+      [$('width').value,$('height').value]=[$('height').value,$('width').value];
+    }
+    if(id==='content'&&event.target.value==='wifi'&&$('mount').value==='tag') $('width').value=Math.max(65,+$('width').value);
+  }
   if (badgeMode) {
     if (id==='palette'&&event.target.value!=='custom') {
       chevronPalettes[event.target.value].forEach((value,i)=>$(paletteColors[i]).value=value);
@@ -291,9 +328,25 @@ $('light-test')?.addEventListener('click',event=>{
 $('key-front')?.addEventListener('click',()=>viewModelSide(false));
 $('key-back')?.addEventListener('click',()=>viewModelSide(true));
 const filename='dexel-'+kind;
-$('export-stl').addEventListener('click',()=>download(binarySTL(model.stl),filename+'.stl'));
+$('qr-xray')?.addEventListener('click',event=>{
+  cavityVisible=!cavityVisible;
+  event.currentTarget.setAttribute('aria-pressed',String(cavityVisible));
+  refreshCavity();
+  if(renderer) draw();
+});
+$('qr-svg')?.addEventListener('click',()=>qrExport.downloadSVG(model.graphic));
+$('qr-png')?.addEventListener('click',async ()=>{
+  try{await qrExport.downloadPNG(model.graphic,config.imageBg);}
+  catch{feedback.textContent='Не удалось создать PNG. Попробуйте SVG.';}
+});
+$('export-stl').addEventListener('click',async ()=>{
+  try {
+    if(qrMode) await qrExport.downloadQRStl(model);
+    else download(binarySTL(model.stl),filename+'.stl');
+  }catch{feedback.textContent='Не удалось экспортировать STL.';}
+});
 $('export-3mf').addEventListener('click',async ()=>{
-  try { download(await color3MF(model.parts),filename+'.3mf'); }
+  try { download(await color3MF(model.exportParts??model.parts),filename+'.3mf'); }
   catch { feedback.textContent='Не удалось создать 3MF. Попробуйте ещё раз.'; }
 });
 $('print-order').addEventListener('click',async ()=>{
@@ -306,7 +359,8 @@ $('print-order').addEventListener('click',async ()=>{
       keychain&&`Надпись: ${style==='pet'?config.petName:style==='moto'?config.motoNumber:text}`,
       keychain&&style!=='pet'&&`Регион: ${config.region}. Флаг: ${config.mark==='flag'?'да':'нет'}`,
       keychain&&style==='pet'&&`Оборот: ${[config.phone,config.backLines==='2'&&config.phone2].filter(Boolean).join(' / ')}`,
-      kind==='qr'&&config.nfc&&'Карман NFC Ø25 мм',
+      qrMode&&`Крепление: ${$('mount').selectedOptions[0].textContent}`,
+      qrMode&&model.cavity&&'Карман NFC Ø'+config.pocket+' мм',
       kind==='qr'&&config.heading&&`Заголовок: ${config.heading}`,
       kind==='qr'&&config.caption&&`Подпись: ${config.caption}`,
       badgeMode&&`Текст: ${[1,2,3].slice(0,Number(config.lines)).map(i=>config['line'+i]).filter(Boolean).join(' / ')}`,
@@ -316,19 +370,19 @@ $('print-order').addEventListener('click',async ()=>{
       body&&`Основа: ${body}`,border&&`Кант: ${border}`,ink&&`Символы: ${ink}`,
       kind==='lithophane'&&style==='relief'&&`Слои: ${[config.color1,config.color2,config.color3].slice(0,Number(config.layers)-1).join(', ')}`]
       .filter(Boolean).join('\n');
-    await sendCADOrder(details,material,new File([binarySTL(model.stl)],filename+'.stl',{type:'model/stl'}),badgeMode?Number(config.quantity):undefined);
+    await sendCADOrder(details,material,new File([binarySTL(model.orderStl??model.stl)],filename+'.stl',{type:'model/stl'}),badgeMode?Number(config.quantity):undefined);
   } catch { feedback.textContent='Не удалось перенести файл. Скачайте STL и приложите его к заявке вручную.'; }
 });
 linkButton($('share-layout'),feedback,()=>({
   ...fields.values(),...(photoMode?{image:photo.encodeThumbnail(source)}:{}),
-  ...(badgeMode&&$('icon').value==='upload'?{logo:emblemEditor?.linkEmblem(badgeLogo)}:{})
+  ...(((badgeMode&&$('icon').value==='upload')||(qrMode&&$('useLogo').checked))?{logo:emblemEditor?.linkEmblem(badgeLogo)}:{})
 }));
 
 try { preview(); }
 catch { $('camera-reset').disabled=true; }
 
 try {
-  if(badgeMode) emblemEditor=await import('./chevron-emblems.js');
+  if(badgeMode||qrMode) emblemEditor=await import('./chevron-emblems.js');
   const data=await readConfiguration();
   if (data) {
     if (kind==='keychain'&&!data.theme) {
@@ -347,6 +401,20 @@ try {
       if (typeof data.second==='string'&&!data.line2) data.line2=data.second;
       if (data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
     }
+    if(qrMode) {
+      if(!data.mount){
+        data.mount={desk:'stand',wall:'screws',key:'tag'}[data.style]||'stand';
+        if(data.content==='wifi') data.ssid=data.payload;
+        if(data.content==='vcard') data.contact=data.payload;
+        if(data.security==='WEP') data.security='WPA';
+        if(data.nfc) data.pocket='25.5';
+        if(Number.isFinite(data.size)) {
+          data.width=Math.round(data.size+16);
+          data.height=Math.round(data.size+38);
+        }
+      }
+      if(data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
+    }
     fields.restore(data);
     const restored=photoMode&&photo.decodeThumbnail(data.image);
     if (restored) {
@@ -359,12 +427,12 @@ try {
 
 try {
   if (!photoMode) {
-    const modelSource=kind==='keychain' ? import('./keychain-geometry.js') :
-      Promise.all(['CadSans','CadMono','CadSerif'].map(name=>document.fonts.load('bold 16px '+name))).then(()=>null);
+    const modelSource=kind==='keychain' ? import('./keychain-geometry.js') : null;
     [wasm,keychain]=await Promise.all([engine,modelSource]);
   }
   if (badgeMode) {
     badge=await import('./chevron-geometry.js');
   }
+  if(qrMode) [qr,qrExport,qrContent]=await Promise.all([import('./qr-geometry.js'),import('./qr-export.js'),import('./qr-content.js')]);
   update();
 } catch { show('Не удалось загрузить CAD-движок. Обновите страницу.',true); }

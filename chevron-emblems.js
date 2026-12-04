@@ -134,10 +134,10 @@ function tracePNG(image) {
   return normalize([loops]);
 }
 
-export async function readEmblem(file) {
+export async function readEmblem(file, allowJpeg=false) {
   if(file.size>2*1024*1024) throw new Error('Выберите SVG или PNG размером до 2 МБ.');
   if(/\.svg$/i.test(file.name)) return {groups:parseSVG(await file.text()),evenOdd:false};
-  if(!/\.png$/i.test(file.name)) throw new Error('Поддерживаются SVG и PNG.');
+  if(!/\.png$/i.test(file.name)&&!(allowJpeg&&/\.jpe?g$/i.test(file.name))) throw new Error(allowJpeg?'Поддерживаются SVG, PNG и JPG.':'Поддерживаются SVG и PNG.');
   const bitmap=await createImageBitmap(file);
   try {return {groups:tracePNG(bitmap),evenOdd:true};}
   finally {bitmap.close();}

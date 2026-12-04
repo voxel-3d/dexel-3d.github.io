@@ -1,3 +1,4 @@
+import {qrFields} from './qr-fields.js';
 import {chevronFields} from './chevron-fields.js';
 
 const choice = (name,label,options,when) => ({name,label,type:'select',options,when});
@@ -43,21 +44,7 @@ export const editors = {
       swatch('border','Кант','#161719',customPalette),
       swatch('ink','Символы','#161719',customPalette)]
   ],
-  qr:[
-    ['Данные для QR',
-      choice('content','Тип',{link:'Ссылка или Telegram',wifi:'Гостевой Wi-Fi',vcard:'Визитка vCard'}),
-      text('payload','Ссылка / имя сети / имя контакта','https://dexel3d.ru/',180),
-      choice('security','Защита Wi-Fi',{WPA:'WPA / WPA2',WEP:'WEP',nopass:'Открытая сеть'},p=>p.content==='wifi'),
-      text('password','Пароль Wi-Fi','',80,p=>p.content==='wifi'&&p.security!=='nopass'),
-      check('hiddenNetwork','Скрытая сеть',p=>p.content==='wifi'),
-      text('phone','Телефон','',32,p=>p.content==='vcard'),
-      '<small>Ссылка на макет QR содержит введённые данные. Для Wi-Fi делитесь ей только с теми, кому можно дать пароль.</small>'],
-    ['Табличка',choice('style','Формат',{desk:'Настольная с подставкой',wall:'Настенная',key:'Брелок'}),
-      number('size','Поле QR, мм',57,31,150,1),
-      text('heading','Заголовок','DEXEL 3D',24),text('caption','Подпись','',24),
-      check('nfc','Скрытый карман под NFC Ø25 мм'),
-      '<small>Карман Ø25,6 × 1,25 мм. Для закладки метки поставьте печать на паузу перед закрывающими слоями (уровень 2,5 мм). QR имеет свободное поле в четыре модуля; проверьте считывание готовой детали.</small>']
-  ],
+  qr:qrFields,
   lithophane:[
     ['Изображение и сетка','<label>Файл PNG, JPG или SVG<input id="image" type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"></label>',
       '<small>Экспорт использует выбранную сетку. Ссылка хранит миниатюру до 72 × 72: для восстановления исходной детализации загрузите оригинал.</small>',

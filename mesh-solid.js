@@ -20,5 +20,5 @@ export function context(wasm) {
   const subtract = (a,b) => keep(a.subtract(b));
   const intersect = (a,b) => keep(a.intersect(b));
   const inner = (section,amount) => keep(section.offset(-amount,'Round',2,48));
-  return {make,combine,sectionUnion,slice,subtract,intersect,inner,keep,dispose:()=>resources.reverse().forEach(x=>x.delete())};
+  return {CrossSection:C,make,combine,sectionUnion,slice,subtract,intersect,inner,keep,dispose:()=>resources.reverse().forEach(x=>x.delete())};
 }

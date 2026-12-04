@@ -8,13 +8,13 @@
   <meta name="description" content="Создайте 3D QR-код для ссылки, Wi-Fi или контакта и добавьте карман под NFC-метку. Бесплатный CAD-редактор DEXEL 3D с экспортом STL и 3MF.">
   <link rel="canonical" href="https://dexel3d.ru/qr-generator.html">
   <link rel="icon" href="assets/dexel-icon.png">
-  <link rel="stylesheet" href="cad-suite.css">
+  <link rel="stylesheet" href="cad-suite.css?v=qr-vector-1">
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="cad-suite.js"></script>
+  <script type="module" src="cad-suite.js?v=qr-vector-1"></script>
 </head>
 <body class="cad-suite" data-generator="qr">
   <header class="suite-head">
@@ -24,14 +24,17 @@
   <main class="suite-layout">
     <form class="suite-settings" id="settings" aria-label="Параметры модели"></form>
     <section class="suite-preview" aria-label="Трёхмерная модель">
-      <div class="suite-camera"><span>3D-модель · сетка 10 мм</span><button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button></div>
+      <div class="suite-camera"><div class="suite-actions"><button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button><button id="qr-xray" class="suite-btn" type="button" aria-pressed="false" disabled>Просветить карман</button></div></div>
       <div id="scene" class="suite-scene"></div>
       <footer class="suite-footer">
         <output id="model-status" aria-live="polite">Загрузка CAD-движка…</output>
+        <output id="qr-info" aria-live="polite"></output>
         <div class="suite-actions">
           <button class="suite-btn" type="button" id="share-layout">Скопировать ссылку на макет</button>
           <button class="suite-btn" type="button" id="export-stl" disabled>Скачать STL</button>
           <button class="suite-btn" type="button" id="export-3mf" disabled>Скачать 3MF</button>
+          <button id="qr-png" class="suite-btn" type="button" disabled>Скачать PNG (HD 2048px)</button>
+          <button id="qr-svg" class="suite-btn" type="button" disabled>Скачать вектор SVG</button>
           <button class="suite-btn suite-order" type="button" id="print-order" disabled>Заказать печать</button>
         </div>
         <span class="suite-feedback" id="feedback" aria-live="polite"></span>
