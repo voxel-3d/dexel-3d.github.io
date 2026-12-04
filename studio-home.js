@@ -47,6 +47,26 @@
     goToOrder();
   });
 
+  if (new URL(location.href).searchParams.get('from') === 'box') {
+    try {
+      const storageKey = 'dexel-box-order';
+      const order = JSON.parse(sessionStorage.getItem(storageKey));
+      if (typeof order?.description === 'string' && appendOrderDetails(order.description)) {
+        const type = document.getElementById('type');
+        type.value = 'Печать по моей модели';
+        type.dispatchEvent(new Event('change', { bubbles: true }));
+        const material = document.querySelector('#brief-form select[name="material"]');
+        if (material && ['PETG','PLA'].includes(order.material)) material.value = order.material;
+        sessionStorage.removeItem(storageKey);
+        const destination = new URL(location.href);
+        destination.searchParams.delete('from');
+        destination.hash = 'request';
+        history.replaceState(history.state, '', destination);
+        goToOrder();
+      }
+    } catch { /* The regular order form remains usable without session storage. */ }
+  }
+
   if (location.hash === '#personalizer') {
     const product = document.getElementById('calc-product');
     const chevron = [...product.options].find(option => option.dataset.requestType === 'Именной шеврон');

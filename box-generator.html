@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CAD-генератор коробок, шкатулок и корпусов | DEXEL 3D</title>
+  <meta name="description" content="Спроектируйте коробку, органайзер или корпус с крышкой. Проверьте посадку в 3D и скачайте STL для печати.">
+  <link rel="canonical" href="https://dexel3d.ru/box-generator.html">
+  <link rel="icon" href="assets/dexel-icon.png?v=gold">
+  <link rel="stylesheet" href="style.css?v=order-flow-1">
+  <link rel="stylesheet" href="box-generator.css">
+  <script type="importmap">
+    {"imports":{
+      "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+      "manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"
+    }}
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <script src="box-generator.js" type="module"></script>
+</head>
+<body class="box-cad">
+  <header class="cad-header">
+    <a class="cad-brand" href="./" aria-label="На главную DEXEL 3D">DEXEL <strong>3D</strong></a>
+    <a href="tools.html">← Инструменты</a>
+    <h1>Генератор коробок</h1>
+  </header>
+  <main class="cad-layout">
+    <form class="cad-settings" id="cad-form" aria-label="Параметры модели">
+      <fieldset>
+        <legend>Шаблон</legend>
+        <label for="preset">Быстрые шаблоны</label>
+        <select id="preset">
+          <option value="basic">Обычная коробка</option>
+          <option value="tray">Лоток-органайзер</option>
+          <option value="jewelry">Шкатулка со вкладышем</option>
+          <option value="electronics">Корпус для электроники</option>
+        </select>
+        <div id="board-settings" hidden>
+          <label for="board">Монтажные стойки для платы</label>
+          <select id="board">
+            <option value="none">Без платы</option>
+            <option value="uno">Arduino Uno R3</option>
+            <option value="esp">ESP32 (свой шаг отверстий)</option>
+            <option value="pi">Raspberry Pi (58 × 49 мм)</option>
+          </select>
+          <div class="cad-fields" id="esp-settings" hidden>
+            <label>Шаг по ширине, мм<input id="pitchX" type="number" value="44" min="5" max="200" step="any"></label>
+            <label>Шаг по глубине, мм<input id="pitchY" type="number" value="22" min="5" max="200" step="any"></label>
+          </div>
+          <p>Перед печатью сверьте расположение отверстий с вашей платой. Для ESP32 измерьте расстояния между центрами.</p>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Форма и внутренние размеры</legend>
+        <label for="shape">Форма</label>
+        <select id="shape">
+          <option value="rectangle">Прямоугольник</option>
+          <option value="circle">Круг</option>
+          <option value="oval">Овал</option>
+          <option value="polygon">Многогранник</option>
+        </select>
+        <div class="cad-fields">
+          <label id="radius-field">Скругление, мм<input id="radius" type="number" min="0" max="100" step="any" value="4"></label>
+          <label id="sides-field" hidden>Количество граней<select id="sides"><option>6</option><option>8</option></select></label>
+          <label><span id="width-label">Ширина, мм</span><input id="width" type="number" min="16" max="240" step="any" value="100" required></label>
+          <label id="depth-field">Глубина, мм<input id="depth" type="number" min="16" max="240" step="any" value="70" required></label>
+          <label>Высота, мм<input id="height" type="number" min="8" max="200" step="any" value="35" required></label>
+          <label>Стенка, мм<input id="wall" type="number" min="1.2" max="10" step="any" value="2.4" required></label>
+          <label>Дно / верх, мм<input id="skin" type="number" min="1.2" max="10" step="any" value="2.4" required></label>
+          <label>Материал<select id="material"><option>PETG</option><option>PLA</option></select></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Крышка и посадка</legend>
+        <label for="lid">Тип крышки</label>
+        <select id="lid">
+          <option value="flush">Вровень с уступом</option>
+          <option value="overlap">Внахлёст</option>
+          <option value="none">Без крышки</option>
+          <option value="slide">Сдвижная-пенал</option>
+          <option value="snap">На защёлках</option>
+          <option value="magnet">Под магниты</option>
+        </select>
+        <div id="lid-settings">
+          <div class="cad-fields">
+            <label>Глубина посадки, мм<input id="lip" type="number" min="2" max="30" step="any" value="5" required></label>
+            <label>Зазор на сторону, мм<input id="gap" type="number" min=".05" max="2" step="any" value=".3" required></label>
+          </div>
+          <div class="cad-buttons" aria-label="Быстрый выбор зазора">
+            <button type="button" data-gap=".2">0,2 мм</button>
+            <button type="button" data-gap=".3">0,3 мм</button>
+            <button type="button" data-gap=".5">0,5 мм</button>
+          </div>
+          <div class="cad-fields" id="magnet-settings" hidden>
+            <label>Диаметр магнита, мм<input id="magnetDiameter" type="number" min="2" max="16" step="any" value="5"></label>
+            <label>Толщина магнита, мм<input id="magnetDepth" type="number" min="1" max="6" step="any" value="2"></label>
+          </div>
+          <p id="slide-hint" hidden>Крышка выдвигается вперёд по прямым пазам. Подходит для прямоугольника без скругления.</p>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Ячейки и рельеф крышки</legend>
+        <div class="cad-fields" id="cell-fields">
+          <label>Ячеек по ширине<input id="columns" type="number" min="1" max="6" step="1" value="1" required></label>
+          <label>Ячеек по глубине<input id="rows" type="number" min="1" max="6" step="1" value="1" required></label>
+        </div>
+        <div id="relief-settings">
+          <label>Текст на крышке<input id="relief-text" type="text" maxlength="24" placeholder="Например, DEXEL 3D"></label>
+          <label>Логотип PNG / WebP<input id="relief-logo" type="file" accept="image/png,image/webp"></label>
+          <button id="clear-logo" type="button" hidden>Убрать логотип</button>
+          <p>Чёрные участки логотипа становятся рельефом. Загруженный логотип заменяет текст.</p>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Вырезы в стенках</legend>
+        <div id="cuts"></div>
+        <button id="add-cut" type="button">+ Добавить вырез</button>
+        <p>Высота центра отсчитывается от стола печати, смещение — от середины стенки.</p>
+      </fieldset>
+    </form>
+    <section class="cad-scene" aria-label="Трёхмерная сцена">
+      <div class="cad-view cad-buttons" role="group" aria-label="Режим просмотра">
+        <button type="button" data-view="side" aria-pressed="true">Рядом</button>
+        <button type="button" data-view="closed" aria-pressed="false">Закрыта</button>
+        <button type="button" data-view="section" aria-pressed="false">Разрез</button>
+        <button class="cad-reset" type="button" id="reset-camera" aria-label="Вписать модель в экран">Вписать</button>
+      </div>
+      <div id="viewport" aria-label="3D-предпросмотр коробки"></div>
+      <div class="cad-footer">
+        <p id="cad-status" role="status">Загружаем CAD-редактор…</p>
+        <div class="cad-buttons cad-actions">
+          <button type="button" id="zip-export" disabled>Скачать STL (ZIP)</button>
+          <button type="button" id="box-order" disabled>Заказать печать в DEXEL 3D</button>
+        </div>
+        <div id="part-downloads" class="cad-buttons" aria-label="Скачать отдельные детали"></div>
+      </div>
+    </section>
+  </main>
+
+  <template id="cut-template">
+    <div class="cad-cut">
+      <div class="cad-fields">
+        <label>Стенка<select data-cut="side"><option value="front">Спереди</option><option value="back">Сзади</option><option value="left">Слева</option><option value="right">Справа</option></select></label>
+        <label>Форма<select data-cut="shape"><option value="circle">Круг</option><option value="rectangle">Прямоугольник</option></select></label>
+        <label>Диаметр / ширина, мм<input data-cut="width" type="number" min="2" max="80" step="any" value="8" required></label>
+        <label data-cut-height hidden>Высота, мм<input data-cut="height" type="number" min="2" max="80" step="any" value="6" required></label>
+        <label>Высота центра, мм<input data-cut="z" type="number" min="1" max="200" step="any" value="12" required></label>
+        <label>Смещение, мм<input data-cut="offset" type="number" min="-120" max="120" step="any" value="0" required></label>
+      </div>
+      <button type="button" data-remove-cut>Удалить вырез</button>
+    </div>
+  </template>
+</body>
+</html>
