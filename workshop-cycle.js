@@ -1,86 +1,62 @@
-const cycle = document.querySelector('[data-order-cycle]');
-if (cycle) {
-  const scenes = [...cycle.querySelectorAll('[data-cycle-scene]')];
-  const stages = [...cycle.querySelectorAll('[data-cycle-stage]')];
-  const toggle = cycle.querySelector('.order-cycle-toggle');
-  const label = cycle.querySelector('.order-cycle-title');
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let active = 0;
-  let remaining = 0;
-  let started = 0;
-  let timer;
-  let paused = motion.matches;
+const cycle=document.querySelector('[data-order-cycle]');
+if(cycle){
+  const video=cycle.querySelector('video');
+  const toggle=cycle.querySelector('button');
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let enabled=!motion.matches;
+  let visible=true;
 
-  function schedule() {
-    clearTimeout(timer);
-    timer = undefined;
-    const stopped = paused || document.hidden;
-    cycle.classList.toggle('is-paused', stopped);
-    if (!stopped) {
-      started = performance.now();
-      timer = setTimeout(() => {
-        timer = undefined;
-        select((active + 1) % stages.length);
-      }, remaining);
+  function updateButton(){
+    const label=enabled?'Приостановить видео':'Воспроизвести видео';
+    toggle.setAttribute('aria-label',label);
+    toggle.setAttribute('aria-pressed',String(!enabled));
+    toggle.title=label;
+  }
+
+  function sync(){
+    if(!enabled||!visible||document.hidden){
+      video.pause();
+      return;
     }
-  }
-
-  function freeze() {
-    if (timer !== undefined) remaining = Math.max(0, remaining - (performance.now() - started));
-  }
-
-  function select(index, first = false) {
-    if (!first && index === active) return;
-    if (paused) cycle.classList.remove('is-animated');
-    const previous = active;
-    active = index;
-    scenes.forEach((scene, i) => {
-      scene.classList.toggle('is-leaving', !first && i === previous);
-      scene.classList.toggle('is-active', i === active);
+    video.play().catch(error=>{
+      if(error.name==='AbortError'||!enabled||!visible||document.hidden) return;
+      enabled=false;
+      updateButton();
     });
-    if (!first) setTimeout(() => scenes[previous].classList.remove('is-leaving'), 350);
-    stages.forEach((stage, i) => {
-      stage.classList.toggle('is-complete', i < active);
-      stage.setAttribute('aria-pressed', String(i === active));
-    });
-    remaining = Number(stages[active].dataset.duration);
-    cycle.style.setProperty('--cycle-duration', remaining + 'ms');
-    label.textContent = stages[active].dataset.title;
-    schedule();
   }
 
-  function updateToggle() {
-    const name = paused ? 'Воспроизвести анимацию' : 'Приостановить анимацию';
-    toggle.setAttribute('aria-label', name);
-    toggle.setAttribute('aria-pressed', String(paused));
-    toggle.title = name;
+  video.autoplay=enabled;
+  video.addEventListener('canplay',sync);
+  video.addEventListener('playing',()=>{
+    if(!enabled||!visible||document.hidden){video.pause();return;}
+    cycle.classList.add('is-playing');
+  });
+  function fallback(){
+    video.pause();
+    cycle.classList.remove('is-playing');
+    toggle.hidden=true;
   }
-
-  toggle.hidden = false;
-  scenes.forEach((scene, i) => scene.style.setProperty('--cycle-duration', stages[i].dataset.duration + 'ms'));
-  stages.forEach((stage, i) => {
-    stage.disabled = false;
-    stage.addEventListener('click', () => select(i));
+  video.addEventListener('error',fallback);
+  video.querySelector('source').addEventListener('error',fallback);
+  toggle.addEventListener('click',()=>{
+    enabled=!enabled;
+    updateButton();
+    sync();
   });
-  toggle.addEventListener('click', () => {
-    freeze();
-    paused = !paused;
-    if (!paused) cycle.classList.add('is-animated');
-    updateToggle();
-    schedule();
+  motion.addEventListener('change',()=>{
+    enabled=!motion.matches;
+    video.autoplay=enabled;
+    updateButton();
+    sync();
   });
-  document.addEventListener('visibilitychange', () => {
-    freeze();
-    schedule();
-  });
-  motion.addEventListener('change', () => {
-    freeze();
-    paused = motion.matches;
-    cycle.classList.toggle('is-animated', !paused);
-    updateToggle();
-    schedule();
-  });
-  cycle.classList.toggle('is-animated', !paused);
-  updateToggle();
-  select(0, true);
+  document.addEventListener('visibilitychange',sync);
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(([entry])=>{
+      visible=entry.isIntersecting;
+      sync();
+    }).observe(cycle);
+  }
+  toggle.hidden=false;
+  updateButton();
+  sync();
 }
