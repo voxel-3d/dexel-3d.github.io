@@ -5,7 +5,8 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=resolve(root,'assets/previews');
-const names=['gridfinity','pegboard','battery-sd','cable-spool','stand','dogtag','badge-table','cookie-cutter','maze-box','tube-connector'];
+const names=['gridfinity','pegboard','battery-sd','cable-spool','stand','dogtag','badge-table','cookie-cutter','maze-box','tube-connector',
+  'box','qr','chevron','keychain','stencil','lithophane'];
 const selected=process.argv.slice(2);
 if(selected.some(name=>!names.includes(name))) throw new Error('Неизвестный генератор: '+selected.join(', '));
 
@@ -36,10 +37,12 @@ try{
     args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']
   });
   const context=await browser.newContext({viewport:{width:800,height:520},deviceScaleFactor:1});
+  // Typography is built from local vector outlines and doesn't use web fonts.
+  await context.route('https://fonts.googleapis.com/**',route=>route.fulfill({contentType:'text/css',body:''}));
   if(process.env.PREVIEW_VENDOR){
     await context.route('https://cdn.jsdelivr.net/npm/**',async route=>{
       const path=new URL(route.request().url()).pathname;
-      const match=/^\/npm\/(three|manifold-3d|jszip)@[^/]+\/(.+)$/.exec(path);
+      const match=/^\/npm\/(three|manifold-3d|jszip|qrcode-generator)@[^/]+\/(.+)$/.exec(path);
       if(!match){await route.continue();return;}
       const file=resolve(process.env.PREVIEW_VENDOR,match[1],match[2]);
       await route.fulfill({body:await readFile(file),contentType:mime[extname(file)],
@@ -51,7 +54,7 @@ try{
     try{
       const errors=[];
       page.on('pageerror',error=>errors.push(String(error)));
-      page.on('console',message=>{if(message.type()==='error') errors.push(message.text());});
+      page.on('console',message=>{if(message.type()==='error') errors.push(message.text()+' '+message.location().url);});
       const response=await page.goto(origin+'/'+name+'-generator.html?preview=1');
       if(!response?.ok()) throw new Error('Не удалось открыть '+name);
       await page.waitForFunction(()=>document.querySelector('canvas[data-preview="ready"]')||

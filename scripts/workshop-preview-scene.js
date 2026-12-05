@@ -63,16 +63,15 @@ function frame(display,direction){
   // Fit actual silhouette in both directions, including each assembled part.
   const projected=new THREE.Box2(), p=new THREE.Vector3();
   const view=new THREE.Matrix4().copy(camera.matrixWorldInverse);
-  for(const mesh of display.children.flatMap(item=>item.isMesh?[item]:item.children)){
-    mesh.traverse(child=>{
-      if(!child.isMesh) return;
-      const positions=child.geometry.getAttribute('position');
-      for(let i=0;i<positions.count;i++){
-        p.fromBufferAttribute(positions,i).applyMatrix4(child.matrixWorld).applyMatrix4(view);
-        projected.expandByPoint(new THREE.Vector2(p.x,p.y));
-      }
-    });
-  }
+  const point=new THREE.Vector2();
+  display.traverse(child=>{
+    if(!child.isMesh) return;
+    const positions=child.geometry.getAttribute('position');
+    for(let i=0;i<positions.count;i++){
+      p.fromBufferAttribute(positions,i).applyMatrix4(child.matrixWorld).applyMatrix4(view);
+      projected.expandByPoint(point.set(p.x,p.y));
+    }
+  });
   const span=projected.getSize(new THREE.Vector2());
   const offset=projected.getCenter(new THREE.Vector2());
   const right=vec().setFromMatrixColumn(camera.matrixWorld,0);
@@ -86,7 +85,10 @@ function frame(display,direction){
 }
 
 export async function renderWorkshopPreview(id,wasm,builder,defaults){
-  const {display,direction}=await makeComposition(id,wasm,builder,defaults);
+  return renderPreview(await makeComposition(id,wasm,builder,defaults));
+}
+
+export function renderPreview({display,direction,lights=[]}){
   const {camera,scale}=frame(display,direction);
   const canvas=document.createElement('canvas');
   const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -104,7 +106,7 @@ export async function renderWorkshopPreview(id,wasm,builder,defaults){
   }));
   bed.receiveShadow=true;
   bed.position.z=-.12;
-  scene.add(bed,display);
+  scene.add(bed,display,...lights);
   lighting(scene,scale);
   renderer.render(scene,camera);
 

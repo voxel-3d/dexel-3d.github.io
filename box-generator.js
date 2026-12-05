@@ -591,14 +591,17 @@ $('clear-logo').addEventListener('click',() => {
   edit();
 });
 
+const studioPreview=new URLSearchParams(location.search).get('preview')==='1';
 try {
   wasm = await ManifoldModule();
   wasm.setup();
-  // Check for WebGL before constructing Three.js so export also works without GPU access.
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2',{antialias:true});
-  if (context) mountScene(canvas,context);
-  update();
+  if(!studioPreview){
+    // Export remains available if the device cannot initialize WebGL.
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('webgl2',{antialias:true});
+    if (context) mountScene(canvas,context);
+    update();
+  }
 } catch (error) {
   showStatus('Не удалось запустить CAD-редактор. '+error.message,true);
 }
@@ -658,3 +661,15 @@ $('box-3mf').addEventListener('click',async ()=>{
     download(await color3MF(parts,parts.map(()=>1)),'dexel-box.3mf');
   } catch { $('box-link-status').textContent='Не удалось создать файл 3MF.'; }
 });
+
+
+if(studioPreview){
+  try{
+    if(!wasm) throw new Error('Не удалось загрузить CAD-движок.');
+    const {renderLegacyPreview}=await import('./scripts/legacy-preview-presets.js');
+    await renderLegacyPreview('box',wasm,parameters());
+  }catch(error){
+    document.body.dataset.previewError=error.message;
+    console.error(error);
+  }
+}

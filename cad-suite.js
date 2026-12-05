@@ -684,77 +684,90 @@ linkButton($('share-layout'),feedback,()=>({
   ...(stencilMode?{bridges}:{})
 }));
 
-try { preview(); }
-catch { $('camera-reset').disabled=true; }
+const studioPreview=new URLSearchParams(location.search).get('preview')==='1';
+if(studioPreview){
+  try{
+    const {renderLegacyPreview}=await import('./scripts/legacy-preview-presets.js');
+    await renderLegacyPreview(kind,await engine,fields.values());
+  }catch(error){
+    document.body.dataset.previewError=error.message;
+    console.error(error);
+  }
+}else await startEditor();
 
-try {
-  if(badgeMode||qrMode||stencilMode) emblemEditor=await import('./chevron-emblems.js?v=badge-plus-1');
-  const data=await readConfiguration();
-  if(stencilMode&&!data&&new URLSearchParams(location.search).get('mode')==='stencil') $('mode').value='stencil';
-  if (data) {
-    if (kind==='keychain'&&!data.theme) {
-      data.theme='custom';
-      if (data.style==='pet') data.petName=data.text;
-      if (data.ear==='right') data.ear='left';
-      if (data.mark==='none') data.mark='rus';
-    }
-    if (photoMode&&!data.panel) {
-      data.panel=data.style==='light'&&Number(data.curve)?'arc':'stand';
-      data.curve=Number(data.curve)||120;
-      if (data.relief==='key') data.ear='left';
-    }
-    if (badgeMode) {
-      if (typeof data.text==='string'&&!data.line1) data.line1=data.text;
-      if (typeof data.second==='string'&&!data.line2) data.line2=data.second;
-      if (data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
-      if(data.edgeHeight===undefined&&Number.isFinite(data.raise)) data.edgeHeight=data.raise;
-    }
-    if(qrMode) {
-      if(!data.mount){
-        data.mount={desk:'stand',wall:'screws',key:'tag'}[data.style]||'stand';
-        if(data.content==='wifi') data.ssid=data.payload;
-        if(data.content==='vcard') data.contact=data.payload;
-        if(data.security==='WEP') data.security='WPA';
-        if(data.nfc) data.pocket='25.5';
-        if(Number.isFinite(data.size)) {
-          data.width=Math.round(data.size+16);
-          data.height=Math.round(data.size+38);
+async function startEditor(){
+  try { preview(); }
+  catch { $('camera-reset').disabled=true; }
+
+  try {
+    if(badgeMode||qrMode||stencilMode) emblemEditor=await import('./chevron-emblems.js?v=badge-plus-1');
+    const data=await readConfiguration();
+    if(stencilMode&&!data&&new URLSearchParams(location.search).get('mode')==='stencil') $('mode').value='stencil';
+    if (data) {
+      if (kind==='keychain'&&!data.theme) {
+        data.theme='custom';
+        if (data.style==='pet') data.petName=data.text;
+        if (data.ear==='right') data.ear='left';
+        if (data.mark==='none') data.mark='rus';
+      }
+      if (photoMode&&!data.panel) {
+        data.panel=data.style==='light'&&Number(data.curve)?'arc':'stand';
+        data.curve=Number(data.curve)||120;
+        if (data.relief==='key') data.ear='left';
+      }
+      if (badgeMode) {
+        if (typeof data.text==='string'&&!data.line1) data.line1=data.text;
+        if (typeof data.second==='string'&&!data.line2) data.line2=data.second;
+        if (data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
+        if(data.edgeHeight===undefined&&Number.isFinite(data.raise)) data.edgeHeight=data.raise;
+      }
+      if(qrMode) {
+        if(!data.mount){
+          data.mount={desk:'stand',wall:'screws',key:'tag'}[data.style]||'stand';
+          if(data.content==='wifi') data.ssid=data.payload;
+          if(data.content==='vcard') data.contact=data.payload;
+          if(data.security==='WEP') data.security='WPA';
+          if(data.nfc) data.pocket='25.5';
+          if(Number.isFinite(data.size)) {
+            data.width=Math.round(data.size+16);
+            data.height=Math.round(data.size+38);
+          }
+        }
+        if(data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
+      }
+      if(stencilMode){
+        if(['4','6'].includes(data.holder)){data.holderCount=data.holder;data.holder='on';}
+        if(data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
+        bridges=Array.isArray(data.bridges)?data.bridges.slice(0,40).filter(b=>b&&
+          Number.isFinite(b.x)&&Number.isFinite(b.y)&&Math.abs(b.x)<160&&Math.abs(b.y)<160&&b.width>=1&&b.width<=3)
+          .map(b=>({x:b.x,y:b.y,width:+b.width,vertical:b.vertical===true})):[];
+        if(data.tool==='stencil'&&data.values){
+          const legacy=data.values;
+          data.artText=legacy.label;
+          if(legacy.mode==='stencil') { data.mode='stencil';data.height=Number(legacy.height); }
+          else { data.mode='coaster';data.size=Math.max(80,Math.min(130,Number(legacy.height)||96));data.shape=legacy.mode==='round'?'circle':'square'; }
         }
       }
-      if(data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
-    }
-    if(stencilMode){
-      if(['4','6'].includes(data.holder)){data.holderCount=data.holder;data.holder='on';}
-      if(data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
-      bridges=Array.isArray(data.bridges)?data.bridges.slice(0,40).filter(b=>b&&
-        Number.isFinite(b.x)&&Number.isFinite(b.y)&&Math.abs(b.x)<160&&Math.abs(b.y)<160&&b.width>=1&&b.width<=3)
-        .map(b=>({x:b.x,y:b.y,width:+b.width,vertical:b.vertical===true})):[];
-      if(data.tool==='stencil'&&data.values){
-        const legacy=data.values;
-        data.artText=legacy.label;
-        if(legacy.mode==='stencil') { data.mode='stencil';data.height=Number(legacy.height); }
-        else { data.mode='coaster';data.size=Math.max(80,Math.min(130,Number(legacy.height)||96));data.shape=legacy.mode==='round'?'circle':'square'; }
+      fields.restore(data);
+      const restored=photoMode&&photo.decodeThumbnail(data.image);
+      if (restored) {
+        source=restored;
+        photoRasters.clear();
+        feedback.textContent='Восстановлена миниатюра из ссылки. Для исходной детализации загрузите оригинал.';
       }
     }
-    fields.restore(data);
-    const restored=photoMode&&photo.decodeThumbnail(data.image);
-    if (restored) {
-      source=restored;
-      photoRasters.clear();
-      feedback.textContent='Восстановлена миниатюра из ссылки. Для исходной детализации загрузите оригинал.';
-    }
-  }
-} catch (error) { feedback.textContent=error.message; }
+  } catch (error) { feedback.textContent=error.message; }
 
-try {
-  if (!photoMode) {
-    const modelSource=kind==='keychain' ? import('./keychain-geometry.js') : null;
-    [wasm,keychain]=await Promise.all([engine,modelSource]);
-  }
-  if (badgeMode) {
-    badge=await import('./chevron-geometry.js?v=badge-plus-1');
-  }
-  if(stencilMode){stencil=await import('./stencil-geometry.js');enableBridges();}
-  if(qrMode) [qr,qrExport,qrContent]=await Promise.all([import('./qr-geometry.js?v=qr-assembly-1'),import('./qr-export.js?v=qr-assembly-1'),import('./qr-content.js')]);
-  update();
-} catch { show('Не удалось загрузить CAD-движок. Обновите страницу.',true); }
+  try {
+    if (!photoMode) {
+      const modelSource=kind==='keychain' ? import('./keychain-geometry.js') : null;
+      [wasm,keychain]=await Promise.all([engine,modelSource]);
+    }
+    if (badgeMode) {
+      badge=await import('./chevron-geometry.js?v=badge-plus-1');
+    }
+    if(stencilMode){stencil=await import('./stencil-geometry.js');enableBridges();}
+    if(qrMode) [qr,qrExport,qrContent]=await Promise.all([import('./qr-geometry.js?v=qr-assembly-1'),import('./qr-export.js?v=qr-assembly-1'),import('./qr-content.js')]);
+    update();
+  } catch { show('Не удалось загрузить CAD-движок. Обновите страницу.',true); }
+}

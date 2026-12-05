@@ -33,6 +33,35 @@ function object(geometry,material,x=0,y=0,z=0){
   mesh.castShadow=mesh.receiveShadow=true;
   return mesh;
 }
+export function printedPart(part,{color=part.color,material,colorAt}={}){
+  const source=new THREE.BufferGeometry();
+  source.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
+  if(part.indices) source.setIndex(new THREE.BufferAttribute(part.indices,1));
+  if(part.light) source.setAttribute('thickness',new THREE.BufferAttribute(part.light,1));
+  if(colorAt){
+    const colors=new Float32Array(part.positions.length);
+    const tint=new THREE.Color();
+    for(let i=0;i<part.positions.length;i+=9){
+      tint.set(colorAt(
+        (part.positions[i]+part.positions[i+3]+part.positions[i+6])/3,
+        (part.positions[i+1]+part.positions[i+4]+part.positions[i+7])/3,
+        (part.positions[i+2]+part.positions[i+5]+part.positions[i+8])/3
+      ));
+      for(let j=0;j<9;j+=3) tint.toArray(colors,i+j);
+    }
+    source.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  }
+  let geometry=source;
+  if(part.light) source.computeVertexNormals();
+  else {
+    geometry=toCreasedNormals(source,Math.PI/5);
+    if(geometry!==source) source.dispose();
+  }
+  const surface=material??plastic(colorAt?'#ffffff':color);
+  surface.vertexColors=Boolean(colorAt);
+  return object(geometry,surface);
+}
+
 function posed(obj,x,y,z,rx=0,ry=0,rz=0){
   obj.position.set(x,y,z);
   obj.rotation.set(rad(rx),rad(ry),rad(rz));
@@ -162,10 +191,7 @@ export async function makeComposition(id,wasm,builder,defaults){
         const group=new THREE.Group();
         for(const {solid,color} of parts){
           if(!materialCache.has(color)) materialCache.set(color,plastic(color));
-          const source=new THREE.BufferGeometry();
-          source.setAttribute('position',new THREE.BufferAttribute(readMesh(solid,color).positions,3));
-          const smooth=toCreasedNormals(source,Math.PI/5);
-          group.add(object(smooth,materialCache.get(color)));
+          group.add(printedPart(readMesh(solid,color),{material:materialCache.get(color)}));
         }
         return group;
       });

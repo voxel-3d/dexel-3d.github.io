@@ -63,4 +63,4 @@ npx playwright install chromium
 npm run render:previews
 ```
 
-Скрипт запускает локальный сервер, открывает страницы конструкторов с `?preview=1` и записывает WebP 800 × 520 в `assets/previews/`. Чтобы перерисовать одну карточку, передайте её имя, например `npm run render:previews -- gridfinity`. Для уже установленного браузера укажите `PREVIEW_CHROMIUM`. При работе без CDN переменная `PREVIEW_VENDOR` указывает на каталог с пакетами тех же версий Three.js, Manifold и JSZip, что подключены на страницах.
+Скрипт запускает локальный сервер, открывает страницы конструкторов с `?preview=1` и записывает WebP 800 × 520 в `assets/previews/`. Чтобы перерисовать одну карточку, передайте её имя, например `npm run render:previews -- gridfinity`. Для уже установленного браузера укажите `PREVIEW_CHROMIUM`. При работе без CDN переменная `PREVIEW_VENDOR` указывает на каталог с пакетами тех же версий Three.js, Manifold, JSZip и qrcode-generator, что подключены на страницах.
