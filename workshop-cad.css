@@ -1,0 +1,16 @@
+.workshop-cad .suite-settings { background:#191b20; }
+.workshop-cad .suite-settings input,
+.workshop-cad .suite-settings select { background:#111317; min-height:38px; }
+.workshop-cad .suite-settings .workshop-check {
+  grid-template-columns:1.2rem minmax(0,1fr);
+  align-items:center;
+  gap:.5rem;
+}
+.workshop-cad .suite-settings input[type=checkbox] {
+  margin:0;
+  min-height:0;
+  accent-color:var(--cad-gold);
+}
+.workshop-cad :is(#workshop-support,#feedback) { color:#decfa9; }
+.workshop-cad :is(#workshop-support,#feedback):empty { display:none; }
+.workshop-cad .suite-footer { line-height:1.35; }

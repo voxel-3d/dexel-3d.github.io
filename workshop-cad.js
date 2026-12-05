@@ -1,0 +1,264 @@
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {engine} from './cad-geometry.js';
+import {binarySTL,color3MF,download} from './cad-export.js';
+import {sendCADOrder} from './cad-order.js';
+import {makeLetterLayout} from './sign-geometry.js';
+import {parseSVG} from './chevron-emblems.js';
+import {commonFields,tools} from './workshop-models.js';
+import {layout} from './workshop-solid.js';
+import {battery,cable,gridfinity,pegboard} from './workshop-storage.js';
+import {cookie,deskBadge,dogtag,stand} from './workshop-products.js';
+import {maze,tube} from './workshop-mechanics.js';
+
+const builders={gridfinity,pegboard,'battery-sd':battery,'cable-spool':cable,stand,dogtag,
+  'badge-table':deskBadge,'cookie-cutter':cookie,'maze-box':maze,'tube-connector':tube};
+const id=document.body.dataset.workshop;
+const tool=tools[id];
+const $=id=>document.getElementById(id);
+const readouts=['workshop-stl','workshop-3mf','workshop-order'].map($);
+const fields=[...tool.fields,...commonFields];
+const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
+const density={PETG:1.27,PLA:1.24,ABS:1.04};
+const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+let svg=null, model=null, fitted=false, revision=0, pending=0, frame=0, buildNeeded=true, wasm, renderer, controls;
+const scene=new THREE.Scene(), group=new THREE.Group(), bounds=new THREE.Box3();
+const camera=new THREE.PerspectiveCamera(42,1,.1,2500);
+camera.up.set(0,0,1);
+camera.position.set(170,-215,175);
+scene.background=new THREE.Color(0x171b21);
+scene.add(group,new THREE.HemisphereLight(0xffefd7,0x444a58,2.4));
+for(const [color,intensity,position] of [
+  [0xffe6c2,2.25,[90,-65,160]],[0xb6d5f1,1.35,[-80,85,110]]
+]){
+  const lamp=new THREE.DirectionalLight(color,intensity);
+  lamp.position.set(...position);
+  scene.add(lamp);
+}
+const grid=new THREE.GridHelper(260,26,0x8d7344,0x39404a);
+grid.rotation.x=Math.PI/2;
+grid.position.z=-.03;
+scene.add(grid);
+
+function fieldset(title,items){
+  const block=document.createElement('fieldset');
+  const legend=document.createElement('legend');
+  legend.textContent=title;
+  block.append(legend);
+  for(const field of items){
+    const row=document.createElement('label');
+    const label=document.createElement('span');
+    const input=document.createElement(field.type==='select'?'select':'input');
+    label.textContent=field.label;
+    input.id=input.name=field.id;
+    if(field.type==='select'){
+      for(const [value,title] of Object.entries(field.options)) input.add(new Option(title,value));
+    }else{
+      input.type=field.type;
+      if(field.type==='number'){
+        input.min=field.min;
+        input.max=field.max;
+        input.step=field.step;
+      }
+      if(field.type==='text') input.maxLength=32;
+      if(field.type==='file') input.accept='.svg,image/svg+xml';
+    }
+    if(field.type==='checkbox'){
+      input.checked=field.value;
+      row.classList.add('workshop-check');
+      row.append(input,label);
+    }else{
+      if(field.value!==undefined) input.value=field.value;
+      row.append(label,input);
+    }
+    input.addEventListener('change',()=>{
+      if(field.type==='number') input.value=fieldValue(field);
+    });
+    input.addEventListener('input',()=>{
+      if(field.type!=='file') requestBuild();
+    });
+    block.append(row);
+  }
+  form.append(block);
+}
+fieldset('Конструкция',tool.fields);
+fieldset('Материал и цвет',commonFields);
+form.addEventListener('submit',event=>event.preventDefault());
+$('svg')?.addEventListener('change',async event=>{
+  const input=event.currentTarget, file=input.files[0];
+  try{
+    if(file?.size>512*1024) throw new Error('Размер SVG должен быть до 512 КБ.');
+    if(file){
+      const imported=parseSVG(await file.text());
+      if(input.files[0]!==file) return;
+      svg=imported;
+    }else svg=null;
+    feedback.textContent='';
+  }catch(error){
+    input.value='';
+    svg=null;
+    feedback.textContent=error.message;
+  }
+  requestBuild();
+});
+
+function fieldValue(field){
+  const input=$(field.id);
+  if(field.type==='checkbox') return input.checked;
+  if(field.type==='number'){
+    if(!Number.isFinite(input.valueAsNumber)) return field.value;
+    const steps=Math.round((input.valueAsNumber-field.min)/field.step);
+    return +Math.max(field.min,Math.min(field.max,field.min+steps*field.step)).toFixed(4);
+  }
+  return input.value;
+}
+
+function requestDraw(){
+  if(!renderer||document.hidden||frame) return;
+  frame=requestAnimationFrame(()=>{
+    frame=0;
+    renderer.render(scene,camera);
+  });
+}
+
+function resize(){
+  const {clientWidth:w,clientHeight:h}=sceneElement;
+  if(!w||!h) return;
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(w,h,false);
+  requestDraw();
+}
+
+function setView(side){
+  if(bounds.isEmpty()) return;
+  const center=bounds.getCenter(new THREE.Vector3());
+  const size=bounds.getSize(new THREE.Vector3());
+  const viewHeight=Math.max(size.y,size.z,size.x/Math.min(1,camera.aspect));
+  const distance=Math.max(15,viewHeight*1.35);
+  const direction=side==='back'?[0,0,-1]:side==='front'?[0,0,1]:[.8,-1,1.1];
+  controls.target.copy(center);
+  camera.position.copy(center).add(new THREE.Vector3(...direction).normalize().multiplyScalar(distance));
+  controls.update();
+  requestDraw();
+}
+
+function showError(message){
+  status.textContent=message;
+  status.setAttribute('data-error','');
+  $('workshop-support').textContent='';
+  readouts.forEach(button=>button.disabled=true);
+  model=null;
+}
+
+function requestBuild(){
+  buildNeeded=true;
+  readouts.forEach(button=>button.disabled=true);
+  const params=Object.fromEntries(fields.map(field=>[field.id,fieldValue(field)]));
+  for(const field of tool.fields){
+    if(field.when) $(field.id).closest('label').hidden=!field.when(params);
+  }
+  clearTimeout(pending);
+  const version=++revision;
+  if(wasm&&!document.hidden) pending=setTimeout(()=>build(params,version),75);
+}
+async function build(params,version){
+  try{
+    let artwork=svg;
+    if(id==='badge-table'){
+      artwork=params.label.trim()?(await makeLetterLayout({
+        text:params.label,font:params.font,height:params.height*.36,spacing:.55
+      })).letters:[];
+    }
+    if(version!==revision||document.hidden) return;
+    buildNeeded=false;
+    const next=layout(wasm,builders[id],params,artwork);
+    const volume=next.stl.reduce((sum,part)=>sum+Math.abs(part.volume),0);
+    const meshes=next.parts.map(part=>{
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
+      geo.computeVertexNormals();
+      return new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:part.color,roughness:.72}));
+    });
+    for(const mesh of [...group.children]){
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      group.remove(mesh);
+    }
+    group.add(...meshes);
+    bounds.setFromObject(group);
+    const dimensions=bounds.getSize(new THREE.Vector3()).toArray();
+    const weight=volume*density[params.material]/1000;
+    model={...next,params,weight,dimensions};
+    status.textContent=dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(weight)+' г ('+params.material+', сплошной объём)';
+    status.removeAttribute('data-error');
+    $('workshop-support').textContent=[
+      next.supportFree?'Поддержки: не требуются (0%)':'Поддержки: проверьте свесы в слайсере.',
+      next.tooLarge?'Раскладка выходит за пределы стола 260 мм. Разнесите детали по отдельным столам.':'',
+      next.note
+    ].filter(Boolean).join(' ');
+    readouts.forEach(button=>button.disabled=false);
+    if(!fitted){fitted=true;setView();}
+    requestDraw();
+  }catch(error){
+    if(version!==revision) return;
+    buildNeeded=false;
+    showError(error.message||'Геометрию не удалось построить.');
+  }
+}
+function description(current){
+  const values=tool.fields.filter(f=>f.type!=='file'&&(!f.when||f.when(current.params))).map(f=>{
+    const value=current.params[f.id];
+    return f.label+' — '+(f.options?.[value]??(f.type==='checkbox'?(value?'да':'нет'):value));
+  });
+  return [tool.title,...values,
+    current.dimensions.map(format.format).join(' × ')+' мм',
+    'Оценка массы: '+format.format(current.weight)+' г ('+current.params.material+')'].join('\n');
+}
+async function exportModel(type){
+  if(!model) return;
+  const current=model;
+  feedback.textContent='';
+  try{
+    const stl=type==='stl';
+    const blob=stl?binarySTL(current.stl):await color3MF(current.parts,current.exportGroups);
+    const name=id+'.'+(stl?'stl':'3mf');
+    if(type==='order'){
+      await sendCADOrder(description(current),current.params.material,new File([blob],name,{type:blob.type}),1);
+    }else download(blob,name);
+  }catch(error){
+    feedback.textContent=error.message||'Не удалось подготовить файл.';
+  }
+}
+$('workshop-stl').onclick=()=>exportModel('stl');
+$('workshop-3mf').onclick=()=>exportModel('3mf');
+$('workshop-order').onclick=()=>exportModel('order');
+$('camera-reset').onclick=()=>setView();
+$('workshop-front')?.addEventListener('click',()=>setView('front'));
+$('workshop-back')?.addEventListener('click',()=>setView('back'));
+
+try{
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.domElement.setAttribute('aria-label','Предпросмотр модели в 3D');
+  sceneElement.append(renderer.domElement);
+  controls=new OrbitControls(camera,renderer.domElement);
+  controls.addEventListener('change',requestDraw);
+  new ResizeObserver(resize).observe(sceneElement);
+  resize();
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      cancelAnimationFrame(frame);
+      frame=0;
+      clearTimeout(pending);
+    }else{
+      if(buildNeeded) requestBuild();
+      requestDraw();
+    }
+  });
+  requestBuild();
+  wasm=await engine;
+  requestBuild();
+}catch{
+  showError('Не удалось запустить 3D-редактор. Проверьте поддержку WebGL и обновите страницу.');
+}
