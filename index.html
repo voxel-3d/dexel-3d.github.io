@@ -77,7 +77,8 @@
 <meta property="og:locale" content="ru_RU">
 <link rel="stylesheet" href="studio-tools.css?v=hero-copy-1">
 <script src="studio-home.js?v=sign-1" defer></script>
-<link rel="stylesheet" href="workshop-cycle.css?v=hero-printer-1">
+<link rel="stylesheet" href="workshop-cycle.css?v=hero-loop-1">
+<script src="workshop-cycle.js?v=hero-loop-1" defer></script>
 </head>
 <body class="home-workshop">
 
@@ -125,7 +126,11 @@
     </div>
   </div>
   <div class="hero-printer">
-    <img src="assets/hero-printer.png" width="640" height="360" fetchpriority="high" alt="3D-принтер печатает оранжевую фигурку дракона">
+    <video autoplay loop muted playsinline preload="auto" poster="assets/cycle-poster.webp?v=original-1"
+      width="480" height="266" aria-label="Процесс 3D-печати">
+      <source src="assets/cycle.mp4?v=original-1" type="video/mp4">
+    </video>
+    <button class="hero-printer-toggle" type="button" aria-label="Приостановить видео" hidden></button>
   </div>
 </section>
 <section class="section wrap home-scenarios" id="start-order" aria-labelledby="home-scenarios-title">
