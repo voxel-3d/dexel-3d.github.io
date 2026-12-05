@@ -8,13 +8,13 @@
   <meta name="description" content="Создайте именной патч с кириллицей, цветным кантом и рельефными буквами. Бесплатный CAD-редактор DEXEL 3D с экспортом STL и 3MF.">
   <link rel="canonical" href="https://dexel3d.ru/chevron-generator.html">
   <link rel="icon" href="assets/dexel-icon.png">
-  <link rel="stylesheet" href="cad-suite.css?v=badge-vector-1">
+  <link rel="stylesheet" href="cad-suite.css?v=badge-plus-1">
 
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="cad-suite.js?v=badge-vector-1"></script>
+  <script type="module" src="cad-suite.js?v=badge-plus-1"></script>
   <link rel="stylesheet" href="tool-shell.css?v=1">
 </head>
 <body class="cad-suite" data-generator="chevron">
@@ -32,10 +32,12 @@
           <button class="suite-btn" id="key-back" type="button">Оборотная сторона</button>
         </div>
         <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
+        <label id="badge-rear-options" hidden>Крепление <select id="badge-rear-mount"></select></label>
       </div>
       <div id="scene" class="suite-scene"></div>
       <footer class="suite-footer">
         <output id="model-status" aria-live="polite">Загрузка CAD-движка…</output>
+        <output id="badge-export-note" hidden>Инлей: цветные тела и раскладка лицом вниз сохраняются в 3MF. STL содержит одноцветную форму.</output>
         <div class="suite-actions">
           <button class="suite-btn" type="button" id="share-layout">Скопировать ссылку на макет</button>
           <button class="suite-btn" type="button" id="export-stl" disabled>Скачать STL</button>

@@ -9,6 +9,10 @@ const icons={
   aim:'M50 16A34 34 0 1 0 50 84 34 34 0 1 0 50 16ZM50 23a27 27 0 1 1 0 54 27 27 0 1 1 0-54ZM47 3h6v29h-6Zm0 65h6v29h-6ZM3 47h29v6H3Zm65 0h29v6H68ZM50 43a7 7 0 1 0 0 14 7 7 0 1 0 0-14Z',
   bear:'M12 38C2 18 19 6 33 22q17-8 34 0C81 6 98 18 88 38q9 12 2 32L72 86H28L10 70q-7-20 2-32Zm13 8 7 7 9-5-9-5Zm50 0-7-3-9 5 9 5ZM36 66q14 17 28 0L50 57Z',
   wolf:'M10 8 38 29h24L90 8l-6 48 10 10-25 9-19 20-19-20-25-9 10-10Zm17 43 6 10 11-2Zm46 0-17 8 11 2ZM39 75l11 9 11-9Z',
+  bolt:'M58 2 17 58h30L39 98l44-60H52Z',
+  gear:'M42 4h16l3 13 10 5 12-5 10 13-9 10 2 12 12 7-5 15-14-1-8 9v14H55l-5-12-11-3-11 8-12-10 5-13-5-10L2 52l2-16 14-2 8-9-1-14 15-6Zm8 29a17 17 0 1 0 0 34 17 17 0 1 0 0-34Z',
+  crown:'M5 26l23 18L50 9l22 35 23-18-12 47H17ZM18 78h64v9H18Z',
+  paw:'M50 46c13 0 15 13 28 20 9 5 9 22-4 23-8 1-15-5-24-5s-16 6-24 5C13 88 13 71 22 66c13-7 15-20 28-20ZM6 34a10 13 0 1 0 20 0 10 13 0 1 0-20 0ZM25 20a11 14 0 1 0 22 0 11 14 0 1 0-22 0ZM53 20a11 14 0 1 0 22 0 11 14 0 1 0-22 0ZM74 34a10 13 0 1 0 20 0 10 13 0 1 0-20 0Z',
   cross:'M36 8h28v28h28v28H64v28H36V64H8V36h28Z'
 };
 
@@ -65,8 +69,8 @@ export function normalize(groups) {
   return groups.map(group=>group.map(loop=>loop.map(([x,y])=>[(x-cx)/scale,(y-cy)/scale])));
 }
 
-function tracePNG(image) {
-  const scale=172/Math.max(image.width,image.height);
+function tracePNG(image,{threshold=.5,detail=172,invert=false}={}) {
+  const scale=detail/Math.max(image.width,image.height);
   const w=Math.max(2,Math.round(image.width*scale)),h=Math.max(2,Math.round(image.height*scale));
   const canvas=document.createElement('canvas');
   canvas.width=w;canvas.height=h;
@@ -80,7 +84,9 @@ function tracePNG(image) {
   const lightBackground=[at(0,0),at(w-1,0),at(0,h-1),at(w-1,h-1)].reduce((a,i)=>a+lum(i),0)>510;
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){
     const i=at(x,y);
-    values[(y+1)*stride+x+1]=transparent?rgba[i+3]/255:(lightBackground?255-lum(i):lum(i))/255;
+    const alpha=rgba[i+3]/255;
+    const strength=transparent?alpha:(lightBackground?255-lum(i):lum(i))/255;
+    values[(y+1)*stride+x+1]=invert?1-strength:strength;
   }
   // Marching squares finds interpolated edges. Only simplified, smoothed closed paths are extruded.
   const table=[[],[[3,0]],[[0,1]],[[3,1]],[[1,2]],[[3,0],[1,2]],[[0,2]],[[3,2]],
@@ -95,12 +101,12 @@ function tracePNG(image) {
     const i=y*stride+x;
     const corners=[i,i+1,i+stride+1,i+stride];
     const samples=corners.map(j=>values[j]);
-    const bits=samples.reduce((n,value,j)=>n+(value>=.5?1<<j:0),0);
+    const bits=samples.reduce((n,value,j)=>n+(value>=threshold?1<<j:0),0);
     const edge=(side)=>{
       const next=(side+1)%4;
       const key=[corners[side],corners[next]].sort((a,b)=>a-b).join(':');
       if(!locations.has(key)){
-        const t=(.5-samples[side])/(samples[next]-samples[side]);
+        const t=(threshold-samples[side])/(samples[next]-samples[side]);
         const [ax,ay]=[[0,0],[1,0],[1,1],[0,1]][side], [bx,by]=[[0,0],[1,0],[1,1],[0,1]][next];
         locations.set(key,[x+ax+(bx-ax)*t,-(y+ay+(by-ay)*t)]);
       }
@@ -130,16 +136,16 @@ function tracePNG(image) {
       return [[.8*x+.2*u,.8*y+.2*v],[.2*x+.8*u,.2*y+.8*v]];
     }));
   }
-  if(!loops.length) throw new Error('В PNG не найден контрастный замкнутый силуэт.');
+  if(!loops.length) throw new Error('В изображении не найден контрастный замкнутый силуэт.');
   return normalize([loops]);
 }
 
-export async function readEmblem(file, allowJpeg=false) {
-  if(file.size>2*1024*1024) throw new Error('Выберите SVG или PNG размером до 2 МБ.');
+export async function readEmblem(file, allowJpeg=false, options) {
+  if(file.size>2*1024*1024) throw new Error('Выберите изображение размером до 2 МБ.');
   if(/\.svg$/i.test(file.name)) return {groups:parseSVG(await file.text()),evenOdd:false};
   if(!/\.png$/i.test(file.name)&&!(allowJpeg&&/\.jpe?g$/i.test(file.name))) throw new Error(allowJpeg?'Поддерживаются SVG, PNG и JPG.':'Поддерживаются SVG и PNG.');
   const bitmap=await createImageBitmap(file);
-  try {return {groups:tracePNG(bitmap),evenOdd:true};}
+  try {return {groups:tracePNG(bitmap,options),evenOdd:true};}
   finally {bitmap.close();}
 }
 

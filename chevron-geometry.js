@@ -1,7 +1,7 @@
 import {ExtrudeGeometry,Path,Shape} from 'three';
 import {context,readMesh} from './mesh-solid.js';
 import {vectorText} from './vector-text.js';
-import {emblemContours} from './chevron-emblems.js';
+import {emblemContours} from './chevron-emblems.js?v=badge-plus-1';
 
 const curveSegments=24;
 const full=2*Math.PI;
@@ -140,7 +140,7 @@ function bevelSolid(wasm,m,section,height,z) {
 }
 
 function attachment(m,face,p,w,h) {
-  if(p.mount==='velcro') return face;
+  if(!['holes','molle'].includes(p.mount)) return face;
   const safe=m.inner(face,1.3);
   const cuts=[];
   if(p.mount==='molle'){
@@ -165,68 +165,169 @@ function attachment(m,face,p,w,h) {
   return m.subtract(face,m.make(cuts));
 }
 
+function rearProfile(m,face,p,w,h) {
+  if(p.mount==='recess'){
+    const section=m.inner(face,1.35);
+    if(section.isEmpty()) throw new Error('В этой форме нет места под нишу для липучки.');
+    return m.slice(section,.66,-.06);
+  }
+  if(p.mount!=='magnets') return null;
+  const radius=Number(p.magnetDiameter)/2+.15;
+  if(p.base-p.magnetDepth<.6) throw new Error('Увеличьте толщину основы: над гнездом нужно оставить не менее 0,6 мм.');
+  const safe=m.inner(face,1.15);
+  for(const y of [0,h*.12,-h*.12,h*.24,-h*.24]){
+    for(const x of [w*.32,w*.25,w*.19,w*.12]){
+      if(x<radius+1) continue;
+      const pair=m.make([-x,x].map(cx=>ellipse(radius,radius,cx,y)));
+      if(m.subtract(pair,safe).area()<.005) return m.slice(pair,p.magnetDepth+.06,-.06);
+    }
+  }
+  throw new Error('Два гнезда под магниты не помещаются. Увеличьте шеврон или уменьшите диаметр.');
+}
+
+function fitComposition(m,sections,region) {
+  if(!sections.length) return sections;
+  const combined=m.sectionUnion(sections);
+  if(m.subtract(combined,region).area()<.002) return sections;
+  const center=section=>{
+    const {min,max}=section.bounds();
+    return [(min[0]+max[0])/2,(min[1]+max[1])/2];
+  };
+  const origin=center(combined), anchor=center(region);
+  const move=(section,f)=>m.keep(m.keep(section.scale(f)).translate([anchor[0]-origin[0]*f,anchor[1]-origin[1]*f]));
+  let lower=0,upper=1;
+  for(let i=0;i<14;i++){
+    const scale=(lower+upper)/2;
+    if(m.subtract(move(combined,scale),region).area()<.002) lower=scale;
+    else upper=scale;
+  }
+  return lower>.02?sections.map(section=>move(section,lower)):sections;
+}
+
+function exportMesh(m,body,color,name){
+  const mesh=readMesh(m.keep(body.simplify(.001)),color);
+  const vertices=mesh.positions;
+  const key=i=>[0,1,2].map(j=>Math.round(vertices[i+j]*1e5)).join(',');
+  let length=0;
+  for(let i=0;i<vertices.length;i+=9){
+    const a=key(i), b=key(i+3), c=key(i+6);
+    if(a===b||b===c||c===a) continue;
+    if(length!==i) vertices.copyWithin(length,i,i+9);
+    length+=9;
+  }
+  return {...mesh,positions:vertices.subarray(0,length),name};
+}
+
 export function buildChevron(wasm,p,logo) {
   const m=context(wasm);
   try{
     const [w,h]=dimensions(p), perimeter=m.make([outline(p,w,h)]);
     const face=attachment(m,perimeter,p,w,h);
     const cutOut=m.subtract(perimeter,face);
-    const artwork=m.subtract(m.inner(perimeter,(p.edge==='none'?0:p.edgeWidth)+.75),m.keep(cutOut.offset(.65)));
+    const decorated=p.edge!=='none';
+    const inset=decorated?p.edgeInset+p.edgeWidth:0;
+    const insetFace=m.inner(perimeter,inset+.75);
+    if(insetFace.isEmpty()) throw new Error('Кант с таким отступом не помещается. Уменьшите ширину или отступ.');
+    const artwork=m.subtract(insetFace,m.keep(cutOut.offset(.65)));
     const art=[];
-    const bevel=p.chamfer==='soft';
+    let occupied;
     const add=(section,color,name,height=p.raise,finished=false)=>{
-      if(!section.isEmpty()) art.push({color,name,body:bevel&&finished?bevelSolid(wasm,m,section,height,p.base):m.slice(section,height,p.base)});
+      if(occupied) section=m.subtract(section,occupied);
+      if(section.isEmpty()||section.area()<.001) return;
+      art.push({section,color,name,height,finished});
+      occupied=occupied?m.sectionUnion([occupied,section]):section;
     };
     const band=(outside,inside)=>m.subtract(outside,inside);
     let border;
-    if(p.edge==='single') border=band(perimeter,m.inner(perimeter,p.edgeWidth));
+    const outer=decorated&&p.edgeInset>0?m.inner(perimeter,p.edgeInset):perimeter;
+    if(['single','tactical'].includes(p.edge)){
+      border=band(outer,m.inner(outer,p.edgeWidth));
+      if(p.edge==='tactical'){
+        const gap=Math.min(w,h)*.07;
+        border=m.subtract(border,m.make([rect(-gap,-h,gap,h),rect(-w,-gap,w,gap)]));
+      }
+    }
     if(p.edge==='double'){
       const d=p.edgeWidth;
-      border=m.sectionUnion([band(perimeter,m.inner(perimeter,d*.36)),band(m.inner(perimeter,d*.63),m.inner(perimeter,d))]);
+      border=m.sectionUnion([band(outer,m.inner(outer,d*.43)),band(m.inner(outer,d*.70),m.inner(outer,d))]);
     }
-    if(p.edge==='stitch') border=sectionStroke(m,m.inner(perimeter,p.edgeWidth*.62).toPolygons(),p.edgeWidth);
-    if(border) {
-      // A tiny perimeter relief keeps the base/edge Boolean watertight even on acute curves.
-      const printArea=m.subtract(m.inner(perimeter,.05),m.keep(cutOut.offset(.3)));
-      add(m.intersect(border,printArea),p.border,'Кант',p.raise,true);
+    if(p.edge==='stitch') border=sectionStroke(m,m.inner(outer,p.edgeWidth*.62).toPolygons(),p.edgeWidth);
+    if(border){
+      const printArea=m.subtract(perimeter,m.keep(cutOut.offset(.3)));
+      add(m.intersect(border,printArea),p.border,'Кант',p.edgeHeight,true);
     }
     const symbols=p.icon==='upload'?(logo?[logo]:[]):emblemContours(p.icon);
-    if(p.icon==='upload'&&!logo) throw new Error('Загрузите SVG или контрастный PNG.');
+    if(p.icon==='upload'&&!logo) throw new Error('Загрузите PNG, JPG или SVG.');
     const side=symbols.length&&['left','right'].includes(p.iconSlot);
     const upper=symbols.length&&p.iconSlot==='center';
-    const iconSize=Math.min(w*.27,h*(upper?.35:.66))*p.iconScale/100;
+    const {min,max}=insetFace.bounds();
+    const availableW=max[0]-min[0], availableH=max[1]-min[1];
+    const iconSize=Math.min(availableW*.27,availableH*(upper?.35:.66))*p.iconScale/100;
     const reserve=side?iconSize+.9:0;
-    const span=Math.max(3,w-2*(p.edgeWidth+2)-reserve);
+    const span=Math.max(2,availableW-2.5-reserve);
     const textX=side?(p.iconSlot==='left'?1:-1)*reserve/2:0;
-    const rows=Number(p.lines), spacing=h*(upper?.46:.68)/rows;
-    const textY=upper?-h*.18:p.shape==='rocker'?-h*.025:0;
-    const glyphSections=[];
+    const rows=Number(p.lines), spacing=availableH*(upper?.49:.72)/rows;
+    const centerY=(min[1]+max[1])/2;
+    const textY=centerY+(upper?-availableH*.18:0);
+    const items=[];
+    const alignText={sans:1,wide:1.16,narrow:.8}[p.font];
     for(let i=1;i<=rows;i++){
-      const letters=vectorText(p['line'+i],span,Math.min(p['typeSize'+i],spacing*.91),textX+p['x'+i],
+      const letters=vectorText(p['line'+i],span,Math.min(p['typeSize'+i],spacing*.83),textX+p['x'+i],
         textY+(1+(rows-1)/2-i)*spacing+p['y'+i],false,{
-          aspect:{sans:1,wide:1.16,narrow:.8}[p.font],tracking:p['track'+i],align:p['align'+i]});
-      if(letters.length) glyphSections.push(m.intersect(m.make(letters),artwork));
+          aspect:alignText,tracking:p['track'+i],align:p['align'+i]});
+      if(letters.length) items.push({section:m.make(letters),color:p.ink,name:'Текст',height:p.raise,finished:true});
     }
-    const words=glyphSections.length?m.sectionUnion(glyphSections):null;
-    if(words) add(words,p.ink,'Текст',p.raise,true);
+    if(rows>1&&p.divider!=='none'){
+      const dividerY=textY+(rows/2-1)*spacing;
+      const halfWidth=span*(p.divider==='plate'?.38:.30);
+      const halfHeight=p.divider==='plate'?Math.min(spacing*.17,1.25):.24;
+      const section=m.make([smoothCorners(rect(textX-halfWidth,dividerY-halfHeight,textX+halfWidth,dividerY+halfHeight),.2,false)]);
+      items.push({section,color:p.border,name:'Разделитель',height:p.raise*.7});
+    }
     if(symbols.length){
-      const x=p.iconX+(side?(p.iconSlot==='left'?-1:1)*(w/2-p.edgeWidth-2-iconSize/2):0);
-      const y=p.iconY+(upper?h*.245:0);
-      const materialArea=words?m.subtract(artwork,m.keep(words.offset(.25))):artwork;
-      symbols.forEach((symbol,i)=>{
+      const x=p.iconX+(side?(p.iconSlot==='left'?-1:1)*(availableW/2-1-iconSize/2):0);
+      const y=p.iconY+centerY+(upper?availableH*.245:0);
+      const angle=p.iconAngle*Math.PI/180, cos=Math.cos(angle), sin=Math.sin(angle);
+      symbols.forEach(symbol=>{
         const zones=symbol.groups.map(g=>{
-          const loops=g.map(loop=>loop.map(([u,v])=>[x+u*iconSize,y+v*iconSize]));
+          const loops=g.map(loop=>loop.map(([u,v])=>[x+(u*cos-v*sin)*iconSize,y+(u*sin+v*cos)*iconSize]));
           return symbol.evenOdd?m.keep(new wasm.CrossSection(loops,'EvenOdd')):m.make(loops);
         });
-        if(zones.length) add(m.intersect(m.sectionUnion(zones),materialArea),symbol.color||p.iconColor,
-          symbol.color?['Эмблема — белый','Эмблема — синий','Эмблема — красный'][i]:'Эмблема',
-          p.iconSlot==='watermark'?p.raise*.56:p.raise);
+        if(zones.length) items.push({section:m.sectionUnion(zones),color:symbol.color||p.iconColor,name:'Эмблема',
+          height:p.iconSlot==='watermark'?p.raise*.56:p.raise});
       });
     }
-    art.unshift({color:p.body,name:'Основа',body:m.slice(face,p.base)});
-    const combined=m.combine(art.map(part=>part.body));
+    const fitted=p.autoFit?fitComposition(m,items.map(item=>item.section),insetFace):items.map(item=>item.section);
+    items.forEach(({color,name,height,finished},i)=>{
+      let section=m.intersect(fitted[i],artwork);
+      if(name==='Эмблема'){
+        const text=art.filter(part=>part.name==='Текст'||part.name==='Разделитель').map(part=>part.section);
+        if(text.length) section=m.subtract(section,m.keep(m.sectionUnion(text).offset(.18)));
+      }
+      add(section,color,name,height,finished);
+    });
+    const inlay=p.reliefMode==='inlay';
+    const backside=rearProfile(m,face,p,w,h);
+    const backing=m.slice(face,p.base);
+    let base=backside?m.subtract(backing,backside):backing;
+    const floor=p.mount==='recess'?.6:p.mount==='magnets'?p.magnetDepth:0;
+    const depth=Math.min(p.raise,p.base-.65,p.base-floor-.35);
+    if(inlay&&depth<.399) throw new Error('Добавьте толщину основы или уменьшите глубину гнёзд: для инлея нужно от 0,4 мм.');
+
+    if(inlay&&occupied) base=m.subtract(base,m.slice(occupied,depth+.05,p.base-depth));
+    const solids=[{color:p.body,name:'Основа',body:base}];
+    for(const {section,color,name,height,finished} of art){
+      const body=inlay?m.slice(section,depth,p.base-depth):
+        p.chamfer==='soft'&&finished?bevelSolid(wasm,m,section,height,p.base):m.slice(section,height,p.base);
+      solids.push({color,name,body});
+    }
+    // The full backing is the monochrome STL for an inlay. 3MF keeps each
+    // colored insert separate, face-down at Z=0, without duplicated volume.
+    const combined=inlay?(backside?m.subtract(backing,backside):backing):m.combine(solids.map(part=>part.body));
     if(combined.status()!=='NoError') throw new Error('Не удалось построить замкнутый шеврон.');
-    const parts=art.map(({body,name,color})=>({...readMesh(body,color),name}));
-    return {parts,stl:[readMesh(combined,p.body)]};
+    const arrange=body=>inlay?m.keep(m.keep(body.rotate([180,0,0])).translate([0,0,p.base])):body;
+    const parts=solids.map(({body,name,color})=>exportMesh(m,body,color,name));
+    const exportParts=inlay?solids.map(({body,name,color})=>exportMesh(m,arrange(body),color,name)):parts;
+    return {parts,exportParts,inlayDepth:inlay?depth:null,stl:[exportMesh(m,arrange(combined),p.body,'Шеврон')]};
   }finally{m.dispose();}
 }

@@ -1,6 +1,6 @@
 import {stencilFields} from './stencil-fields.js';
 import {qrFields} from './qr-fields.js?v=qr-assembly-1';
-import {chevronFields} from './chevron-fields.js';
+import {chevronFields} from './chevron-fields.js?v=badge-plus-1';
 
 const choice = (name,label,options,when) => ({name,label,type:'select',options,when});
 const number = (name,label,value,min,max,step=.1,when) => ({name,label,value,min,max,step,when,type:'number'});

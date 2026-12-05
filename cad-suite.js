@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js?v=qr-vector-1';
-import {mountFields} from './cad-fields.js?v=qr-assembly-1';
+import {mountFields} from './cad-fields.js?v=badge-plus-1';
 import {binarySTL,color3MF,download,triangleCount} from './cad-export.js?v=qr-kit-1';
 import {linkButton,readConfiguration} from './project-link.js';
 import {sendCADOrder} from './cad-order.js';
 import {stencilPalettes} from './stencil-fields.js';
-import {chevronPalettes} from './chevron-fields.js';
+import {chevronPalettes} from './chevron-fields.js?v=badge-plus-1';
 
 const $ = id=>document.getElementById(id);
 const kind=document.body.dataset.generator;
@@ -26,6 +26,18 @@ let frame, fileVersion=0, revision=0, pendingImage=false, initialized=false;
 let source=photo?.previewSource();
 let backlit=false;
 let badge, badgeLogo, badgeVersion=0, emblemEditor, qr, qrExport, qrContent;
+let badgeRaster, badgeTraceKey;
+async function syncBadgeTrace(p,version){
+  if(!badgeRaster||p.icon!=='upload') return;
+  const file=badgeRaster;
+  const key=[p.traceThreshold,p.traceDetail,p.traceInvert].join('/');
+  if(badgeTraceKey===key) return;
+  const result=await emblemEditor.readEmblem(file,true,{threshold:p.traceThreshold/100,detail:p.traceDetail,invert:p.traceInvert});
+  if(file===badgeRaster&&version===revision){
+    badgeLogo=result;
+    badgeTraceKey=key;
+  }
+}
 let cavityVisible=false;
 let qrView='assembly', qrProgress=1, qrFrame=0;
 const qrEase=t=>t<.5?4*t**3:1-(-2*t+2)**3/2;
@@ -149,7 +161,7 @@ function preview() {
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   host.append(renderer.domElement);
   scene=new THREE.Scene();
-  scene.background=new THREE.Color('#212321');
+  scene.background=new THREE.Color(badgeMode?'#111317':'#212321');
   camera=new THREE.PerspectiveCamera(42,1,.1,2500);
   camera.up.set(0,0,1);
   camera.position.set(65,-90,105);
@@ -278,7 +290,12 @@ function update() {
   const p=fields.values(), version=++revision;
   if(qrMode&&qrFrame) stopAssembly();
   fields.refresh(p);
-  if (badgeMode) $('badge-logo-field').hidden=p.icon!=='upload';
+  if (badgeMode) {
+    $('badge-logo-field').hidden=p.icon!=='upload';
+    $('badge-invert').hidden=p.icon!=='upload';
+    $('badge-invert').setAttribute('aria-pressed',String(p.traceInvert));
+    $('badge-rear-mount').value=p.mount;
+  }
   if(stencilMode){
     $('stencil-logo-field').hidden=!stencil?.stencilUsesLogo(p);
     $('bridge-tools').hidden=p.mode!=='stencil';
@@ -304,6 +321,8 @@ function update() {
   frame=setTimeout(async ()=>{
     try {
       if (!form.checkValidity()) throw new Error('Проверьте диапазоны параметров.');
+      if (badgeMode) await syncBadgeTrace(p,version);
+      if (version!==revision) return;
       if (buildPhoto) show('Строим сетку…');
       const result=buildPhoto ? await buildPhoto(p,rasterFor(p.quality)) :
         badge ? badge.buildChevron(wasm,p,badgeLogo) :
@@ -341,6 +360,11 @@ function update() {
           (model.backing?' · Соедините плоские слои после печати.':'')+
           (model.cavity?(kit?' · NFC: установите метку в отдельную проставку перед сборкой':' · NFC: установите метку перед соединением слоёв'):'')+
           (model.captionWarning?' · '+model.captionWarning:'');
+      }
+      if(badgeMode){
+        const note=$('badge-export-note');
+        note.hidden=model.inlayDepth===null;
+        note.textContent='Инлей '+precision.format(model.inlayDepth??0)+' мм · 3MF сохраняет цвета, модель лежит лицом вниз. STL одноцветный.';
       }
       if(stencilMode) {
         $('stencil-info').textContent=model.warning||bedHint;
@@ -393,20 +417,59 @@ $('image')?.addEventListener('change',async event=>{
 ($('badge-logo')??$('qr-logo')??$('stencil-logo'))?.addEventListener('change',async event=>{
   const file=event.target.files[0];
   const version=++badgeVersion;
-  if (!file) return;
+  if (!file) {
+    if(badgeMode&&pendingImage){ pendingImage=false; update(); }
+    return;
+  }
+  if(badgeMode){
+    pendingImage=true;
+    feedback.textContent='Читаем изображение…';
+    update();
+  }
   try {
-    emblemEditor??=await import('./chevron-emblems.js');
-    const artwork=await emblemEditor.readEmblem(file,qrMode);
+    emblemEditor??=await import('./chevron-emblems.js?v=badge-plus-1');
+    const p=fields.values();
+    const artwork=await emblemEditor.readEmblem(file,qrMode||badgeMode,badgeMode?
+      {threshold:p.traceThreshold/100,detail:p.traceDetail,invert:p.traceInvert}:undefined);
     if(version!==badgeVersion) return;
-    badgeLogo=emblemEditor.restoreEmblem(emblemEditor.linkEmblem(artwork));
+    badgeLogo=badgeMode?artwork:emblemEditor.restoreEmblem(emblemEditor.linkEmblem(artwork));
+    if(badgeMode){
+      badgeRaster=/\.svg$/i.test(file.name)?null:file;
+      badgeTraceKey=[p.traceThreshold,p.traceDetail,p.traceInvert].join('/');
+      $('icon').value='upload';
+    }
     if(qrMode) $('useLogo').checked=true;
     feedback.textContent='Логотип загружен.';
-    update();
+    if(!badgeMode) update();
   } catch (error) {
     if(version===badgeVersion) feedback.textContent=error.message;
+  } finally{
+    if(badgeMode&&version===badgeVersion){pendingImage=false;update();}
   }
 });
 
+if(badgeMode){
+  const mount=$('mount'), rear=$('badge-rear-mount');
+  for(const option of mount.options) rear.add(option.cloneNode(true));
+  rear.addEventListener('change',()=>{
+    mount.value=rear.value;
+    mount.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  $('badge-invert').addEventListener('click',()=>{
+    $('traceInvert').checked=!$('traceInvert').checked;
+    update();
+  });
+  $('badge-center').addEventListener('click',()=>{
+    for(const axis of ['x','y']) for(let i=1;i<=3;i++) $(axis+i).value=0;
+    for(let i=1;i<=3;i++) $('align'+i).value='center';
+    $('iconX').value=$('iconY').value=0;
+    update();
+  });
+  $('badge-fit').addEventListener('click',()=>{
+    $('autoFit').checked=true;
+    update();
+  });
+}
 const paletteColors=['body','border','ink','iconColor'];
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{
@@ -463,8 +526,14 @@ $('light-test')?.addEventListener('click',event=>{
   refreshBacklight();
   draw();
 });
-$('key-front')?.addEventListener('click',()=>viewModelSide(false));
-$('key-back')?.addEventListener('click',()=>viewModelSide(true));
+$('key-front')?.addEventListener('click',()=>{
+  if(badgeMode) $('badge-rear-options').hidden=true;
+  viewModelSide(false);
+});
+$('key-back')?.addEventListener('click',()=>{
+  if(badgeMode) $('badge-rear-options').hidden=false;
+  viewModelSide(true);
+});
 const filename='dexel-'+kind;
 function setBridgeMode(active){
   bridgeMode=active;
@@ -600,6 +669,7 @@ $('print-order').addEventListener('click',async ()=>{
       kind==='qr'&&config.caption&&`Подпись: ${config.caption}`,
       badgeMode&&`Текст: ${[1,2,3].slice(0,Number(config.lines)).map(i=>config['line'+i]).filter(Boolean).join(' / ')}`,
       badgeMode&&`Форма: ${$('shape').selectedOptions[0].textContent}. Крепление: ${$('mount').selectedOptions[0].textContent}`,
+      badgeMode&&`Рельеф: ${$('reliefMode').selectedOptions[0].textContent}. Отступ канта: ${config.edgeInset} мм`,
       badgeMode&&`Эмблема: ${$('icon').selectedOptions[0].textContent} (${config.iconColor}). Тираж: ${config.quantity} шт.`,
       photoMode&&style==='light'&&`Литофания, изгиб: ${config.panel==='arc'?config.curve:0}°, толщина: ${config.minThickness}–${config.maxThickness} мм, белый пластик`,
       body&&`Основа: ${body}`,border&&`Кант: ${border}`,ink&&`Символы: ${ink}`,
@@ -618,7 +688,7 @@ try { preview(); }
 catch { $('camera-reset').disabled=true; }
 
 try {
-  if(badgeMode||qrMode||stencilMode) emblemEditor=await import('./chevron-emblems.js');
+  if(badgeMode||qrMode||stencilMode) emblemEditor=await import('./chevron-emblems.js?v=badge-plus-1');
   const data=await readConfiguration();
   if(stencilMode&&!data&&new URLSearchParams(location.search).get('mode')==='stencil') $('mode').value='stencil';
   if (data) {
@@ -637,6 +707,7 @@ try {
       if (typeof data.text==='string'&&!data.line1) data.line1=data.text;
       if (typeof data.second==='string'&&!data.line2) data.line2=data.second;
       if (data.logo) badgeLogo=emblemEditor.restoreEmblem(data.logo);
+      if(data.edgeHeight===undefined&&Number.isFinite(data.raise)) data.edgeHeight=data.raise;
     }
     if(qrMode) {
       if(!data.mount){
@@ -681,7 +752,7 @@ try {
     [wasm,keychain]=await Promise.all([engine,modelSource]);
   }
   if (badgeMode) {
-    badge=await import('./chevron-geometry.js');
+    badge=await import('./chevron-geometry.js?v=badge-plus-1');
   }
   if(stencilMode){stencil=await import('./stencil-geometry.js');enableBridges();}
   if(qrMode) [qr,qrExport,qrContent]=await Promise.all([import('./qr-geometry.js?v=qr-assembly-1'),import('./qr-export.js?v=qr-assembly-1'),import('./qr-content.js')]);

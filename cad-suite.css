@@ -102,3 +102,18 @@ body[data-generator=stencil] {
 .qr-motion input { grid-column:1 / -1; width:100%; min-width:0; margin:.2rem 0 0; accent-color:var(--cad-gold); }
 #qr-layout-note[data-warning] { color:#ffd58b; }
 #qr-layout-note { display:block; margin:.4rem 0; }
+
+[data-generator=chevron] .suite-preview { background:#111317; }
+[data-generator=chevron] .suite-settings { background:#191b20; }
+[data-generator=chevron] #badge-rear-options {
+  display:flex;
+  align-items:center;
+  gap:.35rem;
+  flex:1 1 100%;
+  flex-wrap:wrap;
+}
+[data-generator=chevron] #badge-rear-mount { max-width:100%; }
+[data-generator=chevron] #badge-invert[aria-pressed=true] {
+  background:var(--cad-gold);
+  color:#14130e;
+}
