@@ -238,27 +238,38 @@ $('camera-reset').onclick=()=>setView();
 $('workshop-front')?.addEventListener('click',()=>setView('front'));
 $('workshop-back')?.addEventListener('click',()=>setView('back'));
 
+const previewMode=new URLSearchParams(location.search).get('preview')==='1';
 try{
-  renderer=new THREE.WebGLRenderer({antialias:true});
-  renderer.domElement.setAttribute('aria-label','Предпросмотр модели в 3D');
-  sceneElement.append(renderer.domElement);
-  controls=new OrbitControls(camera,renderer.domElement);
-  controls.addEventListener('change',requestDraw);
-  new ResizeObserver(resize).observe(sceneElement);
-  resize();
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){
-      cancelAnimationFrame(frame);
-      frame=0;
-      clearTimeout(pending);
-    }else{
-      if(buildNeeded) requestBuild();
-      requestDraw();
-    }
-  });
-  requestBuild();
-  wasm=await engine;
-  requestBuild();
-}catch{
+  if(previewMode){
+    const {renderWorkshopPreview}=await import('./scripts/workshop-preview-scene.js');
+    const defaults=Object.fromEntries(fields.map(field=>[field.id,field.value]));
+    await renderWorkshopPreview(id,await engine,builders[id],defaults);
+  }else{
+    renderer=new THREE.WebGLRenderer({antialias:true});
+    renderer.domElement.setAttribute('aria-label','Предпросмотр модели в 3D');
+    sceneElement.append(renderer.domElement);
+    controls=new OrbitControls(camera,renderer.domElement);
+    controls.addEventListener('change',requestDraw);
+    new ResizeObserver(resize).observe(sceneElement);
+    resize();
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){
+        cancelAnimationFrame(frame);
+        frame=0;
+        clearTimeout(pending);
+      }else{
+        if(buildNeeded) requestBuild();
+        requestDraw();
+      }
+    });
+    requestBuild();
+    wasm=await engine;
+    requestBuild();
+  }
+}catch(error){
+  if(previewMode){
+    document.body.dataset.previewError=error.message;
+    console.error(error);
+  }
   showError('Не удалось запустить 3D-редактор. Проверьте поддержку WebGL и обновите страницу.');
 }

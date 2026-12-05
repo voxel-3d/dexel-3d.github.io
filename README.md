@@ -54,3 +54,13 @@
 [Форма отзыва](https://dexel3d.ru/reviews/) и [страница опубликованных отзывов](https://dexel3d.ru/reviews/published/) обслуживаются GitHub Pages. API отзывов и хранилище фото развёрнуты отдельно, на https://voxel-3d-reviews-api.satinhyacinth.chatgpt.site. Доступ к действиям модератора на сервере ограничен аккаунтом владельца.
 
 Ранее опубликованные отзывы видны в той же панели. Исходный архив остаётся в `reviews/published.ndjson`, а правки и видимость сохраняются через панель.
+
+## Превью конструкторов
+
+```sh
+npm install
+npx playwright install chromium
+npm run render:previews
+```
+
+Скрипт запускает локальный сервер, открывает страницы конструкторов с `?preview=1` и записывает WebP 800 × 520 в `assets/previews/`. Чтобы перерисовать одну карточку, передайте её имя, например `npm run render:previews -- gridfinity`. Для уже установленного браузера укажите `PREVIEW_CHROMIUM`. При работе без CDN переменная `PREVIEW_VENDOR` указывает на каталог с пакетами тех же версий Three.js, Manifold и JSZip, что подключены на страницах.

@@ -17,18 +17,8 @@
   color:#111317;
 }
 .studio-subfilters button:focus-visible { outline:2px solid #efd681; outline-offset:2px; }
-.studio-showcase .workshop-art {
-  display:grid;
-  place-items:center;
-  background:radial-gradient(ellipse at 42% 60%,#303336,transparent 71%),#111317;
-}
-.studio-showcase .workshop-art svg {
+.studio-showcase .workshop-art img {
   display:block;
-  width:82%;
-  height:100%;
-  max-height:190px;
-  fill:#d4af3721;
-  stroke:#d4af37;
-  stroke-width:1.75;
-  stroke-linejoin:round;
+  aspect-ratio:20/13;
+  object-fit:cover;
 }

@@ -4,8 +4,11 @@
   "private": true,
   "description": "DEXEL 3D website with CDEK delivery calculator and YooKassa payments",
   "engines": { "node": ">=22" },
-  "scripts": { "start": "node server.js" },
+  "scripts": { "start": "node server.js", "render:previews": "node scripts/render-generator-previews.mjs" },
   "dependencies": {
     "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.0"
   }
 }
