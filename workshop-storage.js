@@ -112,7 +112,14 @@ export function pegboard(m,p){
       for(let i=1;i<=4;i++) extras.push(single(spacer,'Проставка '+i,p.accent));
     }
     const solid=m.clipped(m.combine([m.slice(panel,t),...tabs]),holes);
-    return {groups:[single(solid,'Перфопанель',p.body),...extras],
+    const view=[...single(m.rotate(solid,[90,0,0]),'Перфопанель',p.body)];
+    if(p.screws){
+      const washer=extras.at(-1)[0].solid;
+      for(const [x,z] of lattice(2,2,w-15,h-15)){
+        view.push(...single(m.move(m.rotate(washer,[-90,0,0]),[x,0,z]),'Проставка',p.accent));
+      }
+    }
+    return {groups:[single(solid,'Перфопанель',p.body),...extras],view,
       note:p.screws?'Потай рассчитан под саморез Ø4 мм. Установите четыре проставки между панелью и стеной.':''};
   }
   if(p.style==='hook'||p.style==='double'){
@@ -187,7 +194,7 @@ export function battery(m,p){
     note:p.light?'Гнёзда имеют отдельные стенки, продувочные отверстия и разгруженное дно.':''};
 }
 
-function thread(m,wasm,root,depth,height,pitch,start,clearance=0){
+export function thread(m,wasm,root,depth,height,pitch,start,clearance=0){
   // Use a swept radial cross-section. Both flanks rise at less than 45°
   // from vertical so the external rib and the recess can print upright.
   const half=depth+.72+clearance;
@@ -218,8 +225,9 @@ export function cable(m,p,svg,wasm){
       m.disk(d/2+.18,x,z-d*.7),m.round(d*.69,d+2,.65,x,z-d*.15)
     ]));
     const section=m.subtract(profile,m.sectionUnion(holes));
-    return {groups:[single(m.slice(section,19),'Настольный держатель',p.body)],
-      note:'Печатайте на боковой грани. Кабель защёлкивается сверху.'};
+    const holder=m.slice(section,19);
+    return {groups:[single(holder,'Настольный держатель',p.body)],
+      view:single(m.rotate(holder,[90,0,0]),'Настольный держатель',p.body),note:'Печатайте на боковой грани. Кабель защёлкивается сверху.'};
   }
   if(p.style==='channel'){
     const width=d*2.7+6, h=d+5, span=width-4.4;
@@ -227,7 +235,8 @@ export function cable(m,p,svg,wasm){
     const channel=m.profile([[-w,0],[w,0],[w,h],[w-1.6,h],[w-2.8,z],[w-2.2,z-1.2],[w-2.2,2.2],
       [-w+2.2,2.2],[-w+2.2,z-1.2],[-w+2.8,z],[-w+1.6,h],[-w,h]],p.length);
     const lid=m.profile([[-span/2-.2,0],[span/2+.2,0],[span/2-.38,1.6],[-span/2+.38,1.6]],p.length-.5);
-    return {groups:[single(channel,'Кабель-канал',p.body),single(lid,'Сдвижная крышка',p.accent)]};
+    return {groups:[single(channel,'Кабель-канал',p.body),single(lid,'Сдвижная крышка',p.accent)],
+      view:[...single(channel,'Кабель-канал',p.body),...single(m.move(lid,[0,0,z-1.6]),'Сдвижная крышка',p.accent)]};
   }
   const r=p.flange/2, hub=r*.48, root=hub-3.1, pitch=4.8, flange=3.1;
   const collar=Math.min(11.8,p.drum*.7);
@@ -258,6 +267,8 @@ export function cable(m,p,svg,wasm){
   }
   const base=m.clipped(shaft,cuts),lid=m.clipped(topSolid,[receiver,...cuts]);
   const saved=100*(1-(base.volume()+lid.volume())/(shaft.volume()+topSolid.volume()-m.intersect(topSolid,receiver).volume()));
+  const collarHeight=shoulder+collar+flange-.02;
   return {groups:[single(base,'Шпуля с винтом',p.body),single(lid,'Щёчка с резьбой',p.accent)],
+    view:[...single(base,'Шпуля с винтом',p.body),...single(m.move(m.rotate(lid,[180,0,0]),[0,0,collarHeight]),'Щёчка',p.accent)],
     note:'Резьба с шагом 4,8 мм.'+(saved>.5?' В сравнении со сплошной шпулей: −'+Math.round(saved)+'% объёма пластика.':'')};
 }

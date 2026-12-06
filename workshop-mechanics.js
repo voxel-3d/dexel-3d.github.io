@@ -132,8 +132,11 @@ export function tube(m,p){
   const bosses=latticeCorners(span).map(([x,y])=>m.move(m.cylinder(2.55,depth),[x,y,0]));
   const half=m.clipped(m.combine([shell,...bosses]),[...openings,...screws]);
   const lid=m.clipped(m.slice(bodySide,t),screws);
+  const position=(solid,deg)=>m.rotate(m.move(m.rotate(solid,[0,90,0]),[span/2-t*1.16,0,z]),[0,0,deg]);
+  const view=[...single(half,'Открытая камера',p.body),...single(m.move(lid,[0,0,depth]),'Крышка',p.body),
+    ...ports.flatMap((deg,i)=>single(position(frontPort,deg),'Патрубок '+(i+1),p.accent))];
   return {groups:[single(half,'Открытая камера',p.body),single(lid,'Крышка камеры',p.body),
-    ...ports.map((deg,i)=>single(frontPort,'Посадка '+(i+1),p.accent))],
+    ...ports.map((deg,i)=>single(frontPort,'Посадка '+(i+1),p.accent))],view,
     note:'Вставьте полые патрубки в пазы корпуса и закрепите крышку четырьмя винтами Ø2,5 мм.'};
 }
 

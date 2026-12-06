@@ -26,6 +26,9 @@
     <form class="suite-settings" id="settings" aria-label="Параметры модели"></form>
     <section class="suite-preview" aria-label="Трёхмерная модель">
       <div class="suite-camera">
+        <label>Вид <select id="studio-view">
+          <option value="assembly">В сборе</option><option value="print">На столе печати</option>
+        </select></label>
         <div class="suite-actions" id="bridge-tools" hidden>
           <button id="bridge-toggle" class="suite-btn" type="button" aria-pressed="false">Поставить перемычку</button>
           <button id="bridge-undo" class="suite-btn" type="button" disabled>Убрать последнюю</button>

@@ -70,7 +70,9 @@ export function buildHolder(m,base,p,coasterHeight){
     // Two rounded windows go through the side walls while preserving the upper rail and floor.
     const zSize=Math.max(4,wallHeight-5);
     const zMid=t+wallHeight/2;
-    const window=rounded(m,0,zMid,Math.min(h*.59,48),zSize,Math.min(5,zSize*.31));
+    const half=Math.min(h*.295,24,zSize*.72), bottom=zMid-zSize/2, roof=zMid+zSize/2;
+    const window=m.make([[[-half,bottom],[half,bottom],[half,roof-half],
+      [0,roof],[-half,roof-half]]]);
     const axis=m.keep(m.slice(window,w+2*t+10).rotate([90,0,90]));
     const centered=m.keep(axis.translate([-(w+2*t+10)/2,0,0]));
     wall=m.subtract(wall,centered);

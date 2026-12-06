@@ -90,7 +90,7 @@ function buildCoaster(m,p,logo){
       Math.max(measured.max[0],footprint.max[0]+x)-Math.min(measured.min[0],footprint.min[0]+x),
       Math.max(measured.max[1],footprint.max[1]+y)-Math.min(measured.min[1],footprint.min[1]+y));
     const [x,y]=footprintSize(right)<=footprintSize(above)?right:above;
-    holder={solid:m.keep(support.solid.translate([x,y,0])),name:'Органайзер на '+p.holderCount+' костеров',color:p.holderColor};
+    holder={solid:m.keep(support.solid.translate([x,y,0])),center:[x,y],name:'Органайзер на '+p.holderCount+' костеров',color:p.holderColor};
     graphics.push({section:m.keep(support.floor.translate([x,y])),color:p.body},
       {section:m.keep(support.top.translate([x,y])),color:p.holderColor});
   }
@@ -226,7 +226,12 @@ export function buildStencilTool(wasm,p,logo,bridges){
     const stl=[readMesh(total,p.body)];
     if(design.holder){parts.push(asMesh(design.holder));stl.push(asMesh(design.holder));}
     const {shift,width,depth}=centerPrintLayout(parts,stl);
-    return {parts,stl,svg:exportVector(design.graphics),openPaths:design.openPaths,warning:design.warning,shift,width,depth,holder:Boolean(design.holder)};
+    const assembly=design.holder&&p.holderType!=='rack'?parts.map((part,index)=>{
+      if(index===parts.length-1) return part;
+      const [x,y]=design.holder.center;
+      return {...part,positions:part.positions.map((value,i)=>value+[x,y,p.holderWall][i%3])};
+    }):undefined;
+    return {parts,stl,assembly,svg:exportVector(design.graphics),openPaths:design.openPaths,warning:design.warning,shift,width,depth,holder:Boolean(design.holder)};
 
   }finally{m.dispose();}
 }

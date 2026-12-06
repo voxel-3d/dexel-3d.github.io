@@ -27,6 +27,11 @@
       <details open>
         <summary>Текст <span class="sign-help" aria-hidden="true">?</span></summary>
         <p>Высота считается по заглавной букве. Если выступы или ширина ячейки не помещаются, масштаб меняется одинаково для всей надписи.</p>
+        <div class="suite-actions" aria-label="Быстрые пресеты">
+          <button class="suite-btn" type="button" data-sign-preset="case">Полые буквы</button>
+          <button class="suite-btn" type="button" data-sign-preset="light">Светорассеиватель</button>
+          <button class="suite-btn" type="button" data-sign-preset="plaque">Шильд</button>
+        </div>
         <label>Надпись<input name="text" value="DEXEL 3D" maxlength="32" required></label>
         <label>Тип изделия<select name="product"><option value="letters">Отдельные буквы</option><option value="plaque">Шильд / вывеска на подложке</option></select></label>
         <div data-stepper="height"></div>
@@ -82,7 +87,7 @@
     </form>
     <section class="suite-preview sign-preview" aria-label="Трёхмерная модель">
       <div class="suite-camera sign-camera">
-        <label>Вид <select id="sign-view"><option value="model">3D-модель</option><option value="print">Раскладка деталей</option></select></label>
+        <label>Вид <select id="sign-view"><option value="model">В сборе</option><option value="print">На столе печати</option></select></label>
         <label id="sign-part-field" hidden>Деталь <select id="sign-part"></select></label>
         <button type="button" class="suite-btn" id="sign-reset">Сбросить вид</button>
       </div>

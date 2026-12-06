@@ -1,3 +1,5 @@
+import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
+import {supportStatus} from './cad-print-check.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js?v=qr-vector-1';
@@ -97,10 +99,11 @@ function show(message,error=false) {
   status.toggleAttribute('data-error',error);
 }
 
-function draw() {
+const draw=renderWhileVisible(()=>{
+  if(!renderer||!grid) return;
   grid.visible=(!photoMode||!backlit)&&(!(kind==='keychain'||badgeMode)||camera.position.z>=0);
   renderer.render(scene,camera);
-}
+});
 
 function resetView() {
   if (!box || !controls) return;
@@ -157,11 +160,11 @@ function arrangeBed(result,p){
 
 function preview() {
   renderer=new THREE.WebGLRenderer({antialias:true});
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  renderer.setPixelRatio(viewportPixelRatio());
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   host.append(renderer.domElement);
   scene=new THREE.Scene();
-  scene.background=new THREE.Color(badgeMode?'#111317':'#212321');
+  scene.background=new THREE.Color('#111317');
   camera=new THREE.PerspectiveCamera(42,1,.1,2500);
   camera.up.set(0,0,1);
   camera.position.set(65,-90,105);
@@ -200,6 +203,15 @@ function qrBounds(parts){
   }
   return hi.map((value,i)=>value-lo[i]);
 }
+
+const studioView=$('studio-view');
+function visibleParts(){
+  if(qrMode) return qrParts();
+  if(studioView?.value==='print') return model.exportParts??model.parts;
+  return model.assembly??model.parts;
+}
+studioView?.addEventListener('change',()=>{if(model) renderModel(visibleParts());});
+document.addEventListener('visibilitychange',()=>{if(qrMode&&document.hidden) stopAssembly();});
 
 function qrParts(){
   if(qrView==='print') return model.exportParts;
@@ -272,7 +284,7 @@ function refreshBacklight() {
   if (!lamp) return;
   lamp.visible=backlit;
   lamp.position.set(0,config?.panel==='arc'?100:0,config?.panel==='arc'?0:-100);
-  scene.background.set(backlit?'#141410':'#212321');
+  scene.background.set(backlit?'#141410':'#111317');
   for (const mesh of group.children) {
     if (mesh.userData.transmission) mesh.material=backlit?mesh.userData.transmission:mesh.userData.plastic;
   }
@@ -336,7 +348,7 @@ function update() {
         if(!model.kit&&qrView==='exploded') $('qr-view').value=qrView='assembly';
         $('qr-motion').hidden=!model.motion||!renderer;
       }
-      renderModel(qrMode?qrParts():model.parts);
+      renderModel(visibleParts());
       const size=qrMode?qrBounds(model.parts):box.getSize(new THREE.Vector3()).toArray();
       const dimensions=size.map(n=>format.format(n)).join(' × ');
       const density={PETG:1.27,PLA:1.24,ABS:1.04}[p.material];
@@ -344,7 +356,7 @@ function update() {
       const mesh=model.metrics;
       const precision=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
       const stats=mesh?` · ${mesh.width} × ${mesh.height} точек · шаг ${precision.format(mesh.pitch)} мм · ${format.format(model.stl.reduce((sum,part)=>sum+triangleCount(part),0))} треугольников`:'';
-      show(dimensions+' мм · ≈ '+format.format(mass)+' г ('+p.material+', сплошной объём)'+stats+(renderer?'':' · 3D-просмотр недоступен'));
+      show(dimensions+' мм · ≈ '+format.format(mass)+' г ('+p.material+')'+stats+(!qrMode?' · '+supportStatus(model.stl):'')+(renderer?'':' · 3D-просмотр недоступен'));
       if(qrMode) {
         $('export-stl').textContent=model.zip?'Скачать STL (ZIP)':'Скачать STL';
         $('qr-view').querySelector('[value=exploded]').disabled=!model.kit;
@@ -470,6 +482,29 @@ if(badgeMode){
     update();
   });
 }
+const viewPresets={
+  chevron:[['Тактический',{shape:'octagon',size:'80x50',chamfer:'soft'}],['Круглый',{shape:'round',size:'80x80'}]],
+  keychain:[['Автономер',{style:'plate',text:'А123ВС',region:'123'}],['Жетон',{style:'pet'}]],
+  lithophane:[['Цветной рельеф',{style:'relief',layers:'4'}],['Изогнутая литофания',{style:'light',panel:'arc',curve:120}]],
+  qr:[['Настольный QR',{mount:'stand',content:'link'}],['Табличка Wi-Fi',{mount:'tape',content:'wifi',ssid:'DEXEL Guest'}]],
+  stencil:[['Костер с сотами',{mode:'coaster',shape:'hex',pattern:'honey'}],['Трафарет',{mode:'stencil',handle:true}]]
+};
+const quickPresets=document.createElement('fieldset');
+const quickLegend=document.createElement('legend');
+quickLegend.textContent='Быстрые пресеты';
+const quickActions=document.createElement('div');
+quickActions.className='suite-actions';
+for(const [title,values] of viewPresets[kind]??[]){
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='suite-btn';
+  button.textContent=title;
+  button.addEventListener('click',()=>{fields.restore({...fields.values(),...values});update();});
+  quickActions.append(button);
+}
+quickPresets.append(quickLegend,quickActions);
+form.prepend(quickPresets);
+
 const paletteColors=['body','border','ink','iconColor'];
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{

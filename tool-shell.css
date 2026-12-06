@@ -80,3 +80,18 @@ body:is(.cad-suite,.box-cad) {
   :is(.suite-camera,.suite-footer,.cad-view,.cad-motion,.cad-footer) :is(button,select) { font-size:.8rem; }
   .cad-view .cad-reset { margin-inline-start:0; }
 }
+.cad-dimension-stepper {
+  display:grid;
+  min-width:0;
+  grid-template-columns:2.2rem minmax(0,1fr) 2.2rem;
+  gap:.25rem;
+}
+.cad-dimension-stepper input { width:100%; min-width:0; }
+.cad-dimension-stepper .suite-btn {
+  padding:.25rem;
+  min-height:2.2rem;
+  color:#efd9a5;
+  background:#24231e;
+  border:1px solid #736140;
+  border-radius:6px;
+}

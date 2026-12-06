@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Лампы и ночники 3D — DEXEL 3D</title>
+  <meta name="description" content="Редактор плафонов, основания и рассеивателя. Экспорт STL и 3MF.">
+  <link rel="canonical" href="https://dexel3d.ru/lamp-generator.html">
+  <link rel="icon" href="assets/dexel-icon.png">
+  <link rel="stylesheet" href="cad-suite.css">
+  <link rel="stylesheet" href="tool-shell.css?v=1">
+  <link rel="stylesheet" href="workshop-cad.css">
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
+  </script>
+  <script type="module" src="workshop-cad.js"></script>
+</head>
+<body class="cad-suite workshop-cad" data-workshop="lamp">
+  <header class="tool-header">
+    <a class="tool-brand" href="./" aria-label="На главную DEXEL 3D">DEXEL <strong>3D</strong></a>
+    <h1>Лампы и ночники 3D</h1>
+    <nav aria-label="Навигация инструментов"><a href="tools.html#constructors">← Инструменты</a></nav>
+  </header>
+  <main class="suite-layout">
+    <form class="suite-settings" id="settings" aria-label="Параметры модели"></form>
+    <section class="suite-preview" aria-label="Трёхмерная модель">
+      <div class="suite-camera suite-actions">
+        <label>Вид <select id="workshop-view">
+          <option value="assembly">В сборе · тёплое свечение</option>
+          <option value="print">На столе печати</option>
+        </select></label>
+        <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
+      </div>
+      <div id="scene" class="suite-scene"></div>
+      <footer class="suite-footer">
+        <output id="model-status" aria-live="polite">Загрузка CAD-движка…</output>
+        <output id="workshop-support"></output>
+        <div class="suite-actions">
+          <button class="suite-btn" id="workshop-stl" type="button" disabled>Скачать STL</button>
+          <button class="suite-btn" id="workshop-3mf" type="button" disabled>Скачать 3MF</button>
+          <button class="suite-btn suite-order" id="workshop-order" type="button" disabled>Заказать печать в DEXEL 3D</button>
+        </div>
+        <span class="suite-feedback" id="feedback" aria-live="polite"></span>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

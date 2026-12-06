@@ -1,3 +1,6 @@
+import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
+import {supportStatus} from './cad-print-check.js';
+import {dimensionStepper} from './cad-steppers.js';
 import {mountBoxMotion,lidPose} from './box-motion.js?v=box-variants-1';
 import {mountBoxPanel,profiles} from './box-panel.js';
 import * as THREE from 'three';
@@ -22,7 +25,10 @@ const modeButtons = [...document.querySelectorAll('[data-view]')];
 const format = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2});
 const mm = values => values.map(value => format.format(value)).join(' × ');
 let wasm, renderer, scene, camera, controls, model;
-let frame = 0;
+const render=renderWhileVisible(()=>{
+  if(renderer) renderer.render(scene,camera);
+});
+
 let initialViewReady = false;
 let mode = 'closed';
 let meshes = [];
@@ -206,12 +212,6 @@ function reliefPolygons(p) {
   return runs;
 }
 
-function render() {
-  if (renderer && !frame) frame = requestAnimationFrame(() => {
-    frame = 0;
-    renderer.render(scene,camera);
-  });
-}
 
 function resize() {
   const {clientWidth:w,clientHeight:h} = viewport;
@@ -274,7 +274,7 @@ function layout(refreshCuts=true) {
 
 function mountScene(canvas,context) {
   renderer = new THREE.WebGLRenderer({canvas,context,antialias:true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,2));
+  renderer.setPixelRatio(viewportPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.domElement.tabIndex = 0;
@@ -343,14 +343,22 @@ function renderModel() {
   }
 }
 
+const printGeometry=(part,p)=>{
+  const flip=faceDown(part,p), shift=printZ(part,p);
+  return {...part,positions:part.positions.map((value,i)=>{
+    const axis=i%3, coordinate=flip&&axis!==0?-value:value;
+    return coordinate+(axis===2?shift:0);
+  })};
+};
 function statusText(result, p) {
   const estimate=result.parts.reduce((sum,part)=>sum+part.volume,0)/1000;
   const duration=format.format(Math.max(.1,estimate/(3.5*3.6)+.20));
+  const supports=' · '+supportStatus(result.parts.map(part=>printGeometry(part,p)));
   if(result.assembledParts){
     const part=result.parts[0];
     const net=[0,1].map(i=>part.bounds.max[i]-part.bounds.min[i]);
     return 'Внутри '+mm(result.inner)+' мм · развёртка '+mm(net)+' мм · ~'+format.format(estimate*1.27)+
-      ' г · ~'+duration+' ч (оценка)'+(Math.max(...net)>260?' · Развёртка больше стола 260 мм':'');
+      ' г · ~'+duration+' ч (оценка)'+(Math.max(...net)>260?' · Развёртка больше стола 260 мм':'')+supports;
   }
   const lid = result.parts.find(part => part.name === 'lid.stl');
   const grams=estimate*(p.material==='PETG'?1.27:1.24);
@@ -361,7 +369,7 @@ function statusText(result, p) {
   });
   return 'Снаружи '+mm(outside)+' мм · внутри '+mm(result.inner)+' мм · крышка '+
     (lid ? format.format(lid.bounds.max[2]-lid.bounds.min[2])+' мм' : 'нет')+
-    ' · ~'+format.format(grams)+' г ('+p.material+', сплошной пластик) · ~'+duration+' ч (оценка)';
+    ' · ~'+format.format(grams)+' г ('+p.material+') · ~'+duration+' ч (оценка)'+supports;
 }
 
 function update() {
@@ -525,6 +533,13 @@ $('apply-item-size').addEventListener('click',()=>{
   edit();
 });
 
+for(const [id,title,step] of [['width','Ширина',1],['depth','Глубина',1],['height','Высота',1],['wall','Стенка',.2]]){
+  const input=$(id);
+  const marker=document.createComment('');
+  input.before(marker);
+  marker.replaceWith(dimensionStepper(input,title,step));
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden) motion.stop();});
 form.addEventListener('submit',event => event.preventDefault());
 form.addEventListener('input',event => {
   if (['preset','relief-logo','cut-preset','cut-surface','item-width','item-depth','item-height','item-clearance'].includes(event.target.id)) return;

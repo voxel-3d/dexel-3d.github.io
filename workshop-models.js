@@ -1,3 +1,5 @@
+import {flagshipTools} from './workshop-flagship-fields.js';
+
 const number=(id,label,value,min,max,step=1,when)=>({id,label,value,min,max,step,when,type:'number'});
 const select=(id,label,options,when)=>({id,label,options,when,type:'select',value:Object.keys(options)[0]});
 const check=(id,label,value=false,when)=>({id,label,value,when,type:'checkbox'});
@@ -16,6 +18,7 @@ export const commonFields=[
 ];
 
 export const tools={
+  ...flagshipTools,
   gridfinity:{
     title:'Органайзеры Gridfinity 3D', category:'workshop', fields:[
       form({bin:'Лоток Bin',baseplate:'Базовая сетка Baseplate'}),...grids(5),
@@ -107,7 +110,9 @@ export const tools={
     ]
   },
   'maze-box':{
-    title:'Шкатулки-головоломки и криптексы',category:'home',fields:[
+    title:'Шкатулки-головоломки и криптексы',category:'home',
+    presets:[['Компактный',{diameter:42,height:48,complexity:4}],['Длинный путь',{diameter:55,height:73,complexity:8}]],
+    fields:[
       number('diameter','Диаметр корпуса, мм',48,34,90),number('height','Высота корпуса, мм',58,37,110),
       number('complexity','Уровней лабиринта',5,3,9),
       number('seed','Seed лабиринта',1973,1,2147483647),

@@ -81,6 +81,35 @@ function wire(points,r,color){
 }
 
 const presets={
+  'vase-planter':{view:[.59,-1.4,1.05],async assemble(add,make){
+    const [planter]=await make({style:'planter',profile:'polygon',pattern:'rib',height:85,top:103,bottom:72,
+      wall:1.55,accent:'#75603e',body:'#9c8462'},true);
+    add(posed(planter,-45,6,0));
+    const [vase]=await make({style:'vase',profile:'amphora',pattern:'twist',twist:100,height:140,
+      bottom:53,waist:49,top:66,body:'#686c73'});
+    add(posed(vase,37,8,0));
+  }},
+  lamp:{view:[.64,-1.3,.99],async assemble(add,make){
+    const [lit]=await make({profile:'tulip',pattern:'twist',twist:96,height:132,bottom:78,waist:71,
+      top:98,body:'#26292e',accent:'#f2ca89'},true);
+    add(lit);
+  }},
+  'drawer-cabinet':{view:[.67,-1.69,.99],async assemble(add,make){
+    const [cabinet]=await make({width:53,depth:64,height:27,columns:2,rows:2,divX:1,
+      body:'#343941',accent:'#9c8462'},true);
+    for(const mesh of cabinet.children) if(mesh.userData.travel&&mesh.geometry.boundingBox.min.z<33){
+      mesh.position.y-=mesh.userData.travel*.61;
+    }
+    add(cabinet);
+  }},
+  'headphone-stand':{view:[.65,-1.34,.83],async assemble(add,make){
+    const [stand]=await make({height:129,span:62,radius:66,tray:true,body:'#30383b',accent:'#c9a754'},true);
+    add(stand);
+  }},
+  'universal-stand':{view:[.76,-1.52,1.24],async assemble(add,make){
+    const [stand]=await make({style:'laptop',width:165,depth:124,laptopAngle:23,body:'#343941',accent:'#c6a147'},true);
+    add(stand);
+  }},
   gridfinity:{view:[.74,-1.52,1.43], async assemble(add,make){
     const [tray]=await make({nx:2,ny:3,divX:1,divY:2,units:4,label:true,lip:true,scoop:true});
     add(tray,block(42,4.2,.65,gold,0,-59.7,28.25));
@@ -166,16 +195,23 @@ const presets={
 
 export async function makeComposition(id,wasm,builder,defaults){
   const materialCache=new Map();
-  const build=async override=>{
+  const build=async (override,assembled=false)=>{
     const params={...defaults,body:graphite,accent:gold,...override};
     const artwork=id==='badge-table'?await badgeArtwork(params):null;
     const m=helpers(wasm);
     try{
-      return builder(m,params,artwork,wasm).groups.map(parts=>{
+      const result=builder(m,params,artwork,wasm);
+      const partsToDraw=assembled&&result.view?[result.view]:result.groups;
+      return partsToDraw.map(parts=>{
         const group=new THREE.Group();
-        for(const {solid,color} of parts){
+        for(const {solid,color,glow,travel} of parts){
           if(!materialCache.has(color)) materialCache.set(color,plastic(color));
-          group.add(printedPart(readMesh(solid,color),{material:materialCache.get(color)}));
+          const material=glow?plastic(color):materialCache.get(color);
+          if(glow){material.emissive.set('#e99131');material.emissiveIntensity=.30;}
+          const mesh=printedPart(readMesh(solid,color),{material});
+          mesh.userData.travel=travel;
+          mesh.geometry.computeBoundingBox();
+          group.add(mesh);
         }
         return group;
       });

@@ -1,3 +1,4 @@
+import {overhangArea} from './cad-print-check.js';
 import {context,readMesh} from './mesh-solid.js';
 import {vectorText} from './vector-text.js';
 
@@ -50,7 +51,7 @@ export const single=(solid,name,color)=>[{solid,name,color}];
 export function layout(wasm,builder,p,svg){
   const m=helpers(wasm);
   try{
-    const {groups,note='',view}=builder(m,p,svg,wasm);
+    const {groups,note='',view,massVolume}=builder(m,p,svg,wasm);
     const entries=groups.filter(group=>group.length).map(group=>{
       const solid=m.keep(m.combine(group.map(part=>part.solid)).simplify(.0015));
       if(solid.isEmpty()||solid.status()!=='NoError') throw new Error('Проверьте размеры: не удалось построить замкнутую деталь.');
@@ -87,21 +88,8 @@ export function layout(wasm,builder,p,svg){
       for(const {solid,color,name} of group) parts.push(read(solid,color,name));
     }
     const steep=overhangArea(stl);
-    return {parts,stl,exportGroups,note,view:view?.map(part=>({...readMesh(part.solid,part.color),name:part.name,opacity:part.opacity})),supportFree:steep<.12,tooLarge:Math.max(extentX,extentY)>260};
+    return {parts,stl,exportGroups,note,massVolume,
+      view:view?.map(({solid,...appearance})=>({...readMesh(solid,appearance.color),...appearance})),
+      supportFree:steep<.12,tooLarge:Math.max(extentX,extentY)>260};
   }finally{m.dispose();}
-}
-
-// Inspect the exported orientation, excluding the build plate and 45° faces.
-function overhangArea(parts){
-  let area=0;
-  for(const {positions:p} of parts) for(let i=0;i<p.length;i+=9){
-    const [x,y,z,ax,ay,az,bx,by,bz]=p.subarray(i,i+9);
-    if(Math.max(z,az,bz)<.008) continue;
-    const u=[ax-x,ay-y,az-z],v=[bx-x,by-y,bz-z];
-    const nz=u[0]*v[1]-u[1]*v[0];
-    if(nz>=0) continue;
-    const n=Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],nz);
-    if(nz<-.716*n) area-=nz/2;
-  }
-  return area;
 }

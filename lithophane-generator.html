@@ -26,7 +26,10 @@
   <main class="suite-layout">
     <form class="suite-settings" id="settings" aria-label="Параметры модели"></form>
     <section class="suite-preview" aria-label="Трёхмерная модель">
-      <div class="suite-camera"><span>3D-модель · сетка 10 мм</span><div class="suite-actions"><button class="suite-btn" id="light-test" type="button" aria-pressed="false" hidden>Проверить на просвет</button><button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button></div></div>
+      <div class="suite-camera">
+        <label>Вид <select id="studio-view">
+          <option value="assembly">В сборе</option><option value="print">На столе печати</option>
+        </select></label><span>3D-модель · сетка 10 мм</span><div class="suite-actions"><button class="suite-btn" id="light-test" type="button" aria-pressed="false" hidden>Проверить на просвет</button><button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button></div></div>
       <div id="scene" class="suite-scene"></div>
       <footer class="suite-footer">
         <output id="model-status" aria-live="polite">Загрузка CAD-движка…</output>

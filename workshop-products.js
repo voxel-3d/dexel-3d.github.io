@@ -29,9 +29,11 @@ export function stand(m,p){
       m.box(tongue,5,t,0,2,0)
     ]);
     const cut=m.slice(m.round(w*.61,length*.59,2,0,length*.55+4),t+.4,-.2);
-    return {groups:[decorated,
-      single(p.windows?m.clipped(panel,[cut]):panel,'Съёмная спинка с язычком',p.body)],
-      note:'Спинка вставляется язычком в наклонный паз площадки.'};
+    const backrest=p.windows?m.clipped(panel,[cut]):panel;
+    const backrestName='Съёмная спинка с язычком';
+    const mounted=m.move(m.rotate(backrest,[p.angle,0,0]),[0,y,t]);
+    return {groups:[decorated,single(backrest,backrestName,p.body)],
+      view:[...decorated,...single(mounted,backrestName,p.body)],note:'Спинка вставляется язычком в наклонный паз площадки.'};
   }
   const ledge=front+(p.style==='game'?p.device*.55:p.device);
   const panel=[[0,t-.06],[t,t-.06],[back+t,h],[back,h]];
@@ -125,8 +127,11 @@ export function deskBadge(m,p,lines){
   const rise=h*.72,d=h*.65;
   const frame=m.profile([[-d/2-4,0],[d/2,0],[1.5,rise],[0,rise],[-d/2,4],
     [-d/2-3,4],[-d/2-4,3]],w);
+  const slope=Math.atan2(rise-4,d/2), tilt=slope*180/Math.PI;
+  const assembled=plate.map(part=>({...part,solid:m.move(m.rotate(part.solid,[tilt,0,0]),
+    [0,-d/2+h/2*Math.cos(slope)-.2,4+h/2*Math.sin(slope)])}));
   return {groups:[single(frame,'Призма с нижней полкой',p.body),plate],
-    note:'Лицевая пластина ставится на нижнюю полку призмы. Поле QR рассчитано под наклейку.'};
+    view:[...single(frame,'Призма',p.body),...assembled],note:'Лицевая пластина ставится на нижнюю полку призмы. Поле QR рассчитано под наклейку.'};
 }
 
 function cookieOutline(m,p,svg){
@@ -167,7 +172,11 @@ export function cookie(m,p,svg){
   const art=m.intersect(m.inner(stamp,.65),text);
   const tongue=m.profile([[-1.65,9.3],[1.65,9.3],[0,11.12]],9.85);
   const knob=m.combine([m.cylinder(8.3,3.8,0,4.7),m.cylinder(4.7,4.4,3.75),m.cylinder(4.7,1.3,8.07,5.35),tongue]);
-  return {groups:[single(cutter,'Вырубка с бортиком',p.body),m.tint(face,art,'Рабочая пластина штампа',p.body,p.accent,thickness,p.relief),
-    single(knob,'Ручка штампа',p.body)],
+  const printing=m.tint(face,art,'Рабочая пластина штампа',p.body,p.accent,thickness,p.relief);
+  const x=p.width*.63+p.rim;
+  const view=[...single(m.move(cutter,[-x,0,0]),'Вырубка',p.body),
+    ...printing.map(part=>({...part,solid:m.move(part.solid,[0,0,9.15])})),
+    ...single(knob,'Ручка штампа',p.body)];
+  return {groups:[single(cutter,'Вырубка с бортиком',p.body),printing,single(knob,'Ручка штампа',p.body)],view,
     note:'Ручка печатается отдельно и приклеивается к обратной стороне штампа.'};
 }

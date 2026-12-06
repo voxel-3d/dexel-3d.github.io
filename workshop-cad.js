@@ -1,16 +1,22 @@
+import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js';
 import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
+import {lampExamples,lampFromPrompt,lampSocketSizes} from './workshop-flagship-fields.js';
+import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
+import {lamp,vasePlanter} from './workshop-vessels.js';
+import {cabinet} from './workshop-cabinet.js';
+import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js';
 import {layout} from './workshop-solid.js';
 import {battery,cable,gridfinity,pegboard} from './workshop-storage.js';
 import {badgeArtwork,cookie,deskBadge,stand} from './workshop-products.js';
 import {adapter,maze,tube} from './workshop-mechanics.js';
 
-const builders={gridfinity,pegboard,'battery-sd':battery,'cable-spool':cable,stand,'adapter-funnel':adapter,
+const builders={'vase-planter':vasePlanter,lamp,'drawer-cabinet':cabinet,'headphone-stand':headphoneStand,'universal-stand':universalStand,gridfinity,pegboard,'battery-sd':battery,'cable-spool':cable,stand,'adapter-funnel':adapter,
   'badge-table':deskBadge,'cookie-cutter':cookie,'maze-box':maze,'tube-connector':tube};
 const id=document.body.dataset.workshop;
 const tool=tools[id];
@@ -20,12 +26,12 @@ const fields=[...tool.fields,...commonFields];
 const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
 const density={PETG:1.27,PLA:1.24,ABS:1.04};
 const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
-let svg=null, model=null, fitted=false, revision=0, pending=0, frame=0, buildNeeded=true, wasm, renderer, controls;
+let svg=null, model=null, fitted=false, revision=0, pending=0, buildNeeded=true, wasm, renderer, controls;
 const scene=new THREE.Scene(), group=new THREE.Group(), bounds=new THREE.Box3();
 const camera=new THREE.PerspectiveCamera(42,1,.1,2500);
 camera.up.set(0,0,1);
 camera.position.set(170,-215,175);
-scene.background=new THREE.Color(0x171b21);
+scene.background=new THREE.Color(0x111317);
 scene.add(group,new THREE.HemisphereLight(0xffefd7,0x444a58,2.4));
 for(const [color,intensity,position] of [
   [0xffe6c2,2.25,[90,-65,160]],[0xb6d5f1,1.35,[-80,85,110]]
@@ -68,18 +74,83 @@ function fieldset(title,items){
       row.append(input,label);
     }else{
       if(field.value!==undefined) input.value=field.value;
-      row.append(label,input);
+      row.append(label,field.type==='number'?dimensionStepper(input,field.label):input);
     }
     input.addEventListener('change',()=>{
       if(field.type==='number') input.value=fieldValue(field);
     });
     input.addEventListener('input',()=>{
+      if(id==='lamp'&&field.id==='socket') $('mount').value=lampSocketSizes[input.value];
       if(field.type!=='file') requestBuild();
     });
     block.append(row);
   }
   form.append(block);
 }
+function quickButton(text,action){
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='suite-btn';
+  button.textContent=text;
+  button.addEventListener('click',action);
+  return button;
+}
+function applyPreset(params){
+  for(const [key,value] of Object.entries(params)){
+    const input=$(key);
+    if(!input) continue;
+    if(input.type==='checkbox') input.checked=value;
+    else input.value=value;
+  }
+  requestBuild();
+}
+function presetsSection(){
+  const container=document.createElement('fieldset');
+  const legend=document.createElement('legend');
+  legend.textContent='Быстрые пресеты';
+  const choices=document.createElement('div');
+  choices.className='suite-actions';
+  const kinds=tool.fields.find(item=>item.id==='style'||item.id==='format');
+  const presets=tool.presets??(kinds?Object.entries(kinds.options).slice(0,5).map(([value,label])=>[label,{[kinds.id]:value}]):[]);
+  const defaults=Object.fromEntries(tool.fields.filter(f=>f.type!=='file').map(f=>[f.id,f.value]));
+  choices.append(quickButton('По умолчанию',()=>applyPreset(defaults)),
+    ...presets.map(([label,params])=>quickButton(label,()=>applyPreset({...defaults,...params}))));
+  container.append(legend,choices);
+  form.append(container);
+}
+function promptSection(){
+  const section=document.createElement('fieldset');
+  const legend=document.createElement('legend');
+  legend.textContent='Генерация формы по промпту';
+  const label=document.createElement('label');
+  label.textContent='Опишите плафон';
+  const prompt=document.createElement('textarea');
+  prompt.id='lamp-prompt';
+  prompt.rows=3;
+  prompt.maxLength=240;
+  prompt.placeholder=lampExamples[0];
+  label.append(prompt);
+  const generate=quickButton('Сгенерировать форму',()=>{
+    const preset=lampFromPrompt(prompt.value);
+    if(preset) applyPreset(preset);
+    else prompt.focus();
+  });
+  generate.id='lamp-generate';
+  const examples=document.createElement('div');
+  examples.className='suite-actions lamp-examples';
+  for(const [i,name] of ['Спираль','Киберпанк','Тюльпан','Амфора','Оригами','Конус'].entries()){
+    const example=quickButton(name,()=>{
+      prompt.value=lampExamples[i];
+      generate.click();
+    });
+    example.title=lampExamples[i];
+    examples.append(example);
+  }
+  section.append(legend,label,generate,examples);
+  form.append(section);
+}
+if(id==='lamp') promptSection();
+presetsSection();
 fieldset('Конструкция',tool.fields);
 fieldset('Материал и цвет',commonFields);
 form.addEventListener('submit',event=>event.preventDefault());
@@ -112,20 +183,16 @@ function fieldValue(field){
   return input.value;
 }
 
-function requestDraw(){
-  if(!renderer||document.hidden||frame) return;
-  frame=requestAnimationFrame(()=>{
-    frame=0;
-    renderer.render(scene,camera);
-  });
-}
+const requestDraw=renderWhileVisible(()=>{
+  if(renderer) renderer.render(scene,camera);
+});
 
 function resize(){
   const {clientWidth:w,clientHeight:h}=sceneElement;
   if(!w||!h) return;
   camera.aspect=w/h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setPixelRatio(viewportPixelRatio());
   renderer.setSize(w,h,false);
   requestDraw();
 }
@@ -169,7 +236,7 @@ async function build(params,version){
     if(version!==revision||document.hidden) return;
     buildNeeded=false;
     const next=layout(wasm,builders[id],params,artwork);
-    const volume=next.stl.reduce((sum,part)=>sum+Math.abs(part.volume),0);
+    const volume=next.massVolume??next.stl.reduce((sum,part)=>sum+Math.abs(part.volume),0);
     const modelSize=new THREE.Box3();
     const vertex=new THREE.Vector3();
     for(const {positions} of next.parts){
@@ -183,7 +250,7 @@ async function build(params,version){
     if($('workshop-sides')) $('workshop-sides').hidden=params.style!=='badge';
     renderModel();
     if(first||badgeChanged){fitted=true;setView(params.style==='badge'?'front':undefined);}
-    status.textContent=dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(weight)+' г ('+params.material+', сплошной объём)';
+    status.textContent=dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(weight)+' г ('+params.material+(next.massVolume?' · спиральная стенка':'')+')';
     status.removeAttribute('data-error');
     $('workshop-support').textContent=[
       next.supportFree?'Поддержки: не требуются (0%)':'Поддержки: проверьте свесы в слайсере.',
@@ -211,14 +278,29 @@ function renderModel(){
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
     geometry.computeVertexNormals();
-    group.add(new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
       color:part.color,roughness:.72,transparent:part.opacity!==undefined,opacity:part.opacity??1,
-      depthWrite:part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide
-    })));
+      depthWrite:part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
+      emissive:part.glow?'#dc7a2c':'#000000',emissiveIntensity:part.glow?.42:0
+    }));
+    mesh.userData.travel=part.travel??0;
+    group.add(mesh);
   }
+  setTravel();
   bounds.setFromObject(group);
   requestDraw();
 }
+function setTravel(){
+  const slider=$('workshop-travel');
+  if(!slider) return;
+  const assembled=$('workshop-view').value==='assembly';
+  slider.closest('label').hidden=!assembled;
+  const fraction=Number(slider.value)/100;
+  $('travel-value').textContent=slider.value+'%';
+  for(const mesh of group.children) mesh.position.y=assembled?-fraction*mesh.userData.travel:0;
+  requestDraw();
+}
+$('workshop-travel')?.addEventListener('input',setTravel);
 $('workshop-view')?.addEventListener('change',renderModel);
 $('workshop-new-seed')?.addEventListener('click',()=>{
   let seed;
@@ -274,14 +356,8 @@ try{
     new ResizeObserver(resize).observe(sceneElement);
     resize();
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden){
-        cancelAnimationFrame(frame);
-        frame=0;
-        clearTimeout(pending);
-      }else{
-        if(buildNeeded) requestBuild();
-        requestDraw();
-      }
+      if(document.hidden) clearTimeout(pending);
+      else if(buildNeeded) requestBuild();
     });
     requestBuild();
     wasm=await engine;

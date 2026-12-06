@@ -188,6 +188,14 @@ export function buildLithophane(wasm,p,image) {
   if (p.style==='relief') return relief(wasm,p,image,w,h);
   const sheet=panel(p,image,w,h,p.panel==='arc'?Number(p.curve):0);
   const parts=[sheet];
-  if (p.panel==='stand') parts.push(holder(wasm,w,h,p.maxThickness));
-  return {parts,stl:parts,metrics:sheet.metrics};
+  if(p.panel!=='stand') return {parts,stl:parts,metrics:sheet.metrics};
+  const base=holder(wasm,w,h,p.maxThickness);
+  parts.push(base);
+  const channelY=h/2+14;
+  const raised=sheet.positions.map((value,i,array)=>{
+    if(i%3===0) return value;
+    if(i%3===1) return channelY+p.maxThickness/2-array[i+1];
+    return 3+h/2+array[i-1];
+  });
+  return {parts,stl:parts,assembly:[{...sheet,positions:raised},base],metrics:sheet.metrics};
 }

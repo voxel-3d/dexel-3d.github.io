@@ -14,3 +14,6 @@
 .workshop-cad :is(#workshop-support,#feedback) { color:#decfa9; }
 .workshop-cad :is(#workshop-support,#feedback):empty { display:none; }
 .workshop-cad .suite-footer { line-height:1.35; }
+.workshop-cad #lamp-prompt { min-height:5rem; resize:vertical; }
+.lamp-examples { margin-top:.5rem; }
+.workshop-cad #workshop-travel { display:block; max-width:9rem; accent-color:var(--cad-gold); }

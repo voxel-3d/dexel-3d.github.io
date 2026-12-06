@@ -1,0 +1,135 @@
+const number=(id,label,value,min,max,step=1,when)=>({id,label,value,min,max,step,when,type:'number'});
+const select=(id,label,options,when)=>({id,label,options,when,type:'select',value:Object.keys(options)[0]});
+const check=(id,label,value=false,when)=>({id,label,value,when,type:'checkbox'});
+const style=(...keys)=>p=>keys.includes(p.style);
+const form=options=>select('style','Исполнение',options);
+const surface=()=>select('pattern','Поверхность',{smooth:'Гладкая',rib:'Вертикальные рёбра',twist:'Спираль',wave:'Волны',diamond:'Ромбы / оригами',step:'Ступенчатый рельеф',modular:'Киберпанк · панели с пазами'});
+const profile=()=>select('profile','Профиль',{cylinder:'Цилиндр',tulip:'Тюльпан',amphora:'Амфора',cone:'Конус',barrel:'Бочонок',polygon:'Многогранник'});
+
+export const lampSocketSizes={usb:50,e27:42,e14:31,candle:38};
+
+export const lampExamples=[
+  'Высокая спиральная лампа с частыми рёбрами и узкой талией под E27',
+  'Низкий модульный киберпанк-ночник с 8 гранями под USB',
+  'Волнообразный плафон-тюльпан под LED-ленту',
+  'Плафон-амфора под E14 с 12 рёбрами',
+  'Фонарик оригами с 6 гранями и поворотом 30° под LED-свечу',
+  'Высокий гладкий конический рассеиватель под USB'
+];
+
+export const flagshipTools={
+  'vase-planter':{
+    title:'Кашпо и вазы 3D',category:'home',
+    presets:[['Тюльпан',{profile:'tulip',pattern:'wave',height:126,bottom:72,waist:60,top:98}],
+      ['Кашпо с поддоном',{style:'planter',profile:'polygon',pattern:'rib',height:82,bottom:76,waist:96,top:108}],
+      ['Спиральная ваза',{style:'vase',spiral:true,pattern:'twist',twist:100,height:140,wall:.8}]],
+    fields:[
+      form({vase:'Декоративная ваза',planter:'Кашпо с поддоном'}),
+      check('spiral','Vase Mode · одна стенка (включается в слайсере)',false,style('vase')),
+      profile(),surface(),number('height','Высота, мм',110,35,250),
+      number('bottom','Диаметр низа, мм',72,26,220),number('waist','Диаметр талии, мм',90,26,230),
+      number('top','Диаметр верха, мм',92,26,240),
+      number('wall','Стенка, мм',1.8,.8,3.2,.1),number('floor','Толщина дна, мм',2.4,1.2,5,.1),
+      number('sides','Грани, шт.',8,4,12,1,p=>p.profile==='polygon'),
+      number('frequency','Повторы узора',12,4,36,1,p=>p.pattern!=='smooth'),
+      number('relief','Глубина узора, мм',2,0,9,.1,p=>p.pattern!=='smooth'),
+      number('twist','Скручивание, °',60,-220,220,1,p=>p.pattern==='twist'||p.profile==='polygon'),
+      number('drainage','Дренажные отверстия, шт.',5,1,12,1,style('planter'))
+    ]
+  },
+  lamp:{
+    title:'Лампы и ночники 3D',category:'home',
+    presets:[['Спираль E27',{profile:'amphora',pattern:'twist',socket:'e27',mount:42,height:142,waist:78}],
+      ['Панели USB',{profile:'polygon',pattern:'modular',socket:'usb',mount:50,height:76,sides:8}],
+      ['Волна',{profile:'tulip',pattern:'wave',socket:'usb',mount:50,height:116}]],
+    fields:[
+      select('socket','Основание под',{usb:'LED-лента / USB-шайба',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
+      number('mount','Посадка вставки (по замеру), мм',50,22,105,.5),
+      check('wire','Вырез под провод',true),profile(),surface(),number('height','Высота рассеивателя, мм',110,45,230),
+      number('bottom','Диаметр низа, мм',90,48,210),number('waist','Диаметр талии, мм',105,35,215),
+      number('top','Диаметр верха, мм',92,36,220),number('wall','Стенка рассеивателя, мм',1.6,.8,2.8,.1),
+      number('sides','Грани, шт.',8,4,12,1,p=>p.profile==='polygon'||p.pattern==='modular'),
+      number('frequency','Повторы узора',14,4,36,1,p=>p.pattern!=='smooth'),
+      number('relief','Глубина узора, мм',2.4,0,7,.1,p=>p.pattern!=='smooth'),
+      number('twist','Скручивание, °',66,-180,180,1,p=>p.pattern==='twist'||p.profile==='polygon'),
+      number('seed','Seed формы',1,1,2147483647)
+    ]
+  },
+  'drawer-cabinet':{
+    title:'Тумбочки и модульные ящики',category:'workshop',
+    presets:[['Один ящик',{columns:1,rows:1,width:92,depth:108,height:36}],
+      ['Комод 2 × 2',{columns:2,rows:2,width:72,depth:86,height:32}],
+      ['Сортировка',{columns:2,rows:1,width:100,depth:110,height:40,divX:1,divY:1}]],
+    fields:[
+      number('columns','Столбцы',2,1,4),number('rows','Ряды',2,1,5),number('width','Ширина ящика, мм',72,46,200),
+      number('depth','Глубина ящика, мм',82,48,216),number('height','Высота ящика, мм',32,24,100),
+      number('wall','Стенка, мм',1.8,1.6,2.4,.1),
+      number('fit','Зазор на сторону, мм',.3,.2,.6,.05),
+      select('handle','Ручка',{notch:'Вырез под палец',pull:'Скоба со скосом 45°',label:'Карман для этикетки'}),
+      number('divX','Продольные перегородки',0,0,4),number('divY','Поперечные перегородки',0,0,4),
+      check('stop','Съёмный ограничитель выпадания',true)
+    ]
+  },
+  'headphone-stand':{
+    title:'Подставки под наушники',category:'desk',
+    presets:[['Настольная',{style:'desk',tray:true,hook:true}],['Скоба с винтом',{style:'clamp',table:28,fix:'screw'}],
+      ['На стену',{style:'wall',fix:'screws'}],['Под Skadis',{style:'skadis'}]],
+    fields:[
+      form({desk:'Настольная сборная',clamp:'На край стола',wall:'Настенная',skadis:'Под Skadis'}),
+      number('height','Высота стойки, мм',145,90,220,1,style('desk')),
+      number('table','Толщина столешницы, мм',28,16,45,.5,style('clamp')),
+      number('span','Ширина площадки оголовья, мм',54,30,85),
+      number('radius','Радиус площадки, мм',45,28,95),number('wall','Стенка, мм',2.4,1.6,2.8,.1),
+      select('fix','Крепление',{screw:'Печатный винт',tape:'Площадка под скотч',screws:'Отверстия под саморезы'},
+        p=>p.style==='clamp'||p.style==='wall'),
+      check('hook','Крючок для провода',true),check('tray','Лоток для мелочей',false,style('desk'))
+    ]
+  },
+  'universal-stand':{
+    title:'Универсальные подставки 3D',category:'desk',
+    presets:[['Ноутбук',{style:'laptop'}],['Монитор',{style:'monitor'}],['Колонки',{style:'speaker'}],
+      ['Катушка 608ZZ',{style:'spool',bearing:'metal'}],['Телефон',{style:'phone'}],['Книга',{style:'book'}]],
+    fields:[
+      form({laptop:'Ноутбук',monitor:'Монитор',speaker:'Колонки',spool:'Катушка филамента',
+        phone:'Телефон',tablet:'Планшет',game:'Геймпад',book:'Книга'}),
+      number('width','Ширина стойки, мм',224,110,440,1,style('laptop','monitor','speaker')),
+      number('depth','Глубина, мм',164,90,240,1,style('laptop','monitor','speaker')),
+      number('monitorHeight','Просвет для клавиатуры, мм',65,35,105,1,style('monitor')),
+      number('monitorBed','Ширина зоны печати, мм',245,160,260,1,style('monitor')),
+      number('laptopAngle','Угол ноутбука, °',17,10,35,1,style('laptop')),
+      number('speakerAngle','Угол колонок, °',9,5,15,1,style('speaker')),
+      number('spoolWidth','Ширина катушки, мм',65,50,85,1,style('spool')),
+      select('bearing','Ролики',{metal:'Под подшипники 608ZZ',printed:'На печатной оси'},style('spool')),
+      number('smallWidth','Ширина опоры, мм',52,36,115,1,style('phone','tablet','game','book')),
+      number('angle','Угол опоры, °',61,45,75,1,style('phone','tablet','game','book')),
+      number('device','Толщина устройства / корешка, мм',13,8,35,.5,p=>!['monitor','spool'].includes(p.style)),
+      number('wall','Стенка, мм',2.4,1.6,2.8,.1),
+      check('lip','Передний упор',true,style('laptop','speaker')),
+      check('cable','Вырез под зарядный кабель',true,style('phone','tablet','game'))
+    ]
+  }
+};
+
+export function lampFromPrompt(source){
+  const text=source.trim().toLocaleLowerCase('ru');
+  if(!text) return null;
+  let hash=2166136261;
+  for(const char of text) hash=Math.imul(hash^char.codePointAt(0),16777619)>>>0;
+  const seed=(hash&0x7fffffff)||1;
+  const test=rule=>rule.test(text);
+  const pattern=test(/кибер|модул|панел/)?'modular':test(/спирал|скруч|круч|twist/)?'twist':
+    test(/вол[нх]/)?'wave':test(/ромб|оригами/)?'diamond':test(/ступен/)?'step':test(/рёбр|реб[ер]/)?'rib':'smooth';
+  const face=text.match(/(?:^|\s)(\d{1,2})\s*(?:гран|угл)/u);
+  const twist=text.match(/([+-]?\d{1,3})\s*°/u);
+  const profile=test(/гран|кибер|оригами|модул/)?'polygon':test(/тюльпан/)?'tulip':test(/амфор/)?'amphora':
+    test(/боч/)?'barrel':test(/конус|конич/)?'cone':'cylinder';
+  const socket=test(/[еe]27/)?'e27':test(/[еe]14/)?'e14':test(/свеч/)?'candle':'usb';
+  const high=test(/высок/), low=test(/низк|компакт/), narrow=test(/узк/);
+  const bottom=(low?82:92)+seed%11;
+  return {seed,pattern,profile,socket,mount:lampSocketSizes[socket],
+    height:(high?150:low?61:104)+seed%21,bottom,waist:narrow?Math.round(bottom*.73):bottom+7+seed%9,
+    top:profile==='tulip'?bottom+12:narrow?bottom-4:bottom+seed%8,
+    frequency:test(/част|мелк/)?22+seed%9:9+seed%10,
+    sides:face?Math.min(12,Math.max(4,+face[1])):6+seed%5,
+    twist:twist?Math.min(180,Math.max(-180,+twist[1])):50+seed%75,relief:1.6+seed%15*.15};
+}

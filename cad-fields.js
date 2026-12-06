@@ -1,3 +1,4 @@
+import {dimensionStepper} from './cad-steppers.js';
 import {stencilFields} from './stencil-fields.js';
 import {qrFields} from './qr-fields.js?v=qr-assembly-1';
 import {chevronFields} from './chevron-fields.js?v=badge-plus-1';
@@ -155,7 +156,9 @@ export function mountFields(form,kind) {
         caption.append(field.label,value);
         label.append(caption,input);
         sync=()=>value.textContent=input.value.replace('.',',');
-      } else label.append(field.label,input);
+      } else if(field.type==='number'&&/^(width|height|depth|size|diameter|bottom|base|thickness|earSize)$/.test(field.name)){
+        label.append(field.label,dimensionStepper(input,field.label));
+      }else label.append(field.label,input);
       fieldset.append(label);
       controls.push({field,input,label,sync});
     }

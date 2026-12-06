@@ -1,3 +1,5 @@
+import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
+import {supportStatus} from './cad-print-check.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js';
@@ -44,12 +46,12 @@ function stepper(name,label,min,max,step,value){
 stepper('height','Высота букв',12,500,1,65);
 stepper('spacing','Расстояние между буквами',0.4,40,0.2,3);
 
-function draw(){
-  renderer.render(scene,camera);
-}
+const draw=renderWhileVisible(()=>{
+  if(renderer) renderer.render(scene,camera);
+});
 function makeScene(){
   renderer=new THREE.WebGLRenderer({antialias:true});
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+  renderer.setPixelRatio(viewportPixelRatio());
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   host.prepend(renderer.domElement);
   scene=new THREE.Scene();
@@ -182,7 +184,7 @@ function update(){
       renderModel();
       delete status.dataset.error;
       status.textContent=dimensions(next.size)+' · '+next.segmentCount+' сегм. · '+next.printable.length+' печатных деталей'+
-        (next.notes.length?' · '+next.notes.join(' '):'')+(renderer?'':' · 3D-просмотр недоступен');
+        ' · '+supportStatus(next.printable.map(part=>part.stl))+(next.notes.length?' · '+next.notes.join(' '):'')+(renderer?'':' · 3D-просмотр недоступен');
       $('sign-fit').textContent=layout.ratio<.999
         ? 'Автоподгонка: вся надпись уменьшена до '+numbers.format(layout.ratio*100)+' %. Высота по контуру '+numbers.format(layout.height)+' мм.'
         : 'Высота надписи по контуру: '+numbers.format(layout.height)+' мм.';
@@ -268,6 +270,15 @@ order.addEventListener('submit',async event=>{
   }
 });
 
+const signPresets={
+  case:{product:'letters',wall:'rim',cap:'overlap',led:'none'},
+  light:{product:'letters',wall:'step',cap:'diffuser',led:'strip'},
+  plaque:{product:'plaque',wall:'solid',cap:'flush',led:'none'}
+};
+for(const button of form.querySelectorAll('[data-sign-preset]')) button.addEventListener('click',()=>{
+  for(const [key,value] of Object.entries(signPresets[button.dataset.signPreset])) form.elements[key].value=value;
+  update();
+});
 view.addEventListener('change',()=>{
   $('sign-part-field').hidden=view.value!=='print';
   renderModel();

@@ -6,6 +6,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=resolve(root,'assets/previews');
 const names=['gridfinity','pegboard','battery-sd','cable-spool','stand','adapter-funnel','badge-table','cookie-cutter','maze-box','tube-connector',
+  'vase-planter','lamp','drawer-cabinet','headphone-stand','universal-stand',
   'box','qr','chevron','keychain','stencil','lithophane','sign'];
 const selected=process.argv.slice(2);
 if(selected.some(name=>!names.includes(name))) throw new Error('Неизвестный генератор: '+selected.join(', '));
