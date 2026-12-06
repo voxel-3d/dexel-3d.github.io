@@ -18,24 +18,36 @@ export const commonFields=[
 export const tools={
   gridfinity:{
     title:'Органайзеры Gridfinity 3D', category:'workshop', fields:[
-      ...grids(5),number('units','Высота, U (7 мм на U)',4,2,10),
-      number('divX','Продольных перегородок',1,0,5),number('divY','Поперечных перегородок',0,0,5),
-      check('magnets','Гнёзда под магниты Ø6 × 2 мм'),check('label','Этикетка-козырёк')
+      form({bin:'Лоток Bin',baseplate:'Базовая сетка Baseplate'}),...grids(5),
+      number('units','Высота, U (7 мм на U)',4,2,10,1,is('bin')),
+      number('wall','Толщина стенок, мм',1.55,1.2,2.4,.05),
+      number('divX','Продольных перегородок',1,0,5,1,is('bin')),
+      number('divY','Поперечных перегородок',0,0,5,1,is('bin')),
+      check('light','Облегчённое дно',true),check('scoop','Скругление под палец (Scoop)',false,is('bin')),
+      check('lip','Штабелируемый бортик',false,is('bin')),
+      check('magnets','Гнёзда под магниты Ø6 × 2 мм',false,is('bin')),
+      check('label','Этикетка-козырёк',false,is('bin'))
     ]
   },
   pegboard:{
     title:'Панели и крючки Skadis / Pegboard',category:'workshop',fields:[
-      form({panel:'Перфопанель',hook:'Одиночный крючок',double:'Двойной крючок',drivers:'Держатель отвёрток',cup:'Стаканчик'}),
+      form({panel:'Перфопанель',hook:'Одиночный крючок',double:'Двойной крючок',drivers:'Держатель отвёрток',hex:'Держатель шестигранников',shelf:'Полка с бортиком',cup:'Стаканчик'}),
       select('slot','Формат отверстий',{skadis:'Skadis · 5 × 15 мм',round:'Pegboard · Ø6 мм'}),
-      number('pitch','Шаг отверстий, мм',40,16,50),number('reach','Длина вылета, мм',33,12,70,1,is('hook','double','drivers','cup')),
-      number('nx','Столбцов / мест',4,2,5,1,is('panel','drivers')),number('ny','Рядов',3,2,5,1,is('panel')),
-      check('pegs','Печатные шипы',true,p=>p.style!=='panel')
+      number('pitch','Шаг отверстий, мм',40,16,50),number('reach','Длина вылета, мм',33,12,70,1,is('hook','double','drivers','hex','shelf','cup')),
+      number('nx','Столбцов / мест',4,2,5,1,is('panel','drivers','hex')),number('ny','Рядов',3,2,5,1,is('panel')),
+      select('joints','Стыковка панелей',{none:'Без стыковки',dovetail:'Ласточкин хвост по периметру',clip:'Пазы под клипсы'},is('panel')),
+      number('jointFit','Зазор стыковки на сторону, мм',.22,.20,.25,.01,p=>p.style==='panel'&&p.joints!=='none'),
+      check('screws','Крепление к стене · потай Ø4 мм',true,is('panel')),
+      number('spacer','Отступ от стены, мм',12,10,15,.5,p=>p.style==='panel'&&p.screws),
+      check('pegs' ,'Печатные шипы',true,p=>p.style!=='panel')
     ]
   },
   'battery-sd':{
     title:'Холдеры батареек и карт памяти',category:'workshop',fields:[
-      select('format','Типоразмер',{AA:'AA',AAA:'AAA','18650':'18650',CR2032:'CR2032',SD:'SD',microSD:'microSD',USB:'USB-A'}),
-      ...grids(6),check('label','Рельефная подпись номинала',true)
+      select('format','Типоразмер',{AA:'AA',AAA:'AAA','18650':'18650',CR2032:'CR2032',SD:'SD',microSD:'microSD',USB:'USB-A',combo:'SD + microSD + USB'}),
+      ...grids(6),number('wall','Толщина стенок, мм',1.6,1.2,3.2,.1),
+      number('seat','Глубина посадки, мм',9,4,30,.5),check('light','Облегчённые боковины и дно',true),
+      check('label' ,'Рельефная подпись номинала',true)
     ]
   },
   'cable-spool':{
@@ -43,43 +55,62 @@ export const tools={
       form({desk:'Настольный держатель',channel:'Кабель-канал с крышкой',spool:'Разборная шпуля на резьбе'}),
       number('slots','Число слотов',4,1,10,1,is('desk')),number('diameter','Диаметр провода, мм',5,3,10,.1,is('desk','channel')),
       number('length','Длина канала, мм',90,25,210,1,is('channel')),
-      number('flange','Диаметр шпули, мм',70,40,130,1,is('spool')),number('drum','Ширина намотки, мм',22,12,55,1,is('spool'))
+      number('flange','Диаметр шпули, мм',70,40,130,1,is('spool')),number('drum','Ширина намотки, мм',22,12,55,1,is('spool')),
+      check('windows','Облегчающие окна на обоих фланцах',true,is('spool')),
+      check('locks','Прорези для начала и конца намотки',true,is('spool'))
     ]
   },
   stand:{
     title:'Подставки для гаджетов и геймпадов',category:'home',fields:[
-      form({phone:'Настольная подставка для смартфона / планшета',fold:'Разборная складная подставка',game:'Стойка для геймпада'}),
-      number('angle','Угол наклона, °',62,45,76),number('width','Ширина, мм',70,42,155),
-      check('cable','Вырез под кабель',true),text('label','Рельефная надпись','DEXEL')
+      form({phone:'Настольная подставка для смартфона / планшета',fold:'Складная из двух деталей в паз',game:'Стойка для геймпада'}),
+      number('angle','Угол наклона, °',62,45,75),number('width','Ширина, мм',63,42,155),
+      number('device','Толщина устройства с чехлом, мм',12,8,20,.5),
+      number('back','Высота спинки, мм',44,25,90,1),number('wall','Толщина стенки, мм',2.4,2.4,3.6,.1),
+      check('windows','Облегчить спинку и боковины',true),check('cable','Вырез под кабель',true),
+      text('label','Рельефная надпись','DEXEL')
     ]
   },
-  dogtag:{
-    title:'Тактические жетоны и бирки',category:'personal',fields:[
-      form({rounded:'Скруглённый жетон',oval:'Овал',shield:'Щит'}),...dimensions(22,120),
-      check('eye','Ушко под кольцо',true),text('line1','Строка 1 · позывной','СЕВЕР'),
-      text('line2','Строка 2 · группа крови','A(II) Rh+'),text('line3','Строка 3 · телефон',''),
-      select('icon','Контурная иконка',{none:'Без иконки',shield:'Щит',star:'Звезда',cross:'Медицинский крест',wings:'Крылья'})
+  'adapter-funnel':{
+    title:'Переходники, муфты и воронки 3D',category:'workshop',fields:[
+      form({adapter:'Переходник для труб и шлангов',funnel:'Воронка'}),
+      number('d1','Диаметр входа D1, мм',34,10,120,.5),
+      number('d2','Диаметр выхода D2, мм',20,8,120,.5),
+      number('seat1','Длина входной посадки, мм',10,4,40,.5),
+      number('seat2','Длина выходной посадки, мм',12,4,40,.5),
+      number('cone','Длина перехода, мм (автоподбор для 45°)',12,3,100,.5),
+      number('wall','Толщина стенки, мм',1.8,1.6,3.2,.1),
+      number('taper','Конусность посадок, мм на сторону',.4,0,1.5,.1),
+      check('stop','Стопорный бортик',true),
+      check('handle','Съёмная ручка с проушиной',true,is('funnel')),
+      check('vent','Воздушный канал вдоль носика',true,is('funnel'))
     ]
   },
   'badge-table':{
     title:'Настольные таблички и бейджи',category:'personal',fields:[
       form({tent:'Треугольная настольная призма',badge:'Нагрудный бейдж'}),...dimensions(24,175),
-      text('label','Текст','РЕЗЕРВ'),select('font','Шрифт',{Sans:'Гротеск',Serif:'С засечками',SansMono:'Моноширинный'}),
+      text('label','Имя / надпись','РЕЗЕРВ'),text('role','Должность / вторая строка',''),
+      number('radius','Скругление углов, мм',3,0,12,.5),check('border','Рамка',true),select('font','Шрифт',{Sans:'Гротеск',Serif:'С засечками',SansMono:'Моноширинный'}),
       check('qr','Место под наклейку QR',false,is('tent')),
-      select('mount','Ниша на обороте',{magnet:'Под магнит Ø8 × 2 мм',pin:'Под булавку 25 мм',none:'Без ниши'},is('badge'))
+      select('mount','Крепление',{pin25:'Ниша под булавку 25 × 5 мм',pin32:'Ниша под булавку 32 × 6 мм',
+        magnet8:'Два гнезда под магнит Ø8 × 2 мм',magnet10:'Два гнезда под магнит Ø10 × 2 мм',
+        loop:'Проушина под ленту / клипсу',none:'Без крепления'},is('badge'))
     ]
   },
   'cookie-cutter':{
     title:'Формочки для печенья и штампы',category:'home',fields:[
       form({round:'Круг',heart:'Сердце',star:'Звезда',shield:'Щит',hex:'Шестиугольник'}),
       number('width','Ширина формочки, мм',66,32,115),number('rise','Высота вырубки, мм',14,8,24),
+      number('edge','Толщина режущей кромки, мм',1.05,.8,1.4,.05),
+      number('rim','Ширина упорного бортика, мм',5,4,8,.5),
+      number('relief','Глубина рельефа штампа, мм',1.2,.6,3,.1),
       text('label','Текст штампа','ПРИВЕТ'),{id:'svg',type:'file',label:'Контур SVG (необязательно)'}
     ]
   },
   'maze-box':{
     title:'Шкатулки-головоломки и криптексы',category:'home',fields:[
       number('diameter','Диаметр корпуса, мм',48,34,90),number('height','Высота корпуса, мм',58,37,110),
-      number('complexity','Уровней лабиринта',3,2,7),
+      number('complexity','Уровней лабиринта',5,3,9),
+      number('seed','Seed лабиринта',1973,1,2147483647),
       number('fit','Зазор на сторону, мм',.25,.25,.3,.01)
     ]
   },
@@ -88,8 +119,12 @@ export const tools={
       form({plug:'Торцевая заглушка',elbow:'Угол 90°',tee:'Т-образный',cross:'Крестовина',clip:'Клипса крепления'}),
       select('section','Сечение',{round:'Круг',square:'Квадрат'}),
       number('diameter','Внешний диаметр / сторона, мм',26,12,58),
-      number('wall','Толщина стенки трубы, мм',2,1,6,.1),
-      number('reach','Длина посадки, мм',17,8,35)
+      number('bore','Внутренний диаметр / сторона трубы, мм',22,8,56),
+      number('wall','Стенка печатной детали, мм',1.8,1.6,3.2,.1),
+      number('fit','Зазор на сторону, мм',.25,.15,.4,.01),
+      number('reach','Длина посадки, мм',13,8,35,1,p=>p.style!=='clip'),
+      number('ribs','Число упругих рёбер',5,2,10,1,is('plug')),
+      select('cap','Форма шляпки',{flat:'Плоская',dome:'Сферическая',bevel:'С фаской'},is('plug'))
     ]
   }
 };

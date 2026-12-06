@@ -3,15 +3,14 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js';
 import {sendCADOrder} from './cad-order.js';
-import {makeLetterLayout} from './sign-geometry.js';
 import {parseSVG} from './chevron-emblems.js';
 import {commonFields,tools} from './workshop-models.js';
 import {layout} from './workshop-solid.js';
 import {battery,cable,gridfinity,pegboard} from './workshop-storage.js';
-import {cookie,deskBadge,dogtag,stand} from './workshop-products.js';
-import {maze,tube} from './workshop-mechanics.js';
+import {badgeArtwork,cookie,deskBadge,stand} from './workshop-products.js';
+import {adapter,maze,tube} from './workshop-mechanics.js';
 
-const builders={gridfinity,pegboard,'battery-sd':battery,'cable-spool':cable,stand,dogtag,
+const builders={gridfinity,pegboard,'battery-sd':battery,'cable-spool':cable,stand,'adapter-funnel':adapter,
   'badge-table':deskBadge,'cookie-cutter':cookie,'maze-box':maze,'tube-connector':tube};
 const id=document.body.dataset.workshop;
 const tool=tools[id];
@@ -137,7 +136,7 @@ function setView(side){
   const size=bounds.getSize(new THREE.Vector3());
   const viewHeight=Math.max(size.y,size.z,size.x/Math.min(1,camera.aspect));
   const distance=Math.max(15,viewHeight*1.35);
-  const direction=side==='back'?[0,0,-1]:side==='front'?[0,0,1]:[.8,-1,1.1];
+  const direction=side==='back'?[0,-.05,-1]:side==='front'?[0,-.05,1]:[.8,-1,1.1];
   controls.target.copy(center);
   camera.position.copy(center).add(new THREE.Vector3(...direction).normalize().multiplyScalar(distance));
   controls.update();
@@ -166,31 +165,24 @@ function requestBuild(){
 async function build(params,version){
   try{
     let artwork=svg;
-    if(id==='badge-table'){
-      artwork=params.label.trim()?(await makeLetterLayout({
-        text:params.label,font:params.font,height:params.height*.36,spacing:.55
-      })).letters:[];
-    }
+    if(id==='badge-table') artwork=await badgeArtwork(params);
     if(version!==revision||document.hidden) return;
     buildNeeded=false;
     const next=layout(wasm,builders[id],params,artwork);
     const volume=next.stl.reduce((sum,part)=>sum+Math.abs(part.volume),0);
-    const meshes=next.parts.map(part=>{
-      const geo=new THREE.BufferGeometry();
-      geo.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
-      geo.computeVertexNormals();
-      return new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:part.color,roughness:.72}));
-    });
-    for(const mesh of [...group.children]){
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-      group.remove(mesh);
+    const modelSize=new THREE.Box3();
+    const vertex=new THREE.Vector3();
+    for(const {positions} of next.parts){
+      for(let i=0;i<positions.length;i+=3) modelSize.expandByPoint(vertex.fromArray(positions,i));
     }
-    group.add(...meshes);
-    bounds.setFromObject(group);
-    const dimensions=bounds.getSize(new THREE.Vector3()).toArray();
+    const dimensions=modelSize.getSize(new THREE.Vector3()).toArray();
     const weight=volume*density[params.material]/1000;
+    const first=!fitted;
+    const badgeChanged=id==='badge-table'&&params.style==='badge'&&model?.params.style!=='badge';
     model={...next,params,weight,dimensions};
+    if($('workshop-sides')) $('workshop-sides').hidden=params.style!=='badge';
+    renderModel();
+    if(first||badgeChanged){fitted=true;setView(params.style==='badge'?'front':undefined);}
     status.textContent=dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(weight)+' г ('+params.material+', сплошной объём)';
     status.removeAttribute('data-error');
     $('workshop-support').textContent=[
@@ -199,7 +191,6 @@ async function build(params,version){
       next.note
     ].filter(Boolean).join(' ');
     readouts.forEach(button=>button.disabled=false);
-    if(!fitted){fitted=true;setView();}
     requestDraw();
   }catch(error){
     if(version!==revision) return;
@@ -207,6 +198,36 @@ async function build(params,version){
     showError(error.message||'Геометрию не удалось построить.');
   }
 }
+function renderModel(){
+  if(!model) return;
+  const showAssembly=$('workshop-view')?$('workshop-view').value==='assembly':true;
+  const parts=(showAssembly&&model.view)||model.parts;
+  for(const mesh of [...group.children]){
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    group.remove(mesh);
+  }
+  for(const part of parts){
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
+    geometry.computeVertexNormals();
+    group.add(new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
+      color:part.color,roughness:.72,transparent:part.opacity!==undefined,opacity:part.opacity??1,
+      depthWrite:part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide
+    })));
+  }
+  bounds.setFromObject(group);
+  requestDraw();
+}
+$('workshop-view')?.addEventListener('change',renderModel);
+$('workshop-new-seed')?.addEventListener('click',()=>{
+  let seed;
+  do{seed=(crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff)||1;}
+  while(seed===$('seed').valueAsNumber);
+  $('seed').value=seed;
+  requestBuild();
+});
+
 function description(current){
   const values=tool.fields.filter(f=>f.type!=='file'&&(!f.when||f.when(current.params))).map(f=>{
     const value=current.params[f.id];
@@ -234,7 +255,7 @@ async function exportModel(type){
 $('workshop-stl').onclick=()=>exportModel('stl');
 $('workshop-3mf').onclick=()=>exportModel('3mf');
 $('workshop-order').onclick=()=>exportModel('order');
-$('camera-reset').onclick=()=>setView();
+$('camera-reset').onclick=()=>setView(model?.params.style==='badge'?'front':undefined);
 $('workshop-front')?.addEventListener('click',()=>setView('front'));
 $('workshop-back')?.addEventListener('click',()=>setView('back'));
 

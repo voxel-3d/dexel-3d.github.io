@@ -10,7 +10,11 @@ export function context(wasm) {
   const {CrossSection:C,Manifold:M} = wasm;
   const resources=[];
   const keep = resource => { resources.push(resource); return resource; };
-  const make = polygons => keep(new C(polygons,'NonZero'));
+  const make = polygons => {
+    if(polygons.length) return keep(new C(polygons,'NonZero'));
+    const unit=keep(C.square([1,1]));
+    return keep(unit.subtract(unit));
+  };
   const combine = solids => solids.length===1 ? solids[0] : keep(M.union(solids));
   const sectionUnion = sections => sections.length===1 ? sections[0] : keep(C.union(sections));
   const slice = (section,h,z=0) => {

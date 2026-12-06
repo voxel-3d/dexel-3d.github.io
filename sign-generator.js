@@ -277,5 +277,15 @@ $('sign-reset').addEventListener('click',resetView);
 form.addEventListener('input',update);
 form.addEventListener('submit',event=>event.preventDefault());
 order.elements.material.addEventListener('change',updateEstimate);
-try{makeScene();}catch{renderer=null;scene=null;group=null;}
-update();
+if(new URLSearchParams(location.search).get('preview')==='1'){
+  try{
+    const {renderLegacyPreview}=await import('./scripts/legacy-preview-presets.js');
+    await renderLegacyPreview('sign',await engine,{});
+  }catch(error){
+    document.body.dataset.previewError=error.message;
+    console.error(error);
+  }
+}else{
+  try{makeScene();}catch{renderer=null;scene=null;group=null;}
+  update();
+}

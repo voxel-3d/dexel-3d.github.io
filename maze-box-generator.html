@@ -26,6 +26,11 @@
     <form class="suite-settings" id="settings" aria-label="Параметры модели"></form>
     <section class="suite-preview" aria-label="Трёхмерная модель">
       <div class="suite-camera suite-actions">
+        <label>Вид <select id="workshop-view">
+          <option value="print">На столе печати</option>
+          <option value="assembly">В сборе (прозрачная крышка)</option>
+        </select></label>
+        <button class="suite-btn" id="workshop-new-seed" type="button">Новый лабиринт (Seed)</button>
         <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
       </div>
       <div id="scene" class="suite-scene"></div>

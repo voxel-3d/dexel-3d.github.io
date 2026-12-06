@@ -1,89 +1,174 @@
 import {circle,rect,single,tau} from './workshop-solid.js';
 
-export function maze(m,p){
-  const r=p.diameter/2;
-  const h=p.height;
-  const depth=1.65+p.fit;
-  const peg=1.55+p.fit;
-  const pitch=Math.min(5.5,(h-12)/(p.complexity+1));
-  if(pitch<3.1) throw new Error('Для этого числа уровней увеличьте высоту корпуса.');
-  const bottom=h-pitch*(p.complexity+1);
-  const lead=h-pitch;
-  const cuts=[];
-  const gate=(a,z,sz)=>{
-    const inner=r-depth, outer=r+1, roof=z+sz;
-    const prism=m.profile([[inner,z],[outer,z],[outer,roof+outer-inner],[inner,roof]],2*peg);
-    cuts.push(m.rotate(prism,[0,0,a-90]));
+// Seeded depth-first search creates a spanning tree on the cylindrical grid.
+export function mazeGraph(columns,rows,seed){
+  let state=seed>>>0;
+  const random=()=>{
+    state^=state<<13;state^=state>>>17;state^=state<<5;
+    return (state>>>0)/4294967296;
   };
-  let angle=0;
-  gate(angle,lead-peg,pitch+peg+1);
-  for(let i=0;i<p.complexity;i++){
-    const z=lead-i*pitch, next=angle+(i%2===0?68:-51);
-    // Down-facing groove roof retreats toward the perimeter at 45°.
-    const arc=m.revolve([
-      [r-depth,z-peg],[r+.65,z-peg],[r+.65,z+peg+depth+.65],[r-depth,z+peg]
-    ],Math.abs(next-angle)+4);
-    cuts.push(m.rotate(arc,[0,0,Math.min(angle,next)-2]));
-    gate(next,z-pitch-peg,pitch+2*peg);
-    if(i>0&&i<p.complexity-1){
-      const decoy=m.revolve([[r-depth,z-peg],[r+.6,z-peg],[r+.6,z+peg+depth+.6],[r-depth,z+peg]],27);
-      cuts.push(m.rotate(decoy,[0,0,angle+(next>angle?-22:-5)]));
-    }
-    angle=next;
+  const id=(x,y)=>y*columns+(x+columns)%columns;
+  const marked=new Set([0]), stack=[0], edges=[], distance=[0];
+  while(stack.length){
+    const from=stack.at(-1),x=from%columns,y=Math.floor(from/columns);
+    const adjacent=[id(x-1,y),id(x+1,y),...(y?[id(x,y-1)]:[]),...(y+1<rows?[id(x,y+1)]:[])]
+      .filter(node=>!marked.has(node));
+    if(!adjacent.length){stack.pop();continue;}
+    const to=adjacent[Math.floor(random()*adjacent.length)];
+    edges.push([from,to]);
+    marked.add(to);
+    distance[to]=distance[from]+1;
+    stack.push(to);
   }
-  gate(angle,bottom-peg,pitch+2*peg);
-  const inside=m.cylinder(r-3.35,h,2);
-  const tube=m.clipped(m.cylinder(r,h),[inside,...cuts]);
-  const sleeveHeight=h-bottom+4, clearance=r+p.fit;
-  const sleeve=m.clipped(m.cylinder(clearance+2.35,sleeveHeight),[m.cylinder(clearance,sleeveHeight,2.4)]);
-  const pinZ=sleeveHeight-3.3;
-  const pin=m.profile([[clearance+.4,pinZ-3.0],[clearance+.4,pinZ+1.3],
-    [clearance-1.6,pinZ+1.3],[clearance-1.6,pinZ-1.0]],2.75);
-  const cap=m.combine([sleeve,pin]);
-  return {groups:[single(tube,'Контейнер с лабиринтом',p.body),single(cap,'Крышка с печатным пином',p.accent)],
-    note:'Начните с открытого паза у торца. Напечатайте крышку закрытым торцом вниз.'};
+  const bottom=Array.from({length:columns},(_,i)=>id(i,rows-1));
+  const finish=bottom.reduce((best,node)=>distance[node]>distance[best]?node:best);
+  return {edges,finish,distance:distance[finish]};
 }
 
-const stemSection=(m,d,square)=>square?m.round(d,d,1):m.disk(d/2);
-function flatRoundProfile(r){
-  const shift=Math.SQRT1_2*r;
-  return Array.from({length:73},(_,i)=>{
-    const a=-Math.PI/4+i*3*Math.PI/2/72;
-    return [r*Math.cos(a),r*Math.sin(a)+shift];
-  });
+export function maze(m,p){
+  const r=p.diameter/2,h=p.height, rows=p.complexity;
+  const columns=Math.max(9,Math.floor(tau*r/10.5));
+  const pitch=Math.min(6.6,(h-12)/rows);
+  if(pitch<5.35) throw new Error('Для этой сложности увеличьте высоту минимум до '+Math.ceil(rows*5.35+12)+' мм.');
+  const d=1.44+p.fit,half=1.14+p.fit, wall=2.8;
+  const angle=i=>(i%columns)*360/columns;
+  const level=i=>h-3.1-Math.floor(i/columns)*pitch;
+  const graph=mazeGraph(columns,rows,p.seed);
+  const cuts=[];
+  const gate=(a,from,to,span=half)=>{
+    const inner=r-d,outer=r+.95;
+    const slot=m.profile([[inner,from],[outer,from],[outer,to+outer-inner],[inner,to]],span*2);
+    cuts.push(m.rotate(slot,[0,0,a-90]));
+  };
+  for(const [a,b] of graph.edges){
+    const z=level(a);
+    if(z!==level(b)){
+      gate(angle(a),Math.min(z,level(b))-half,Math.max(z,level(b))+half);
+    }else{
+      const width=360/columns,first=(b-a+columns)%columns===1?angle(a):angle(b);
+      const slice=m.revolve([[r-d,z-half],[r+.7,z-half],[r+.7,z+half+d+.7],[r-d,z+half]],width+2.4);
+      cuts.push(m.rotate(slice,[0,0,first-1.2]));
+    }
+  }
+  gate(0,level(0)-half,h+.15);
+  gate(angle(graph.finish),level(graph.finish)-2.5,level(graph.finish)+half,half+.15);
+  const vessel=m.clipped(m.cylinder(r,h),[m.cylinder(r-wall,h,2.1),...cuts]);
+
+  // The sleeve prints closed-side down. Its 45° ramp supports the integral pin.
+  const clearance=r+p.fit,capHeight=(rows-1)*pitch+11.2,pinZ=capHeight-2.6;
+  const shell=m.clipped(m.cylinder(clearance+1.9,capHeight),[m.cylinder(clearance,capHeight,2)]);
+  const pin=m.profile([[clearance+.42,pinZ-2.1],[clearance+.42,pinZ+.78],
+    [clearance-1.26,pinZ+.78],[clearance-1.26,pinZ-.42]],1.95);
+  const cap=m.combine([shell,pin]);
+  const inPlace=solid=>m.move(m.rotate(m.rotate(solid,[180,0,0]),[0,0,90]),[0,0,level(0)+pinZ]);
+  const view=[...single(vessel,'Контейнер',p.body),
+    {solid:inPlace(shell),name:'Прозрачная крышка',color:p.accent,opacity:.23},
+    ...single(inPlace(pin),'Пин-ползунок',p.accent)];
+  return {groups:[single(vessel,'Контейнер с лабиринтом',p.body),single(cap,'Крышка с пином',p.accent)],view,
+    note:'Seed '+p.seed+' · '+columns+' × '+rows+' · путь до нижнего тупика: '+graph.distance+' переходов.'};
 }
+
+const section=(m,d,square)=>square?m.round(d,d,Math.min(1,d*.12)):m.disk(d/2);
+
 export function tube(m,p){
-  const d=p.diameter, inner=d-2*p.wall-.35, len=p.reach, square=p.section==='square';
-  if(inner<5) throw new Error('Стенка слишком толстая для выбранного сечения.');
+  const d=p.diameter,bore=p.bore,t=p.wall, fit=p.fit, len=p.reach, square=p.section==='square';
+  if(bore>=d-.7) throw new Error('Внутренний диаметр должен быть меньше наружного минимум на 0,7 мм.');
+  const insert=bore-fit*2;
+  if(insert<=t*2+2) throw new Error('Для этого прохода уменьшите толщину стенки или увеличьте диаметр.');
   if(p.style==='plug'){
-    const face=m.slice(stemSection(m,d+.7,square),2.7);
-    const insert=m.slice(stemSection(m,inner-.9,square),len,2.6);
-    const ribs=Array.from({length:4},(_,i)=>{
-      const taper=[[inner/2-.9,2.55],[inner/2-.75,2.75],[inner/2+.07,5],
-        [inner/2+.07,len+.8],[inner/2-.80,len+2.6]];
-      return m.rotate(m.profile(taper,Math.min(3,inner*.22)),[0,0,i*90]);
+    const face=m.slice(section(m,d+.8,square),t);
+    const cap=p.cap==='flat'?face:p.cap==='bevel'?
+      m.combine([face,m.loft(section(m,d+.8,square),1.2,[1-2/(d+.8),1-2/(d+.8)],t-.05)]):
+      m.combine([face,square?m.loft(section(m,d+.4,true),1.8,[.8,.8],t-.05):
+        m.revolve([[0,t-.05],...Array.from({length:25},(_,i)=>{
+          const a=i*Math.PI/48;
+          return [(d+.35)/2*Math.cos(a),t-.05+2.55*Math.sin(a)];
+        }),[0,t+2.5]])]);
+    const barrel=section(m,insert,square);
+    const hollow=m.subtract(barrel,m.inner(barrel,t));
+    const sleeve=m.slice(hollow,len,t-.04);
+    const ribs=Array.from({length:p.ribs},(_,i)=>{
+      const r=insert/2, z=t+len;
+      const shape=[[r-.25,t],[r+.03,t+.6],[r+Math.min(.48,fit+.10),t+1.65],
+        [r+Math.min(.48,fit+.10),z-2],[r-.25,z-.15]];
+      const fin=m.profile(shape,1.35);
+      if(!square) return m.rotate(fin,[0,0,i*360/p.ribs]);
+      const side=i%4,count=Math.ceil((p.ribs-side)/4);
+      const shift=((Math.floor(i/4)+.5)/count-.5)*insert*.61;
+      return m.rotate(m.move(fin,[shift,0,0]),[0,0,side*90]);
     });
-    return {groups:[single(m.combine([face,insert,...ribs]),'Торцевая заглушка',p.body)],
-      note:'Посадочные рёбра рассчитаны на номинальный внутренний размер трубы.'};
+    const body=m.combine([cap,sleeve,...ribs]);
+    return {groups:[single(body,'Полая заглушка',p.body)],
+      note:'Посадочные рёбра выступают в зазор; испытайте короткий образец на своей трубе.'};
   }
   if(p.style==='clip'){
-    const outside=stemSection(m,d+4.4,square);
-    const cavity=stemSection(m,d+.35,square);
-    const entrance=m.section(rect(d*.57,d,0,d*.5));
-    const ring=m.subtract(outside,m.sectionUnion([cavity,entrance]));
-    const wings=m.round(d+23,9,2,0,-d*.42);
-    const holes=m.sectionUnion([-1,1].map(s=>m.disk(2,s*(d/2+7),-d*.42)));
-    const shape=m.subtract(m.sectionUnion([ring,m.subtract(wings,cavity)]),holes);
-    return {groups:[single(m.slice(shape,len*.62),'Монтажная клипса',p.body)],
-      note:'Для упругой клипсы используйте PETG и проверьте посадку на образце.'};
+    const outside=section(m,d+2*t,square), inside=section(m,d+2*fit,square);
+    const mouth=m.section(rect(d*.65,d,0,d*.5));
+    const clip=m.subtract(outside,m.sectionUnion([inside,mouth]));
+    const wings=m.round(d+19,7,2,0,-d*.43);
+    const mounting=m.sectionUnion([-1,1].map(s=>m.disk(2,s*(d/2+5.9),-d*.43)));
+    const shape=m.subtract(m.sectionUnion([clip,m.subtract(wings,inside)]),mounting);
+    return {groups:[single(m.slice(shape,Math.max(6,t*3)),'Монтажная клипса',p.body)]};
   }
-  const arms=p.style==='elbow'?[0,90]:p.style==='tee'?[0,90,180]:[0,90,180,270];
-  const r=inner/2;
-  const coreH=square?inner:r*(1+Math.SQRT1_2);
-  const points=square?rect(inner,inner,0,inner/2):flatRoundProfile(r);
-  const arm=m.move(m.profile(points,len+.5),[len/2+d/2-.2,0,0]);
-  const core=m.slice(m.round(d,d,Math.min(2,d*.10)),coreH);
-  const body=m.combine([core,...arms.map(angle=>m.rotate(arm,[0,0,angle]))]);
-  return {groups:[single(body,'Соединитель профиля',p.body)],
-    note:square?'Зазор посадки 0,35 мм по ширине.':'Круглые шипы имеют плоскую снизу грань для печати в одной детали.'};
+
+  // Upright full-section spigots and an open two-piece junction.
+  // Square flanges slide into captive side slots before the lid is screwed on.
+  const ports=p.style==='elbow'?[0,90]:p.style==='tee'?[0,90,180]:[0,90,180,270];
+  const flange=insert+2*t, span=flange+2.6+t, depth=flange+t*2+.6;
+  const bodySide=m.round(span,span,1.3);
+  const throat=section(m,insert,square);
+  const hole=m.inner(throat,t);
+  const frontPort=m.clipped(m.combine([m.slice(m.round(flange,flange,1.2),t),m.slice(throat,len,t-.04)]),
+    [m.slice(hole,len+t+.5,-.15)]);
+  const shell=m.clipped(m.slice(bodySide,depth),[m.slice(m.inner(bodySide,t),depth,t)]);
+  const z=t+flange/2+.24, clearance=flange+fit*2;
+  const localCuts=[
+    m.box(t*3,insert+.35,depth,span/2,0,z-(insert+.35)/2),
+    m.box(t+fit,clearance,depth,span/2-t*.66,0,z-clearance/2)
+  ];
+  const rotate=(solid,deg)=>m.rotate(solid,[0,0,deg]);
+  const openings=ports.flatMap(deg=>localCuts.map(cut=>rotate(cut,deg)));
+  const screws=latticeCorners(span).map(([x,y])=>m.move(m.cylinder(1.35,depth+.2,-.08),[x,y,0]));
+  const bosses=latticeCorners(span).map(([x,y])=>m.move(m.cylinder(2.55,depth),[x,y,0]));
+  const half=m.clipped(m.combine([shell,...bosses]),[...openings,...screws]);
+  const lid=m.clipped(m.slice(bodySide,t),screws);
+  return {groups:[single(half,'Открытая камера',p.body),single(lid,'Крышка камеры',p.body),
+    ...ports.map((deg,i)=>single(frontPort,'Посадка '+(i+1),p.accent))],
+    note:'Вставьте полые патрубки в пазы корпуса и закрепите крышку четырьмя винтами Ø2,5 мм.'};
+}
+
+function latticeCorners(span){
+  const edge=span/2-2.5;
+  return [[-edge,-edge],[edge,-edge],[-edge,edge],[edge,edge]];
+}
+
+export function adapter(m,p){
+  // The narrower end goes on the build plate. Positive draft limits
+  // radial growth to one millimetre per millimetre of height.
+  const swapped=p.d1<p.d2,narrow=Math.min(p.d1,p.d2)/2,wide=Math.max(p.d1,p.d2)/2;
+  const a=swapped?p.seat1:p.seat2,b=swapped?p.seat2:p.seat1,t=p.wall, taper=p.taper;
+  if(narrow-t-taper<1) throw new Error('Увеличьте меньший диаметр или уменьшите толщину стенки и конусность.');
+  const cone=Math.max(p.cone,wide-narrow+taper+.12);
+  const top=a+cone+b,q=wide-taper;
+  const outer=[[narrow-taper,0],[narrow,a],[q,a+cone],[wide,top]];
+  const profile=[...outer,...outer.slice().reverse().map(([r,z])=>[r-t,z])];
+  const part=m.revolve(profile);
+  const collar=p.stop?m.revolve([[q-.14,a+cone],[q+.85,a+cone+1],
+    [q+.85,a+cone+1.8],[q-.02,a+cone+2.65],[q-.3,a+cone+2.5]]):null;
+  let body=collar?m.combine([part,collar]):part;
+  if(p.style==='funnel'&&p.vent){
+    // Leave an open flute under the nozzle contact surface.
+    const r=Math.min(.75,t*.4);
+    const groove=m.move(m.combine([m.cylinder(r,a+.18,-.15),m.cylinder(r,r+.08,a,0)]),[narrow+.16,0,0]);
+    body=m.clipped(body,[groove]);
+  }
+  const groups=[single(body,p.style==='funnel'?'Воронка':'Полый переходник',p.body)];
+  if(p.style==='funnel'&&p.handle){
+    const outer=m.round(25,12,4,0,4);
+    const finger=m.round(12.5,6.2,2.8,3,4);
+    const hook=m.round(6,t+.46,.55,-11,-1.7);
+    groups.push(single(m.slice(m.subtract(outer,m.sectionUnion([finger,hook])),3.3),'Ручка с пазом',p.accent));
+  }
+  return {groups,note:'Фактическая длина конуса '+cone.toFixed(1)+' мм; уклон не круче 45°.'+
+    (p.style==='funnel'&&p.handle?' Наденьте ручку пазом на край воронки.':'')};
 }

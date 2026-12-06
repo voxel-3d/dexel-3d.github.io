@@ -126,6 +126,22 @@ const presets={
     sheet.position.set(48,-17,0);
     display.add(cup,sheet);
   }},
+  sign:{view:[.55,-1.62,1.63],async make(display,wasm,defaults){
+    const {buildSign,makeLetterLayout}=await import('../sign-geometry.js');
+    const p={...defaults,text:'DEXEL',font:'Sans',product:'letters',height:39,spacing:4,cell:0,
+      baseline:'natural',base:2.4,wall:'step',wallWidth:1.55,rise:11,cap:'diffuser',top:1.6,
+      relief:.6,fit:.25,body:graphite,face:gold,mount:'none',screw:3.2,led:'strip',bed:260,split:'auto'};
+    const model=buildSign(wasm,p,await makeLetterLayout(p));
+    const letters=partsGroup(model.assembly);
+    const lids=model.assembly.map((part,index)=>({part,index})).filter(({part})=>part.color===gold);
+    const loose=lids[Math.floor(lids.length/2)];
+    if(loose){
+      const cover=letters.children[loose.index];
+      const bounds=new THREE.Box3().setFromObject(cover);
+      cover.position.set(13,-35,-bounds.min.z);
+    }
+    display.add(rotateZ(letters,-12));
+  }},
   lithophane:{view:[.59,-1.68,1.02],async make(display,wasm,defaults,lights){
     const {buildLithophane}=await import('../lithophane-geometry.js');
     const p={...defaults,contrast:105,smoothing:1,invert:false};
