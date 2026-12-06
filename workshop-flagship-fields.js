@@ -73,15 +73,15 @@ export const flagshipTools={
   'headphone-stand':{
     title:'Подставки под наушники',category:'desk',
     presets:[['Настольная',{style:'desk',tray:true,hook:true}],['Скоба с винтом',{style:'clamp',table:28,fix:'screw'}],
-      ['На стену',{style:'wall',fix:'screws'}],['Под Skadis',{style:'skadis'}]],
+      ['На стену',{style:'wall',wallFix:'screws'}],['Под Skadis',{style:'skadis'}]],
     fields:[
       form({desk:'Настольная сборная',clamp:'На край стола',wall:'Настенная',skadis:'Под Skadis'}),
       number('height','Высота стойки, мм',145,90,220,1,style('desk')),
       number('table','Толщина столешницы, мм',28,16,45,.5,style('clamp')),
       number('span','Ширина площадки оголовья, мм',54,30,85),
       number('radius','Радиус площадки, мм',45,28,95),number('wall','Стенка, мм',2.4,1.6,2.8,.1),
-      select('fix','Крепление',{screw:'Печатный винт',tape:'Площадка под скотч',screws:'Отверстия под саморезы'},
-        p=>p.style==='clamp'||p.style==='wall'),
+      select('fix','Крепление скобы',{screw:'Печатный прижимной винт',screws:'Под скотч / саморезы'},style('clamp')),
+      select('wallFix','Монтаж к стене',{screws:'Два отверстия с потаем Ø4 мм',tape:'Гладкая площадка под скотч'},style('wall')),
       check('hook','Крючок для провода',true),check('tray','Лоток для мелочей',false,style('desk'))
     ]
   },

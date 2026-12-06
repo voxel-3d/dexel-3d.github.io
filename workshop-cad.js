@@ -26,6 +26,8 @@ const fields=[...tool.fields,...commonFields];
 const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
 const density={PETG:1.27,PLA:1.24,ABS:1.04};
 const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
+const fitStand=['headphone-stand','universal-stand'].includes(id);
+let fitRequested=false;
 let svg=null, model=null, fitted=false, revision=0, pending=0, buildNeeded=true, wasm, renderer, controls;
 const scene=new THREE.Scene(), group=new THREE.Group(), bounds=new THREE.Box3();
 const camera=new THREE.PerspectiveCamera(42,1,.1,2500);
@@ -96,6 +98,7 @@ function quickButton(text,action){
   return button;
 }
 function applyPreset(params){
+  if(fitStand) fitRequested=true;
   for(const [key,value] of Object.entries(params)){
     const input=$(key);
     if(!input) continue;
@@ -190,11 +193,55 @@ const requestDraw=renderWhileVisible(()=>{
 function resize(){
   const {clientWidth:w,clientHeight:h}=sceneElement;
   if(!w||!h) return;
+  const previousAspect=camera.aspect;
   camera.aspect=w/h;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(viewportPixelRatio());
   renderer.setSize(w,h,false);
+  if(fitStand&&model&&Math.abs(camera.aspect-previousAspect)>.018) setView();
   requestDraw();
+}
+
+function fitStandFrame(center,axis){
+  const right=new THREE.Vector3().crossVectors(camera.up,axis).normalize();
+  const up=new THREE.Vector3().crossVectors(axis,right);
+  const position=new THREE.Vector3();
+  const vertices=[];
+  let nearest=0;
+  for(const mesh of group.children){
+    if(!mesh.visible) continue;
+    const points=mesh.geometry.getAttribute('position');
+    for(let i=0;i<points.count;i++){
+      position.fromBufferAttribute(points,i).applyMatrix4(mesh.matrixWorld).sub(center);
+      const depth=position.dot(axis);
+      vertices.push(position.dot(right)/camera.aspect,position.dot(up),depth);
+      nearest=Math.max(nearest,depth);
+    }
+  }
+  const halfFov=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  function projectionBounds(distance){
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(let i=0;i<vertices.length;i+=3){
+      const scale=1/((distance-vertices[i+2])*halfFov);
+      const x=vertices[i]*scale,y=vertices[i+1]*scale;
+      minX=Math.min(minX,x);
+      maxX=Math.max(maxX,x);
+      minY=Math.min(minY,y);
+      maxY=Math.max(maxY,y);
+    }
+    return {coverage:Math.max(maxX-minX,maxY-minY)/2,centerX:(minX+maxX)/2,centerY:(minY+maxY)/2};
+  }
+  let low=nearest+1,high=nearest+Math.max(30,bounds.getSize(new THREE.Vector3()).length()*4);
+  while(projectionBounds(high).coverage>.60) high*=2;
+  for(let i=0;i<24;i++){
+    const middle=(low+high)/2;
+    if(projectionBounds(middle).coverage>.60) low=middle;
+    else high=middle;
+  }
+  const {centerX,centerY}=projectionBounds(high);
+  const {clientWidth:w,clientHeight:h}=sceneElement;
+  if(w&&h) camera.setViewOffset(w,h,centerX*w/2,-centerY*h/2,w,h);
+  return high;
 }
 
 function setView(side){
@@ -202,12 +249,34 @@ function setView(side){
   const center=bounds.getCenter(new THREE.Vector3());
   const size=bounds.getSize(new THREE.Vector3());
   const viewHeight=Math.max(size.y,size.z,size.x/Math.min(1,camera.aspect));
-  const distance=Math.max(15,viewHeight*1.35);
-  const direction=side==='back'?[0,-.05,-1]:side==='front'?[0,-.05,1]:[.8,-1,1.1];
+  const printing=$('workshop-view')?.value==='print';
+  const direction=side==='back'?[0,-.05,-1]:side==='front'?[0,-.05,1]:
+    fitStand?(printing?[.42,-.50,1.43]:[.86,-1.34,.83]):[.8,-1,1.1];
+  const axis=new THREE.Vector3(...direction).normalize();
+  const distance=fitStand?fitStandFrame(center,axis):Math.max(15,viewHeight*1.35);
   controls.target.copy(center);
-  camera.position.copy(center).add(new THREE.Vector3(...direction).normalize().multiplyScalar(distance));
+  camera.position.copy(center).addScaledVector(axis,distance);
   controls.update();
   requestDraw();
+}
+
+function clearMeshes(){
+  for(const mesh of [...group.children]){
+    group.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+  bounds.makeEmpty();
+}
+
+function updateMeasurements(){
+  if(!model) return;
+  bounds.makeEmpty();
+  group.updateMatrixWorld(true);
+  for(const mesh of group.children) if(mesh.visible) bounds.expandByObject(mesh,true);
+  model.dimensions=bounds.getSize(new THREE.Vector3()).toArray();
+  status.textContent=model.dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(model.weight)+' г ('+
+    model.params.material+(model.massVolume?' · спиральная стенка':'')+')';
 }
 
 function showError(message){
@@ -216,6 +285,8 @@ function showError(message){
   $('workshop-support').textContent='';
   readouts.forEach(button=>button.disabled=true);
   model=null;
+  clearMeshes();
+  requestDraw();
 }
 
 function requestBuild(){
@@ -237,20 +308,18 @@ async function build(params,version){
     buildNeeded=false;
     const next=layout(wasm,builders[id],params,artwork);
     const volume=next.massVolume??next.stl.reduce((sum,part)=>sum+Math.abs(part.volume),0);
-    const modelSize=new THREE.Box3();
-    const vertex=new THREE.Vector3();
-    for(const {positions} of next.parts){
-      for(let i=0;i<positions.length;i+=3) modelSize.expandByPoint(vertex.fromArray(positions,i));
-    }
-    const dimensions=modelSize.getSize(new THREE.Vector3()).toArray();
     const weight=volume*density[params.material]/1000;
     const first=!fitted;
-    const badgeChanged=id==='badge-table'&&params.style==='badge'&&model?.params.style!=='badge';
-    model={...next,params,weight,dimensions};
+    const modeChanged=params.style!==model?.params.style;
+    const badgeChanged=id==='badge-table'&&params.style==='badge'&&modeChanged;
+    model={...next,params,weight};
     if($('workshop-sides')) $('workshop-sides').hidden=params.style!=='badge';
     renderModel();
-    if(first||badgeChanged){fitted=true;setView(params.style==='badge'?'front':undefined);}
-    status.textContent=dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(weight)+' г ('+params.material+(next.massVolume?' · спиральная стенка':'')+')';
+    if(first||badgeChanged||(fitStand&&(modeChanged||fitRequested))){
+      fitted=true;
+      fitRequested=false;
+      setView(params.style==='badge'?'front':undefined);
+    }
     status.removeAttribute('data-error');
     $('workshop-support').textContent=[
       next.supportFree?'Поддержки: не требуются (0%)':'Поддержки: проверьте свесы в слайсере.',
@@ -269,11 +338,7 @@ function renderModel(){
   if(!model) return;
   const showAssembly=$('workshop-view')?$('workshop-view').value==='assembly':true;
   const parts=(showAssembly&&model.view)||model.parts;
-  for(const mesh of [...group.children]){
-    mesh.geometry.dispose();
-    mesh.material.dispose();
-    group.remove(mesh);
-  }
+  clearMeshes();
   for(const part of parts){
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
@@ -287,7 +352,7 @@ function renderModel(){
     group.add(mesh);
   }
   setTravel();
-  bounds.setFromObject(group);
+  updateMeasurements();
   requestDraw();
 }
 function setTravel(){
@@ -298,10 +363,14 @@ function setTravel(){
   const fraction=Number(slider.value)/100;
   $('travel-value').textContent=slider.value+'%';
   for(const mesh of group.children) mesh.position.y=assembled?-fraction*mesh.userData.travel:0;
+  updateMeasurements();
   requestDraw();
 }
 $('workshop-travel')?.addEventListener('input',setTravel);
-$('workshop-view')?.addEventListener('change',renderModel);
+$('workshop-view')?.addEventListener('change',()=>{
+  renderModel();
+  if(fitStand&&model) setView();
+});
 $('workshop-new-seed')?.addEventListener('click',()=>{
   let seed;
   do{seed=(crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff)||1;}

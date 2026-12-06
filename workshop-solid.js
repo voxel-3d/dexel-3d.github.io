@@ -51,7 +51,7 @@ export const single=(solid,name,color)=>[{solid,name,color}];
 export function layout(wasm,builder,p,svg){
   const m=helpers(wasm);
   try{
-    const {groups,note='',view,massVolume}=builder(m,p,svg,wasm);
+    const {groups,note='',view,massVolume,spacing=6}=builder(m,p,svg,wasm);
     const entries=groups.filter(group=>group.length).map(group=>{
       const solid=m.keep(m.combine(group.map(part=>part.solid)).simplify(.0015));
       if(solid.isEmpty()||solid.status()!=='NoError') throw new Error('Проверьте размеры: не удалось построить замкнутую деталь.');
@@ -60,11 +60,11 @@ export function layout(wasm,builder,p,svg){
     let cursorX=0,cursorY=0,rowHeight=0,extentX=0;
     for(const entry of entries){
       const [w,h]=sizeOf(entry.bounds);
-      if(cursorX&&cursorX+w>250){cursorX=0;cursorY+=rowHeight+6;rowHeight=0;}
+      if(cursorX&&cursorX+w>250){cursorX=0;cursorY+=rowHeight+spacing;rowHeight=0;}
       entry.origin=[cursorX,cursorY];
-      cursorX+=w+6;
+      cursorX+=w+spacing;
       rowHeight=Math.max(rowHeight,h);
-      extentX=Math.max(extentX,cursorX-6);
+      extentX=Math.max(extentX,cursorX-spacing);
     }
     const parts=[], stl=[], exportGroups=[];
     const extentY=cursorY+rowHeight;
