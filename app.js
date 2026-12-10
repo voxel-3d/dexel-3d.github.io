@@ -801,7 +801,11 @@ function deliveryDays(min,max){
   return 'от '+(min||max)+' до '+(max||min)+' раб. дн.';
 }
 function selectTariff(tariff,cardElement){
-  document.querySelectorAll('.cdek-rate-card').forEach(el=>el.style.outline='');
+  document.querySelectorAll('.cdek-rate-card').forEach(el=>{
+    el.style.outline='';
+    el.setAttribute('aria-pressed','false');
+  });
+  cardElement.setAttribute('aria-pressed','true');
   cardElement.style.outline='2px solid #d4a359';
   const days=deliveryDays(tariff.daysMin,tariff.daysMax);
   selectedDelivery={
@@ -824,6 +828,15 @@ function renderCdekRates(tariffs){
   const list=document.createElement('div');list.className='cdek-rate-list';
   tariffs.forEach((tariff,idx)=>{
     const card=document.createElement('article');card.className='cdek-rate-card';card.style.cursor='pointer';
+    card.tabIndex=0;
+    card.setAttribute('role','button');
+    card.setAttribute('aria-pressed','false');
+    card.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key===' '){
+        event.preventDefault();
+        selectTariff(tariff,card);
+      }
+    });
     const name=document.createElement('h5');name.textContent=tariff.name;
     const period=document.createElement('p');period.textContent=deliveryDays(tariff.daysMin,tariff.daysMax);
     const price=document.createElement('strong');price.textContent=rubles.format(tariff.price)+' ₽';
