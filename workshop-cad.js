@@ -314,7 +314,7 @@ async function build(params,version){
     showError(error.message||'Геометрию не удалось построить.');
   }
 }
-const luminousColors={amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7'};
+const luminousColors={amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#43f6e5',rgb:'#38bfff'};
 const lampLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
 const rimLight=id==='lamp'?new THREE.PointLight('#f75b52',0):null;
 if(lampLight){
@@ -322,6 +322,29 @@ if(lampLight){
   bed.position.z=-.22;
   scene.add(bed,lampLight,rimLight);
 }
+const rainbowTexture=id==='lamp'?new THREE.DataTexture(new Uint8Array([
+  45,181,255,255, 142,71,255,255, 255,67,170,255, 255,177,71,255
+]),1,4):null;
+if(rainbowTexture){
+  rainbowTexture.colorSpace=THREE.SRGBColorSpace;
+  rainbowTexture.minFilter=rainbowTexture.magFilter=THREE.LinearFilter;
+  rainbowTexture.needsUpdate=true;
+}
+
+function applyDiffuserGradient(geometry,material){
+  const points=geometry.attributes.position;
+  geometry.computeBoundingBox();
+  const {min,max}=geometry.boundingBox;
+  const coordinates=new Float32Array(points.count*2);
+  for(let i=0;i<points.count;i++){
+    coordinates[i*2]=.5;
+    coordinates[i*2+1]=.125+.75*(points.getZ(i)-min.z)/Math.max(1,max.z-min.z);
+  }
+  geometry.setAttribute('uv',new THREE.BufferAttribute(coordinates,2));
+  material.emissive.set('#ffffff');
+  material.emissiveMap=rainbowTexture;
+}
+
 function renderModel(){
   if(!model) return;
   const view=$('workshop-view')?.value??'assembly';
@@ -339,6 +362,7 @@ function renderModel(){
       depthWrite:!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
       emissive:part.glow?glowColor:'#000000',emissiveIntensity:part.glow?(id==='lamp'?lampBrightness*1.35:.42):0
     }));
+    if(diffuser&&model.params.glowMode==='rgb')applyDiffuserGradient(geometry,mesh.material);
     mesh.name=part.name??'';
     mesh.userData.travel=part.travel??0;
     if(lampLight&&part.glow){
@@ -353,7 +377,9 @@ function renderModel(){
   if(lampLight){
     lampLight.color.set(glowColor);
     lampLight.intensity=lampBrightness*9200;
-    rimLight.intensity=model.params.glowMode==='sunset'?lampBrightness*12500:0;
+    const rgb=model.params.glowMode==='rgb';
+    rimLight.color.set(rgb?'#ff7b32':'#f75b52');
+    rimLight.intensity=rgb||model.params.glowMode==='sunset'?lampBrightness*12500:0;
   }
   setTravel();
   updateMeasurements();

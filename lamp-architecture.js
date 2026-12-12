@@ -28,6 +28,14 @@ function windows(style,half,height){
       lancet(0,5,height*.49,w*.92,.05),lancet(0,height*.54,height-3,w*.92,.05)
     ];
   }
+  if(style==='pagoda'){
+    const opening=w*.44;
+    return [-1,1].flatMap(side=>[
+      lancet(side*w*.49,5,height*.33,opening,.06),
+      lancet(side*w*.49,height*.37,height*.81,opening,.06),
+      lancet(side*w*.49,height*.85,height-3,opening*.48,.06)
+    ]);
+  }
   if(style==='deco'){
     return [
       lancet(-w*.68,height*.17,height*.79,w*.27),lancet(0,5,height-3,w*.31),
@@ -80,20 +88,33 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   }
   const skeleton=m.clipped(m.combine([m.slice(wall,h),...ribs]),cuts);
 
-  const rim=r+(p.trim?2.45:1.55);
+  const pagoda=p.roof==='pagoda';
+  const rim=r+(pagoda?4.8:p.trim?2.45:1.55);
   const lipRadius=r+.26;
   const depth=p.roof==='spire'?Math.min(27,r*.33):p.roof==='terrace'?12:6;
   const shelves=[[0,rim,lipRadius],[3,rim,lipRadius],[4.4,rim,lipRadius-.96]];
-  const levels=p.roof==='terrace'?3:1;
-  let height=4.4, inset=0;
-  for(let i=0;i<levels;i++){
-    const step=depth/levels;
-    inset+=Math.min(step*.64,r*.09);
-    height+=step;
-    shelves.push([height,rim-inset,lipRadius-.96-inset]);
-    if(i<levels-1){
-      height+=1.2;
+  if(pagoda){
+    // Flared eaves and two pitched tiers. The offsets stay below the rise of each step.
+    const inset=Math.min(11,r*.21);
+    shelves.push(
+      [7,rim+1.6,lipRadius-.96-.9],
+      [7+inset*1.6,rim-inset,lipRadius-.96-inset],
+      [12+inset*1.6,rim-inset,lipRadius-.96-inset],
+      [16+inset*1.6,rim-inset+2.2,lipRadius-.96-inset+.55],
+      [16+inset*2.7,rim-inset*1.55,lipRadius-.96-inset*1.55]
+    );
+  }else{
+    const levels=p.roof==='terrace'?3:1;
+    let height=4.4, inset=0;
+    for(let i=0;i<levels;i++){
+      const step=depth/levels;
+      inset+=Math.min(step*.64,r*.09);
+      height+=step;
       shelves.push([height,rim-inset,lipRadius-.96-inset]);
+      if(i<levels-1){
+        height+=1.2;
+        shelves.push([height,rim-inset,lipRadius-.96-inset]);
+      }
     }
   }
   const roof=hollowCrown(m,wasm,shelves,n);

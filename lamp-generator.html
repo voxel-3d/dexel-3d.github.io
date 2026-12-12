@@ -8,14 +8,14 @@
   <link rel="canonical" href="https://dexel3d.ru/lamp-generator.html">
   <link rel="icon" href="assets/dexel-icon.png">
   <link rel="stylesheet" href="cad-suite.css">
-  <link rel="stylesheet" href="tool-shell.css?v=studio-modal-1">
+  <link rel="stylesheet" href="tool-shell.css?v=pagoda-glass-1">
   <link rel="stylesheet" href="workshop-cad.css">
   <link rel="stylesheet" href="lamp-style-cards.css">
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=lamp-assembly-1"></script>
+  <script type="module" src="workshop-cad.js?v=pagoda-1"></script>
 </head>
 <body class="cad-suite workshop-cad" data-workshop="lamp">
   <header class="tool-header">
@@ -29,6 +29,14 @@
         <summary>Выберите характер света</summary>
         <p class="lighting-note">Выберите референс, чтобы применить базовые параметры стиля. Вес макета указан под 3D-превью. Время печати зависит от профиля слайсера.</p>
         <div class="lighting-grid">
+          <article class="lighting-card glass-panel">
+            <div class="lighting-card-media"><img src="assets/img/hero-pagoda-lamps.jpg" width="1152" height="864" loading="lazy" decoding="async" alt="Визуализация серии Пагода с тремя вариантами подсветки"></div>
+            <div class="lighting-card-body">
+              <h3>Серия Пагода</h3>
+              <p>Гранёный каркас, двухъярусная крыша и сменный рассеиватель.</p>
+              <button type="button" class="lighting-card-action glass-btn" data-lamp-style="pagoda" aria-label="Применить стиль «Пагода»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
           <article class="lighting-card amber-glass">
             <div class="lighting-card-media"><img src="assets/lighting/modular.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Модульная башня»"></div>
             <div class="lighting-card-body">
