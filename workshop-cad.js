@@ -25,6 +25,7 @@ const $=id=>document.getElementById(id);
 const readouts=['workshop-stl','workshop-3mf','workshop-order'].map($);
 const fields=[...tool.fields,...commonFields];
 const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
+const lampStyleButtons=[...form.querySelectorAll('[data-lamp-style]')];
 const density={PETG:1.27,PLA:1.24,ABS:1.04};
 const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
 const fitStand=['headphone-stand','universal-stand'].includes(id);
@@ -88,6 +89,7 @@ function fieldset(title,items){
         applyPreset({...Object.fromEntries(tool.fields.map(item=>[item.id,item.value])),...preset});
         return;
       }
+      if(id==='lamp'&&tool.fields.includes(field)) markLampStyle();
       if(id==='lamp'&&field.id==='socket') $('mount').value=lampSocketSizes[input.value];
       if(field.type!=='file') requestBuild();
     });
@@ -103,7 +105,13 @@ function quickButton(text,action){
   button.addEventListener('click',action);
   return button;
 }
-function applyPreset(params){
+function markLampStyle(style){
+  for(const button of lampStyleButtons){
+    button.setAttribute('aria-pressed',String(button.dataset.lampStyle===style));
+  }
+}
+function applyPreset(params,style){
+  markLampStyle(style);
   if(fitStand) fitRequested=true;
   for(const [key,value] of Object.entries(params)){
     const input=$(key);
@@ -158,7 +166,16 @@ function promptSection(){
   section.append(legend,label,generate,examples);
   form.append(section);
 }
-if(id==='lamp') promptSection();
+if(id==='lamp'){
+  promptSection();
+  const defaults=Object.fromEntries(tool.fields.map(field=>[field.id,field.value]));
+  for(const button of lampStyleButtons){
+    button.addEventListener('click',()=>{
+      const style=button.dataset.lampStyle;
+      applyPreset({...defaults,...lampStyles[style]},style);
+    });
+  }
+}
 presetsSection();
 fieldset('Конструкция',tool.fields);
 fieldset('Материал и цвет',commonFields);
@@ -385,7 +402,8 @@ try{
       if(document.hidden) clearTimeout(pending);
       else if(buildNeeded) requestBuild();
     });
-    if(id==='lamp'&&Object.hasOwn(lampStyles,query.get('style'))) applyPreset(lampStyles[query.get('style')]);
+    const style=query.get('style');
+    if(id==='lamp'&&Object.hasOwn(lampStyles,style)) applyPreset(lampStyles[style],style);
     else requestBuild();
     wasm=await engine;
     requestBuild();

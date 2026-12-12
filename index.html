@@ -78,6 +78,7 @@
 <link rel="stylesheet" href="studio-tools.css?v=hero-copy-1">
 <script src="studio-home.js?v=amber-1" defer></script>
 <link rel="stylesheet" href="amber-studio.css">
+<link rel="stylesheet" href="lamp-style-cards.css">
 </head>
 <body class="home-workshop">
 
@@ -125,8 +126,8 @@
       </div>
     </div>
     <figure class="lighting-feature amber-glass">
-      <img src="assets/previews/lamp-spire.webp" width="800" height="520" fetchpriority="high" alt="Визуализация готической лампы с арками и тёплой подсветкой">
-      <figcaption><div><span class="lighting-kicker">Визуализация из конструктора</span><strong>Готическая башня</strong></div><a href="lamp-generator.html?style=gothic" aria-label="Открыть готическую башню в 3D-конструкторе">↗</a></figcaption>
+      <img src="assets/lighting/gothic.webp" width="1344" height="756" fetchpriority="high" alt="Визуализация готической лампы с арками и тёплой подсветкой">
+      <figcaption><div><span class="lighting-kicker">Визуализация проекта</span><strong>Готическая башня</strong></div><a href="lamp-generator.html?style=gothic" aria-label="Открыть готическую башню в 3D-конструкторе">↗</a></figcaption>
     </figure>
   </div>
 </section>
@@ -135,13 +136,63 @@
     <div><p class="lighting-kicker">Форма, фактура, свет</p><h2 id="lighting-style-title">Выберите характер света</h2></div>
     <p>Модульные башни, арт-деко, готика, биоморфные формы и киберпанк. Для проекта подберём тёплый LED или RGB.</p>
   </div>
+  <p class="lighting-note">На карточках показаны визуализации проектов. Время печати ориентировочное, оценка веса доступна для текущего макета в конструкторе.</p>
   <div class="lighting-grid">
-    <a class="lighting-card amber-glass" href="lamp-generator.html?style=modular"><img src="assets/previews/lamp-tower.webp" width="800" height="520" loading="lazy" alt=""><span>Модульная башня <b aria-hidden="true">↗</b></span></a>
-    <a class="lighting-card amber-glass" href="lamp-generator.html?style=deco"><img src="assets/previews/lamp-deco.webp" width="800" height="520" loading="lazy" alt=""><span>Арт-деко <b aria-hidden="true">↗</b></span></a>
-    <a class="lighting-card amber-glass" href="lamp-generator.html?style=gothic"><img src="assets/previews/lamp-spire.webp" width="800" height="520" loading="lazy" alt=""><span>Готика <b aria-hidden="true">↗</b></span></a>
-    <a class="lighting-card amber-glass" href="lamp-generator.html?style=bio"><img src="assets/previews/lamp-organic.webp" width="800" height="520" loading="lazy" alt=""><span>Биоморфный свет <b aria-hidden="true">↗</b></span></a>
-    <a class="lighting-card amber-glass" href="lamp-generator.html?style=cyber"><img src="assets/previews/lamp-cyber.webp" width="800" height="520" loading="lazy" alt=""><span>Киберпанк <b aria-hidden="true">↗</b></span></a>
+    <article class="lighting-card amber-glass">
+      <div class="lighting-card-media"><img src="assets/lighting/modular.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Модульная башня»"></div>
+      <div class="lighting-card-body">
+        <h3>Модульная башня</h3>
+        <p>Сборная конструкция из секций. Геометрический каркас, мягкие рассеиватели.</p>
+        <ul class="lighting-tags"><li>Высота до 600 мм</li><li>1–4 яруса</li><li>Печать без поддержек</li></ul>
+        <a class="lighting-card-action" href="lamp-generator.html?style=modular" aria-label="Открыть конструктор — Модульная башня">Открыть конструктор <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+    <article class="lighting-card amber-glass">
+      <div class="lighting-card-media"><img src="assets/lighting/art-deco.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Арт-деко»"></div>
+      <div class="lighting-card-body">
+        <h3>Арт-деко</h3>
+        <p>Ступенчатый силуэт, веерные орнаменты и строгая архитектурная симметрия.</p>
+        <ul class="lighting-tags"><li>Печать за один заход</li><li>E14 / LED</li><li>Высота до 245 мм</li></ul>
+        <a class="lighting-card-action" href="lamp-generator.html?style=deco" aria-label="Открыть конструктор — Арт-деко">Открыть конструктор <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+    <article class="lighting-card amber-glass">
+      <div class="lighting-card-media"><img src="assets/lighting/gothic.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Готическая башня»"></div>
+      <div class="lighting-card-body">
+        <h3>Готическая башня</h3>
+        <p>Стрельчатые арки, контрфорсы и резные витражные панели с тёплым светом.</p>
+        <ul class="lighting-tags"><li>Разборный корпус</li><li>Слой до 0,16 мм</li><li>E14 / E27</li></ul>
+        <a class="lighting-card-action" href="lamp-generator.html?style=gothic" aria-label="Открыть конструктор — Готическая башня">Открыть конструктор <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+    <article class="lighting-card amber-glass">
+      <div class="lighting-card-media"><img src="assets/lighting/biomorphic.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Биоморфный свет»"></div>
+      <div class="lighting-card-body">
+        <h3>Биоморфный свет</h3>
+        <p>Плавные природные линии, волны и спиральные текстуры. Идеально для Vase Mode.</p>
+        <ul class="lighting-tags"><li>Спиральная печать ≈ 3 ч</li><li>Сверхлёгкий рассеиватель</li><li>Рассеянный свет</li></ul>
+        <a class="lighting-card-action" href="lamp-generator.html?style=bio" aria-label="Открыть конструктор — Биоморфный свет">Открыть конструктор <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+    <article class="lighting-card amber-glass">
+      <div class="lighting-card-media"><img src="assets/lighting/cyberpunk.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Киберпанк»"></div>
+      <div class="lighting-card-body">
+        <h3>Киберпанк</h3>
+        <p>Индустриальные рёбра, вентиляционные решётки и сложная многослойная геометрия.</p>
+        <ul class="lighting-tags"><li>Двухцветная сборка</li><li>RGB-подсветка</li><li>Усиленный корпус</li></ul>
+        <a class="lighting-card-action" href="lamp-generator.html?style=cyber" aria-label="Открыть конструктор — Киберпанк">Открыть конструктор <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
   </div>
+  <details class="lighting-fdm amber-glass">
+    <summary>Печать на Anycubic Kobra и других FDM-принтерах</summary>
+    <ul>
+      <li>Крупные проекты делим на модули. Высоту секции подбираем под рабочую область принтера, обычно до 220–250 мм.</li>
+      <li>Для печати без поддержек проектируем наклонные поверхности с углом до 45° от вертикали. Фактические свесы проверяйте после нарезки.</li>
+      <li>Для совместимых рассеивателей в Vase Mode ориентир по ширине линии составляет 0,6–0,8 мм. Значение зависит от сопла и профиля.</li>
+      <li>В генераторе есть кабельный канал и посадочные места под E14, E27 или LED. Размеры задайте по замерам комплектующих.</li>
+    </ul>
+  </details>
 </section>
 <section class="section wrap lighting-order" id="lighting-order" aria-labelledby="lighting-order-title">
   <div class="lighting-heading"><div><p class="lighting-kicker">От идеи до доставки</p><h2 id="lighting-order-title">Как заказать светильник</h2></div></div>

@@ -123,7 +123,7 @@ body.catalog-page { background-color: var(--studio-ink); }
 .lighting-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .lighting-actions .button { min-height: 46px; }
 .lighting-feature { margin: 0; overflow: hidden; min-width: 0; }
-.lighting-feature img, .lighting-card img {
+.lighting-feature img {
   display: block;
   width: 100%;
   height: auto;
@@ -150,22 +150,7 @@ body.catalog-page { background-color: var(--studio-ink); }
 }
 .lighting-heading h2 { margin: 0; }
 .lighting-heading > p { max-width: 37ch; margin: 0; }
-.lighting-grid, .lighting-steps {
-  display: grid;
-  gap: clamp(10px,2vw,22px);
-}
-.lighting-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
-.lighting-card { overflow: hidden; color: #fff1df; text-decoration: none; transition: border-color var(--studio-ease), transform var(--studio-ease); }
-.lighting-card:hover { border-color: var(--studio-amber); transform: translateY(-3px); }
-.lighting-card span {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 12px;
-  font-size: .96rem;
-  font-weight: 700;
-}
-.lighting-card b { color: #ffbf6a; }
+.lighting-steps { display: grid; gap: clamp(10px,2vw,22px); }
 .lighting-steps { grid-template-columns: repeat(4,minmax(0,1fr)); list-style: none; margin: 0; padding: 0; }
 .lighting-steps li { padding: clamp(14px,2vw,24px); }
 .lighting-steps h3 { margin: 0; }
@@ -178,17 +163,15 @@ body.home-workshop #brief-form, body.home-workshop .model-link-form { padding: c
   outline-offset: -3px;
 }
 @media (max-width: 900px) {
-  .lighting-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .lighting-steps { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 620px) {
   .lighting-hero-inner { grid-template-columns: minmax(0,1fr); min-height: auto; gap: 28px; }
   .lighting-hero::before { background-position: center, center, 60% center; }
-  .lighting-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .lighting-steps { grid-template-columns: minmax(0,1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lighting-card, body .suite-btn, body.home-workshop .button { transition: none; }
+  body .suite-btn, body.home-workshop .button { transition: none; }
 }
 
 body.home-workshop::before {

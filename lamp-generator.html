@@ -10,11 +10,12 @@
   <link rel="stylesheet" href="cad-suite.css">
   <link rel="stylesheet" href="tool-shell.css?v=amber-1">
   <link rel="stylesheet" href="workshop-cad.css">
+  <link rel="stylesheet" href="lamp-style-cards.css">
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=amber-1"></script>
+  <script type="module" src="workshop-cad.js?v=lighting-styles-1"></script>
 </head>
 <body class="cad-suite workshop-cad" data-workshop="lamp">
   <header class="tool-header">
@@ -23,7 +24,68 @@
     <nav aria-label="Навигация инструментов"><a href="tools.html#constructors">← Инструменты</a></nav>
   </header>
   <main class="suite-layout">
-    <form class="suite-settings" id="settings" aria-label="Параметры модели"></form>
+    <form class="suite-settings" id="settings" aria-label="Параметры модели">
+      <details class="lamp-style-picker" id="lamp-style-picker" open>
+        <summary>Выберите характер света</summary>
+        <p class="lighting-note">Выберите референс, чтобы применить базовые параметры стиля. Вес макета указан под 3D-превью. Время печати зависит от профиля слайсера.</p>
+        <div class="lighting-grid">
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/modular.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Модульная башня»"></div>
+            <div class="lighting-card-body">
+              <h3>Модульная башня</h3>
+              <p>Сборная конструкция из секций. Геометрический каркас, мягкие рассеиватели.</p>
+              <ul class="lighting-tags"><li>Высота до 600 мм</li><li>1–4 яруса</li><li>Печать без поддержек</li></ul>
+              <button type="button" class="lighting-card-action" data-lamp-style="modular" aria-label="Применить стиль «Модульная башня»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/art-deco.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Арт-деко»"></div>
+            <div class="lighting-card-body">
+              <h3>Арт-деко</h3>
+              <p>Ступенчатый силуэт, веерные орнаменты и строгая архитектурная симметрия.</p>
+              <ul class="lighting-tags"><li>Печать за один заход</li><li>E14 / LED</li><li>Высота до 245 мм</li></ul>
+              <button type="button" class="lighting-card-action" data-lamp-style="deco" aria-label="Применить стиль «Арт-деко»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/gothic.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Готическая башня»"></div>
+            <div class="lighting-card-body">
+              <h3>Готическая башня</h3>
+              <p>Стрельчатые арки, контрфорсы и резные витражные панели с тёплым светом.</p>
+              <ul class="lighting-tags"><li>Разборный корпус</li><li>Слой до 0,16 мм</li><li>E14 / E27</li></ul>
+              <button type="button" class="lighting-card-action" data-lamp-style="gothic" aria-label="Применить стиль «Готическая башня»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/biomorphic.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Биоморфный свет»"></div>
+            <div class="lighting-card-body">
+              <h3>Биоморфный свет</h3>
+              <p>Плавные природные линии, волны и спиральные текстуры. Идеально для Vase Mode.</p>
+              <ul class="lighting-tags"><li>Спиральная печать ≈ 3 ч</li><li>Сверхлёгкий рассеиватель</li><li>Рассеянный свет</li></ul>
+              <button type="button" class="lighting-card-action" data-lamp-style="bio" aria-label="Применить стиль «Биоморфный свет»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/cyberpunk.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Киберпанк»"></div>
+            <div class="lighting-card-body">
+              <h3>Киберпанк</h3>
+              <p>Индустриальные рёбра, вентиляционные решётки и сложная многослойная геометрия.</p>
+              <ul class="lighting-tags"><li>Двухцветная сборка</li><li>RGB-подсветка</li><li>Усиленный корпус</li></ul>
+              <button type="button" class="lighting-card-action" data-lamp-style="cyber" aria-label="Применить стиль «Киберпанк»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+        </div>
+        <details class="lighting-fdm amber-glass">
+          <summary>Печать на Anycubic Kobra и других FDM-принтерах</summary>
+          <ul>
+            <li>Крупные проекты делим на модули. Высоту секции подбираем под рабочую область принтера, обычно до 220–250 мм.</li>
+            <li>Для печати без поддержек проектируем наклонные поверхности с углом до 45° от вертикали. Фактические свесы проверяйте после нарезки.</li>
+            <li>Для совместимых рассеивателей в Vase Mode ориентир по ширине линии составляет 0,6–0,8 мм. Значение зависит от сопла и профиля.</li>
+            <li>В генераторе есть кабельный канал и посадочные места под E14, E27 или LED. Размеры задайте по замерам комплектующих.</li>
+          </ul>
+        </details>
+      </details>
+    </form>
     <section class="suite-preview" aria-label="Трёхмерная модель">
       <div class="suite-camera suite-actions">
         <label>Вид <select id="workshop-view">
