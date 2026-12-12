@@ -1,3 +1,4 @@
+import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -5,7 +6,7 @@ import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js';
 import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
-import {lampExamples,lampFromPrompt,lampSocketSizes} from './workshop-flagship-fields.js';
+import {lampExamples,lampFromPrompt,lampSocketSizes,lampStyles} from './workshop-flagship-fields.js';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
 import {lamp,vasePlanter} from './workshop-vessels.js';
 import {cabinet} from './workshop-cabinet.js';
@@ -82,6 +83,11 @@ function fieldset(title,items){
       if(field.type==='number') input.value=fieldValue(field);
     });
     input.addEventListener('input',()=>{
+      if(id==='adapter-funnel'&&field.id==='style'){
+        const [,preset]=tool.presets.find(([,value])=>value.style===input.value);
+        applyPreset({...Object.fromEntries(tool.fields.map(item=>[item.id,item.value])),...preset});
+        return;
+      }
       if(id==='lamp'&&field.id==='socket') $('mount').value=lampSocketSizes[input.value];
       if(field.type!=='file') requestBuild();
     });
@@ -141,7 +147,7 @@ function promptSection(){
   generate.id='lamp-generate';
   const examples=document.createElement('div');
   examples.className='suite-actions lamp-examples';
-  for(const [i,name] of ['Спираль','Киберпанк','Тюльпан','Амфора','Оригами','Конус'].entries()){
+  for(const [i,name] of ['Спираль','Киберпанк','Тюльпан','Готика','Арт-деко','Конус'].entries()){
     const example=quickButton(name,()=>{
       prompt.value=lampExamples[i];
       generate.click();
@@ -198,65 +204,15 @@ function resize(){
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(viewportPixelRatio());
   renderer.setSize(w,h,false);
-  if(fitStand&&model&&Math.abs(camera.aspect-previousAspect)>.018) setView();
+  if(model&&Math.abs(camera.aspect-previousAspect)>.018) setView();
   requestDraw();
 }
 
-function fitStandFrame(center,axis){
-  const right=new THREE.Vector3().crossVectors(camera.up,axis).normalize();
-  const up=new THREE.Vector3().crossVectors(axis,right);
-  const position=new THREE.Vector3();
-  const vertices=[];
-  let nearest=0;
-  for(const mesh of group.children){
-    if(!mesh.visible) continue;
-    const points=mesh.geometry.getAttribute('position');
-    for(let i=0;i<points.count;i++){
-      position.fromBufferAttribute(points,i).applyMatrix4(mesh.matrixWorld).sub(center);
-      const depth=position.dot(axis);
-      vertices.push(position.dot(right)/camera.aspect,position.dot(up),depth);
-      nearest=Math.max(nearest,depth);
-    }
-  }
-  const halfFov=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
-  function projectionBounds(distance){
-    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-    for(let i=0;i<vertices.length;i+=3){
-      const scale=1/((distance-vertices[i+2])*halfFov);
-      const x=vertices[i]*scale,y=vertices[i+1]*scale;
-      minX=Math.min(minX,x);
-      maxX=Math.max(maxX,x);
-      minY=Math.min(minY,y);
-      maxY=Math.max(maxY,y);
-    }
-    return {coverage:Math.max(maxX-minX,maxY-minY)/2,centerX:(minX+maxX)/2,centerY:(minY+maxY)/2};
-  }
-  let low=nearest+1,high=nearest+Math.max(30,bounds.getSize(new THREE.Vector3()).length()*4);
-  while(projectionBounds(high).coverage>.60) high*=2;
-  for(let i=0;i<24;i++){
-    const middle=(low+high)/2;
-    if(projectionBounds(middle).coverage>.60) low=middle;
-    else high=middle;
-  }
-  const {centerX,centerY}=projectionBounds(high);
-  const {clientWidth:w,clientHeight:h}=sceneElement;
-  if(w&&h) camera.setViewOffset(w,h,centerX*w/2,-centerY*h/2,w,h);
-  return high;
-}
-
 function setView(side){
-  if(bounds.isEmpty()) return;
-  const center=bounds.getCenter(new THREE.Vector3());
-  const size=bounds.getSize(new THREE.Vector3());
-  const viewHeight=Math.max(size.y,size.z,size.x/Math.min(1,camera.aspect));
   const printing=$('workshop-view')?.value==='print';
   const direction=side==='back'?[0,-.05,-1]:side==='front'?[0,-.05,1]:
-    fitStand?(printing?[.42,-.50,1.43]:[.86,-1.34,.83]):[.8,-1,1.1];
-  const axis=new THREE.Vector3(...direction).normalize();
-  const distance=fitStand?fitStandFrame(center,axis):Math.max(15,viewHeight*1.35);
-  controls.target.copy(center);
-  camera.position.copy(center).addScaledVector(axis,distance);
-  controls.update();
+    printing?[.42,-.50,1.43]:[.86,-1.34,.83];
+  fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight);
   requestDraw();
 }
 
@@ -369,7 +325,7 @@ function setTravel(){
 $('workshop-travel')?.addEventListener('input',setTravel);
 $('workshop-view')?.addEventListener('change',()=>{
   renderModel();
-  if(fitStand&&model) setView();
+  if(model) setView();
 });
 $('workshop-new-seed')?.addEventListener('click',()=>{
   let seed;
@@ -397,7 +353,7 @@ async function exportModel(type){
     const blob=stl?binarySTL(current.stl):await color3MF(current.parts,current.exportGroups);
     const name=id+'.'+(stl?'stl':'3mf');
     if(type==='order'){
-      await sendCADOrder(description(current),current.params.material,new File([blob],name,{type:blob.type}),1);
+      await sendCADOrder(description(current),current.params.material,new File([blob],name,{type:blob.type}),1,undefined,id==='lamp'?'Интерьерный светильник':undefined);
     }else download(blob,name);
   }catch(error){
     feedback.textContent=error.message||'Не удалось подготовить файл.';
@@ -410,12 +366,13 @@ $('camera-reset').onclick=()=>setView(model?.params.style==='badge'?'front':unde
 $('workshop-front')?.addEventListener('click',()=>setView('front'));
 $('workshop-back')?.addEventListener('click',()=>setView('back'));
 
-const previewMode=new URLSearchParams(location.search).get('preview')==='1';
+const query=new URLSearchParams(location.search);
+const previewMode=query.get('preview')==='1';
 try{
   if(previewMode){
     const {renderWorkshopPreview}=await import('./scripts/workshop-preview-scene.js');
     const defaults=Object.fromEntries(fields.map(field=>[field.id,field.value]));
-    await renderWorkshopPreview(id,await engine,builders[id],defaults);
+    await renderWorkshopPreview(id,await engine,builders[id],defaults,query.get('style'));
   }else{
     renderer=new THREE.WebGLRenderer({antialias:true});
     renderer.domElement.setAttribute('aria-label','Предпросмотр модели в 3D');
@@ -428,7 +385,8 @@ try{
       if(document.hidden) clearTimeout(pending);
       else if(buildNeeded) requestBuild();
     });
-    requestBuild();
+    if(id==='lamp'&&Object.hasOwn(lampStyles,query.get('style'))) applyPreset(lampStyles[query.get('style')]);
+    else requestBuild();
     wasm=await engine;
     requestBuild();
   }

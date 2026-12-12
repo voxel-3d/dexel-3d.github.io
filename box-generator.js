@@ -1,3 +1,4 @@
+import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
 import {supportStatus} from './cad-print-check.js';
 import {dimensionStepper} from './cad-steppers.js';
@@ -223,19 +224,7 @@ function resize() {
 }
 
 function fitCamera() {
-  const bounds = new THREE.Box3();
-  for (const mesh of meshes) bounds.expandByObject(mesh);
-  const {center,radius} = bounds.getBoundingSphere(new THREE.Sphere());
-  const halfFov = THREE.MathUtils.degToRad(camera.fov/2);
-  const limiting = Math.min(halfFov,Math.atan(Math.tan(halfFov)*camera.aspect));
-  const distance = radius/Math.sin(limiting)*1.13;
-  controls.target.copy(center);
-  camera.position.copy(center).add(new THREE.Vector3(.95,-1.2,.95).normalize().multiplyScalar(distance));
-  camera.near = Math.max(.1,radius/300);
-  camera.far = Math.max(1000,distance*6);
-  controls.maxDistance = distance*4;
-  camera.updateProjectionMatrix();
-  controls.update();
+  fitVisibleMeshes(camera,controls,meshes,[.95,-1.2,.95],viewport.clientWidth,viewport.clientHeight);
   render();
 }
 
@@ -337,7 +326,6 @@ function renderModel() {
   layout();
   if (!initialViewReady) {
     fitCamera();
-    controls.saveState();
     initialViewReady = true;
     resetCameraButton.disabled = false;
   }
@@ -567,7 +555,7 @@ for (const button of modeButtons) button.addEventListener('click',() => {
   else layout();
 });
 resetCameraButton.addEventListener('click',() => {
-  if (initialViewReady) controls.reset();
+  if (initialViewReady) fitCamera();
 });
 $('relief-logo').addEventListener('change',async () => {
   const file = $('relief-logo').files[0];

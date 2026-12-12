@@ -1,3 +1,4 @@
+import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
 import {supportStatus} from './cad-print-check.js';
 import * as THREE from 'three';
@@ -106,32 +107,14 @@ const draw=renderWhileVisible(()=>{
 });
 
 function resetView() {
-  if (!box || !controls) return;
-  const bounds=box.clone();
-  if(qrMode&&!initialized&&model.motion){
-    for(const {first,count,slide,park} of model.motion){
-      const offset=new THREE.Vector3(park,...slide.slice(1));
-      for(let i=first;i<first+count;i++) bounds.union(group.children[i].geometry.boundingBox.clone().translate(offset));
-    }
-  }
-  const center=bounds.getCenter(new THREE.Vector3());
-  const size=bounds.getSize(new THREE.Vector3()).length();
-  const distance=size*(camera.aspect<1?1.65:1.35);
-  controls.target.copy(center);
-  camera.position.copy(center).add(new THREE.Vector3(.58,-.8,1).normalize().multiplyScalar(distance));
-  controls.update();
+  if(!group||!controls) return;
+  fitVisibleMeshes(camera,controls,group,[.58,-.8,1],host.clientWidth,host.clientHeight);
   draw();
 }
 
 function viewModelSide(back) {
-  if (!box || !controls) return;
-  const center=box.getCenter(new THREE.Vector3());
-  const size=box.getSize(new THREE.Vector3());
-  const viewHeight=Math.max(size.y,size.x/Math.min(1,camera.aspect));
-  const distance=viewHeight/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)))*1.18;
-  controls.target.copy(center);
-  camera.position.copy(center).add(new THREE.Vector3(0,back?.14:-.14,back?-1:1).multiplyScalar(distance));
-  controls.update();
+  if(!group||!controls) return;
+  fitVisibleMeshes(camera,controls,group,[0,back?.14:-.14,back?-1:1],host.clientWidth,host.clientHeight);
   draw();
 }
 
@@ -270,6 +253,7 @@ function renderModel(parts) {
         geometry.computeVertexNormals();
         const marker=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:'#ffad37',emissive:'#77350d',roughness:.5}));
         marker.userData.nfcMarker=true;
+        marker.userData.ignoreCameraFit=true;
         group.add(marker);
       }
       refreshCavity();

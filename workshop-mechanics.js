@@ -156,22 +156,35 @@ export function adapter(m,p){
   const outer=[[narrow-taper,0],[narrow,a],[q,a+cone],[wide,top]];
   const profile=[...outer,...outer.slice().reverse().map(([r,z])=>[r-t,z])];
   const part=m.revolve(profile);
+  if(p.style==='funnel') return funnel(m,p,narrow,wide,a,b,cone);
   const collar=p.stop?m.revolve([[q-.14,a+cone],[q+.85,a+cone+1],
     [q+.85,a+cone+1.8],[q-.02,a+cone+2.65],[q-.3,a+cone+2.5]]):null;
-  let body=collar?m.combine([part,collar]):part;
-  if(p.style==='funnel'&&p.vent){
-    // Leave an open flute under the nozzle contact surface.
-    const r=Math.min(.75,t*.4);
-    const groove=m.move(m.combine([m.cylinder(r,a+.18,-.15),m.cylinder(r,r+.08,a,0)]),[narrow+.16,0,0]);
-    body=m.clipped(body,[groove]);
+  const body=collar?m.combine([part,collar]):part;
+  return {groups:[single(body,'Полый переходник',p.body)],
+    note:'Фактическая длина конуса '+cone.toFixed(1)+' мм; уклон меньше 45°.'};
+}
+
+function funnel(m,p,narrow,wide,nozzle,mouth,cone){
+  const t=p.wall, neck=narrow+p.taper, tip=mouth+cone+nozzle;
+  const outer=[[wide,0],[wide,mouth],[neck,mouth+cone],[narrow,tip]];
+  const shell=m.revolve([...outer,...outer.slice().reverse().map(([r,z])=>[r-t,z])]);
+  const additions=[];
+  if(p.handle){
+    const ear=m.round(25,13,4,wide+8);
+    const eye=m.round(12.5,6.7,3,wide+11.5);
+    // Keep the eye outside the mouth and weld the ear to the full wall.
+    const handle=m.subtract(ear,m.sectionUnion([eye,m.disk(wide-t)]));
+    additions.push(m.slice(handle,Math.min(mouth,3.2)));
   }
-  const groups=[single(body,p.style==='funnel'?'Воронка':'Полый переходник',p.body)];
-  if(p.style==='funnel'&&p.handle){
-    const outer=m.round(25,12,4,0,4);
-    const finger=m.round(12.5,6.2,2.8,3,4);
-    const hook=m.round(6,t+.46,.55,-11,-1.7);
-    groups.push(single(m.slice(m.subtract(outer,m.sectionUnion([finger,hook])),3.3),'Ручка с пазом',p.accent));
+  if(p.stop) additions.push(m.revolve([[wide-.25,0],[wide+.8,0],[wide+.8,1.2],[wide-.25,2.4]]));
+  let body=m.combine([shell,...additions]);
+  if(p.vent){
+    const fluteRadius=.72, z=tip-nozzle+.6;
+    const flute=m.combine([m.cylinder(fluteRadius,tip-z+.2,z),m.cylinder(.05,fluteRadius,z-fluteRadius,fluteRadius)]);
+    body=m.clipped(body,[m.move(flute,[narrow+p.taper+.06,0,0])]);
   }
-  return {groups,note:'Фактическая длина конуса '+cone.toFixed(1)+' мм; уклон не круче 45°.'+
-    (p.style==='funnel'&&p.handle?' Наденьте ручку пазом на край воронки.':'')};
+  const assembled=m.rotate(body,[180,0,0]);
+  return {groups:[single(body,'Воронка',p.body)],
+    view:single(m.move(assembled,[0,0,tip]),'Воронка',p.body),
+    note:'Печать широким краем вниз. Длина конуса '+cone.toFixed(1)+' мм; уклон меньше 45°.'};
 }

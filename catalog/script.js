@@ -1,3 +1,4 @@
+import {fitVisibleMeshes} from '../cad-camera-fit.js';
 import { binarySTL, DRIVE_CHUNK_SIZE, MAX_MODEL_SIZE, modelExtension, modelMime, parse3MF, prepareModelFile } from './model-files.js?v=2';
 import { millimetresPerUnit, normalizeStoredMetrics, scaleSTLMetrics, unitMode } from './stl-units.js?v=1';
 import { BUCKET, loadSupabase, publishedModels, SUPABASE_URL, SUPABASE_ANON_KEY } from './catalog-data.js?v=1';
@@ -710,7 +711,6 @@ function createViewer(THREE, OrbitControls, renderer, model, imageAlt, onContext
   bed.material.depthWrite = false;
   bed.visible = false;
   scene.add(bed);
-  const bedRadius = Math.max(sphere.radius, Math.hypot(bedSize / Math.sqrt(2), bed.position.y) + sphere.center.length());
 
   const camera = new THREE.PerspectiveCamera(38, 1, sphere.radius * .03, sphere.radius * 150);
   const direction = modelDirection(THREE);
@@ -731,35 +731,29 @@ function createViewer(THREE, OrbitControls, renderer, model, imageAlt, onContext
   }
   controls.addEventListener('change', render);
 
-  let fitDistance = 0;
-  function resize() {
-    const { clientWidth: width, clientHeight: height } = stage;
-    if (!width || !height) return;
-    camera.aspect = width / height;
-    const halfHeight = THREE.MathUtils.degToRad(camera.fov / 2);
-    const halfWidth = Math.atan(Math.tan(halfHeight) * camera.aspect);
-    const fitRadius = bed.visible ? bedRadius : sphere.radius;
-    const nextFit = 1.12 * fitRadius / Math.sin(Math.min(halfHeight, halfWidth));
-    if (fitDistance) camera.position.multiplyScalar(nextFit / fitDistance);
-    else camera.position.copy(direction).multiplyScalar(nextFit);
-    fitDistance = nextFit;
-    controls.maxDistance = Math.max(sphere.radius * 40, fitDistance * 2);
-    camera.far = Math.max(sphere.radius * 150, fitRadius * 150);
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
-    controls.update();
+  let lastWidth=0,lastHeight=0;
+  function reset(){
+    const result=fitVisibleMeshes(camera,controls,model,direction.toArray(),lastWidth,lastHeight);
+    if(!result)return;
+    const fitDistance=result.distance;
+    controls.minDistance=fitDistance*.08;
+    controls.maxDistance=fitDistance*8;
     render();
   }
 
-  function zoom(factor) {
-    const distance = THREE.MathUtils.clamp(camera.position.length() * factor, controls.minDistance, controls.maxDistance);
-    camera.position.setLength(distance);
-    controls.update();
-    render();
+  function resize(){
+    const {clientWidth:width,clientHeight:height}=stage;
+    if(!width||!height||(width===lastWidth&&height===lastHeight))return;
+    lastWidth=width;lastHeight=height;
+    renderer.setSize(width,height,false);
+    reset();
   }
 
-  function reset() {
-    camera.position.copy(direction).multiplyScalar(fitDistance);
+  const offset=new THREE.Vector3();
+  function zoom(factor){
+    offset.copy(camera.position).sub(controls.target);
+    const distance=THREE.MathUtils.clamp(offset.length()*factor,controls.minDistance,controls.maxDistance);
+    camera.position.copy(offset.setLength(distance)).add(controls.target);
     controls.update();
     render();
   }
@@ -772,10 +766,10 @@ function createViewer(THREE, OrbitControls, renderer, model, imageAlt, onContext
   surface.addEventListener('keydown', event => {
     const shift = arrows[event.key];
     if (shift) {
-      orbit.setFromVector3(camera.position);
+      orbit.setFromVector3(offset.copy(camera.position).sub(controls.target));
       orbit.theta += shift[0];
       orbit.phi += shift[1];
-      camera.position.setFromSpherical(orbit.makeSafe());
+      camera.position.setFromSpherical(orbit.makeSafe()).add(controls.target);
       controls.update();
       render();
     } else if (event.key === '+' || event.key === '=') {
@@ -807,8 +801,7 @@ function createViewer(THREE, OrbitControls, renderer, model, imageAlt, onContext
       zoom, reset,
       setBed(visible) {
         bed.visible = visible;
-        fitDistance = 0;
-        resize();
+        render();
       },
       setWireframe(enabled) {
         model.material.wireframe = enabled;

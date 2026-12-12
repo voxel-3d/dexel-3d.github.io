@@ -1,3 +1,4 @@
+import {lampStyles} from '../workshop-flagship-fields.js';
 import * as THREE from 'three';
 import {helpers} from '../workshop-solid.js';
 import {readMesh} from '../mesh-solid.js';
@@ -115,8 +116,8 @@ const presets={
     add(tray,block(42,4.2,.65,gold,0,-59.7,28.25));
   }},
   pegboard:{view:[.78,-1.85,1.12], async assemble(add,make){
-    const [panel]=await make({style:'panel',pitch:24,nx:5,ny:4,joints:'dovetail'});
-    add(posed(panel,0,20,48,90));
+    const [panel]=await make({style:'panel',pitch:24,nx:5,ny:4,joints:'dovetail'},true);
+    add(posed(panel,0,20,48));
     const [shelf]=await make({style:'drivers',nx:3,pitch:24,reach:35,body:gold});
     add(posed(shelf,-12,6,43));
     // The rear fittings are in the same row of slots as the shelf.
@@ -155,14 +156,12 @@ const presets={
   }},
   'adapter-funnel':{view:[.57,-1.5,1.6],async assemble(add,make){
     const [adapter]=await make({style:'adapter',d1:38,d2:25,body:graphite});
-    const [funnel,handle]=await make({style:'funnel',d1:66,d2:17,body:gold,accent:olive});
-    add(posed(adapter,-35,-12,0),posed(funnel,23,8,0),posed(handle,52,-30,0,0,0,-18));
+    const [funnel]=await make({style:'funnel',d1:80,d2:14,wall:1.6,seat1:4,seat2:8,stop:false,body:gold},true);
+    add(posed(adapter,-48,-12,0),posed(funnel,23,8,0,0,0,-18));
   }},
   'badge-table':{view:[.67,-1.7,1.25], async assemble(add,make){
-    const w=104,h=39,d=h*.65;
-    const [frame,plate]=await make({style:'tent',width:w,height:h,label:'РЕЗЕРВ'});
-    const slope=Math.atan2(h*.72-4,d/2), tilt=THREE.MathUtils.radToDeg(slope);
-    add(posed(frame,-10,8,0),posed(plate,-10,8-d/2+h/2*Math.cos(slope)-.2,4+h/2*Math.sin(slope),tilt));
+    const [tent]=await make({style:'tent',width:104,height:39,label:'РЕЗЕРВ'},true);
+    add(posed(tent,-10,8,0));
     const [badge]=await make({style:'badge',width:59,height:26,label:'DEXEL 3D',role:'МАСТЕРСКАЯ',mount:'none',body:gold,accent:graphite});
     add(posed(badge,22,-31,0,0,0,-14));
   }},
@@ -193,7 +192,7 @@ const presets={
 
 };
 
-export async function makeComposition(id,wasm,builder,defaults){
+export async function makeComposition(id,wasm,builder,defaults,variant){
   const materialCache=new Map();
   const build=async (override,assembled=false)=>{
     const params={...defaults,body:graphite,accent:gold,...override};
@@ -218,6 +217,9 @@ export async function makeComposition(id,wasm,builder,defaults){
     }finally{ m.dispose(); }
   };
   const display=new THREE.Group(), preset=presets[id];
-  await preset.assemble((...items)=>display.add(...items),build);
+  if(id==='lamp'&&Object.hasOwn(lampStyles,variant)){
+    const [lit]=await build({...lampStyles[variant],body:'#26252a',accent:'#ffcf87'},true);
+    display.add(lit);
+  }else await preset.assemble((...items)=>display.add(...items),build);
   return {display,direction:v(...preset.view).normalize()};
 }

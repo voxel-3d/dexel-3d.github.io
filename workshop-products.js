@@ -124,14 +124,25 @@ export function deskBadge(m,p,lines){
   const qrX=w*.32;
   const mark=qr?m.subtract(m.round(qrSize,qrSize,1.2,qrX),m.round(qrSize-1.6,qrSize-1.6,.6,qrX)):null;
   const plate=m.tint(m.slice(outline,2),mark?m.sectionUnion([art,mark]):art,'Лицевая пластина',p.body,p.accent,2);
-  const rise=h*.72,d=h*.65;
-  const frame=m.profile([[-d/2-4,0],[d/2,0],[1.5,rise],[0,rise],[-d/2,4],
-    [-d/2-3,4],[-d/2-4,3]],w);
-  const slope=Math.atan2(rise-4,d/2), tilt=slope*180/Math.PI;
+  const run=h*.60, rise=Math.sqrt(h*h-run*run), t=2;
+  const front=-run*.67, rear=run*.65, ridge=front+run;
+  const slope=Math.atan2(rise,run), tilt=slope*180/Math.PI;
+  const rearRun=rear-ridge;
+  const leftInner=front+t/Math.sin(slope);
+  const rightInner=rear-t*Math.hypot(rearRun,rise)/rise;
+  const peak=rise*(rightInner-leftInner)/(rear-front);
+  const apex=leftInner+run*peak/rise;
+  const shell=m.section([[front,0],[ridge,rise],[rear,0],[rightInner,0],[apex,peak],[leftInner,0]]);
+  const ledge=m.section([[front-5,0],[front+.25,0],[front+2.2,2.4],[front-2.85,2.4],
+    [front-3.85,3.8],[front-5,3.8]]);
+  const frame=m.move(m.rotate(m.slice(m.sectionUnion([shell,ledge]),w),[90,0,90]),[-w/2,0,0]);
+  const normal=[-Math.sin(slope),Math.cos(slope)];
   const assembled=plate.map(part=>({...part,solid:m.move(m.rotate(part.solid,[tilt,0,0]),
-    [0,-d/2+h/2*Math.cos(slope)-.2,4+h/2*Math.sin(slope)])}));
-  return {groups:[single(frame,'Призма с нижней полкой',p.body),plate],
-    view:[...single(frame,'Призма',p.body),...assembled],note:'Лицевая пластина ставится на нижнюю полку призмы. Поле QR рассчитано под наклейку.'};
+    [0,front+run/2+normal[0]*.05,rise/2+normal[1]*.05])}));
+  return {groups:[single(m.rotate(frame,[0,90,0]),'Полая призма, стенка 2 мм',p.body),plate],
+    view:[...single(frame,'Призма',p.body),...assembled],
+    note:qr?'Поле QR рассчитано под наклейку. Полый корпус печатается на торце.':'Полый корпус печатается на торце, лицевая пластина — плашмя.'};
+
 }
 
 function cookieOutline(m,p,svg){

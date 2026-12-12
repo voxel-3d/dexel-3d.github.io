@@ -1,0 +1,200 @@
+:root {
+  --studio-amber: #ff9d23;
+  --studio-gold: #d4af37;
+  --studio-ink: #111317;
+  --studio-glass: rgba(22,25,31,.72);
+  --studio-edge: rgba(255,157,35,.15);
+  --studio-shadow: 0 8px 32px rgba(0,0,0,.45);
+  --studio-ease: .3s cubic-bezier(.4,0,.2,1);
+}
+
+.amber-glass,
+body .site-header,
+body .studio-card,
+body .tool-header,
+body .suite-settings,
+body .cad-settings,
+body .cad-controls,
+body .suite-footer,
+body .tool-dialog,
+body .model-dialog,
+body #box-help-dialog,
+body #lightbox,
+body .legal-dialog,
+body.home-workshop #brief-form,
+body.home-workshop .model-link-form {
+  background: var(--studio-glass);
+  border: 1px solid var(--studio-edge);
+  border-radius: 12px;
+  box-shadow: var(--studio-shadow);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+body .site-header,
+body .tool-header {
+  border-radius: 0;
+  border-width: 0 0 1px;
+}
+
+body .suite-btn, body .cad-buttons button, body .tool-button, body .site-header-order,
+body.home-workshop .button, body.studio-tools-page .studio-card > a {
+  background: linear-gradient(135deg,rgba(255,157,35,.20),rgba(212,175,55,.10));
+  color: #ffe7c0;
+  border: 1px solid rgba(255,157,35,.40);
+  border-radius: 9px;
+  text-shadow: 0 1px 2px rgba(0,0,0,.5);
+  backdrop-filter: blur(8px);
+  transition: background var(--studio-ease), border-color var(--studio-ease),
+    box-shadow var(--studio-ease), transform var(--studio-ease);
+}
+
+body .suite-btn:not(:disabled):hover, body .tool-button:hover, body .site-header-order:hover,
+body.home-workshop .button:not(:disabled):hover, body.studio-tools-page .studio-card > a:hover {
+  border-color: var(--studio-amber);
+  box-shadow: 0 0 24px rgba(255,157,35,.23);
+  transform: translateY(-2px) scale(1.015);
+}
+
+body.home-workshop .amber-primary {
+  background: linear-gradient(135deg,#ffc175,#ff9d23);
+  color: #1f1205;
+  text-shadow: none;
+}
+
+body.home-workshop,
+body.studio-tools-page,
+body.cad-suite,
+body.box-cad,
+body.catalog-page { background-color: var(--studio-ink); }
+
+@media (max-width: 850px) {
+  body .site-header .site-header-panel {
+    background: rgba(22,25,31,.96);
+    border-color: var(--studio-edge);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+}
+
+.lighting-hero {
+  isolation: isolate;
+  position: relative;
+  background: var(--studio-ink);
+  overflow: clip;
+}
+.lighting-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg,rgba(17,19,23,.95),rgba(17,19,23,.78) 41%,rgba(17,19,23,.22)),
+    linear-gradient(0deg,#111317,transparent 36%),
+    url("assets/amber-workshop.webp") center 52% / cover no-repeat;
+}
+.lighting-hero-inner {
+  min-height: min(660px,78svh);
+  display: grid;
+  grid-template-columns: minmax(0,1.08fr) minmax(0,.92fr);
+  align-items: center;
+  gap: clamp(24px,6vw,90px);
+  padding-block: clamp(48px,8vw,116px);
+}
+.lighting-kicker {
+  color: #ffc471;
+  font-size: .73rem;
+  font-weight: 750;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  margin: 0 0 .85rem;
+}
+.lighting-hero h1 {
+  font-size: clamp(2.35rem,4.35vw,5.25rem);
+  line-height: 1.035;
+  letter-spacing: -.05em;
+  margin: 0;
+  max-width: 13.3ch;
+  color: #fff6e8;
+}
+.lighting-hero h1 em { color: #ffba68; font-style: normal; }
+.lighting-hero-copy > p:not(.lighting-kicker),
+.lighting-heading > p,
+.lighting-steps p { color: #d3ceca; line-height: 1.6; }
+.lighting-hero-copy > p:not(.lighting-kicker) { max-width: 46ch; margin: 1.4rem 0 1.65rem; }
+.lighting-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.lighting-actions .button { min-height: 46px; }
+.lighting-feature { margin: 0; overflow: hidden; min-width: 0; }
+.lighting-feature img, .lighting-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 800/520;
+  object-fit: cover;
+}
+.lighting-feature figcaption {
+  padding: clamp(12px,2vw,22px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lighting-feature figcaption .lighting-kicker { display: block; margin: 0 0 .3em; }
+.lighting-feature figcaption strong { color: #fff3e1; display: block; font-size: 1.25rem; }
+.lighting-feature figcaption a { color: #ffd393; padding: 8px; font-size: 1.35rem; }
+.lighting-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 32px;
+  flex-wrap: wrap;
+  margin-bottom: 25px;
+}
+.lighting-heading h2 { margin: 0; }
+.lighting-heading > p { max-width: 37ch; margin: 0; }
+.lighting-grid, .lighting-steps {
+  display: grid;
+  gap: clamp(10px,2vw,22px);
+}
+.lighting-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.lighting-card { overflow: hidden; color: #fff1df; text-decoration: none; transition: border-color var(--studio-ease), transform var(--studio-ease); }
+.lighting-card:hover { border-color: var(--studio-amber); transform: translateY(-3px); }
+.lighting-card span {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 12px;
+  font-size: .96rem;
+  font-weight: 700;
+}
+.lighting-card b { color: #ffbf6a; }
+.lighting-steps { grid-template-columns: repeat(4,minmax(0,1fr)); list-style: none; margin: 0; padding: 0; }
+.lighting-steps li { padding: clamp(14px,2vw,24px); }
+.lighting-steps h3 { margin: 0; }
+.lighting-steps a { color: #ffcf95; }
+.lighting-order { padding-top: clamp(26px,4vw,70px); }
+body.home-workshop #brief-form, body.home-workshop .model-link-form { padding: clamp(14px,3vw,30px); }
+
+:where(.lighting-hero,.lighting-styles,.lighting-order) a:focus-visible {
+  outline: 2px solid #ffd8a9;
+  outline-offset: -3px;
+}
+@media (max-width: 900px) {
+  .lighting-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .lighting-steps { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 620px) {
+  .lighting-hero-inner { grid-template-columns: minmax(0,1fr); min-height: auto; gap: 28px; }
+  .lighting-hero::before { background-position: center, center, 60% center; }
+  .lighting-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .lighting-steps { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lighting-card, body .suite-btn, body.home-workshop .button { transition: none; }
+}
+
+body.home-workshop::before {
+  background: linear-gradient(rgba(17,19,23,.94),rgba(17,19,23,.98)),
+    url("assets/amber-workshop.webp") center / cover no-repeat;
+}
+body.studio-tools-page .studio-card > a { padding: .55rem .8rem; }
+body .site-header-nav a { white-space: normal; }
+#brief-form .prepay-box summary { cursor: pointer; color: #ffd393; margin-bottom: .6rem; }

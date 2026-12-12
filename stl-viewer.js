@@ -56,9 +56,10 @@ function libraries() {
       import('three'),
       import('three/addons/loaders/STLLoader.js'),
       import('three/addons/exporters/STLExporter.js'),
-      import('three/addons/controls/OrbitControls.js')
-    ]).then(([THREE, { STLLoader }, { STLExporter }, { OrbitControls }]) => ({
-      THREE, STLLoader, STLExporter, OrbitControls
+      import('three/addons/controls/OrbitControls.js'),
+      import('./cad-camera-fit.js')
+    ]).then(([THREE, { STLLoader }, { STLExporter }, { OrbitControls }, {fitVisibleMeshes}]) => ({
+      THREE, STLLoader, STLExporter, OrbitControls, fitVisibleMeshes
     })).catch(error => {
       libPromise = null;
       throw error;
@@ -79,7 +80,7 @@ export function solidVolumeMm3(positions, center) {
   return Math.abs(volume) / 6;
 }
 
-function openScene({ THREE, OrbitControls }) {
+function openScene({ THREE, OrbitControls, fitVisibleMeshes }) {
   if (view) return view;
   let renderer;
   try {
@@ -136,14 +137,13 @@ function openScene({ THREE, OrbitControls }) {
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = stage;
     if (!width || !height) return;
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
-    render();
+    if(view?.mesh) resetCamera();
+    else render();
   };
   controls.addEventListener('change', render);
   new ResizeObserver(resize).observe(stage);
-  view = { scene, camera, controls, render, resize, mesh: null };
+  view = { scene, camera, controls, render, resize, fitVisibleMeshes, mesh: null };
   resize();
   return view;
 }
@@ -157,23 +157,14 @@ function getMetrics() {
 }
 
 function resetCamera() {
-  if (!view || !model) return;
-  const { camera, controls, render } = view;
-  const [x, y, z] = getMetrics().size;
-  const radius = Math.hypot(Math.max(x, BED), Math.max(y, BED), z) / 2;
-  const hFov = 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
-  const distance = radius / Math.sin(Math.min(hFov, camera.fov * Math.PI / 180) / 2) * 1.1;
-  const centerZ = z / 2;
-  controls.target.set(0, 0, centerZ);
-  camera.position.set(distance * .58, -distance * .66, centerZ + distance * .47);
-  camera.far = distance * 35;
-  camera.updateProjectionMatrix();
-  controls.minDistance = Math.max(radius / 150, 1);
-  controls.maxDistance = distance * 8;
-  controls.update();
+  if(!view?.mesh) return;
+  const {camera,controls,mesh,render,fitVisibleMeshes}=view;
+  const result=fitVisibleMeshes(camera,controls,mesh,[.58,-.66,.47],stage.clientWidth,stage.clientHeight);
+  if(!result) return;
+  controls.minDistance=Math.max(.02,result.distance/25);
+  controls.maxDistance=result.distance*8;
   render();
 }
-
 
 function createPreviewMaterial(THREE, size) {
   const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });

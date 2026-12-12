@@ -31,10 +31,10 @@ function peiTexture(repetitions){
 }
 
 function lighting(scene,scale){
-  scene.add(new THREE.HemisphereLight(0xe4edff,0xa9a098,1.58));
+  scene.add(new THREE.HemisphereLight(0xffeddb,0x998173,1.48));
   // Offset three key-light samples so the combined penumbra is visibly soft.
   for(const [x,y,intensity] of [[-1.6,-1.4,.85],[-1.88,-1.24,.62],[-1.38,-1.58,.65]]){
-    const key=new THREE.DirectionalLight(0xfff1dc,intensity);
+    const key=new THREE.DirectionalLight(0xffe6c6,intensity);
     key.position.set(scale*x,scale*y,scale*2.7);
     key.castShadow=true;
     const shadow=key.shadow;
@@ -44,9 +44,9 @@ function lighting(scene,scale){
     shadow.normalBias=.027;
     scene.add(key);
   }
-  const rim=new THREE.DirectionalLight(0xffca8c,1.66);
+  const rim=new THREE.DirectionalLight(0xffa758,1.78);
   rim.position.set(scale*.5,scale*1.7,scale*1.3);
-  const fill=new THREE.DirectionalLight(0xc8d7f0,1.1);
+  const fill=new THREE.DirectionalLight(0xc8d7f0,.84);
   fill.position.set(scale*2.1,-scale*.3,scale*.8);
   scene.add(rim,fill);
 }
@@ -84,8 +84,8 @@ function frame(display,direction){
   return {camera,scale};
 }
 
-export async function renderWorkshopPreview(id,wasm,builder,defaults){
-  return renderPreview(await makeComposition(id,wasm,builder,defaults));
+export async function renderWorkshopPreview(id,wasm,builder,defaults,variant){
+  return renderPreview(await makeComposition(id,wasm,builder,defaults,variant));
 }
 
 export function renderPreview({display,direction,lights=[]}){
@@ -102,7 +102,7 @@ export function renderPreview({display,direction,lights=[]}){
   scene.background=new THREE.Color(0x171b21);
   const texture=peiTexture(scale*.38);
   const bed=new THREE.Mesh(new THREE.PlaneGeometry(scale*12,scale*12),new THREE.MeshStandardMaterial({
-    color:0x343b46, map:texture, roughnessMap:texture, bumpMap:texture, bumpScale:.20, roughness:.85, metalness:.18
+    color:0x34353a, map:texture, roughnessMap:texture, bumpMap:texture, bumpScale:.20, roughness:.85, metalness:.18
   }));
   bed.receiveShadow=true;
   bed.position.z=-.12;

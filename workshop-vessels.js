@@ -24,7 +24,8 @@ function surfaceRadius(p,t,angle){
   const turn=(p.pattern==='twist'||(p.profile==='polygon'&&p.pattern!=='modular'))?p.twist*t*Math.PI/180:0;
   a-=turn;
   const angleStep=tau/p.sides;
-  const facet=p.profile==='polygon'?Math.cos(angleStep/2)/Math.cos((fraction(a/angleStep+.5)-.5)*angleStep):1;
+  const polygon=p.profile==='polygon'?Math.cos(angleStep/2)/Math.cos((fraction(a/angleStep+.5)-.5)*angleStep):1;
+  const facet=p.roundDock?mix(1,polygon,smooth(Math.min(1,t*12))):polygon;
   const phase=p.seed?(p.seed%3571)/3571*tau:0;
   const wave=(a*p.frequency+phase);
   const edge=Math.min(1,t*16,(1-t)*16);
@@ -33,6 +34,25 @@ function surfaceRadius(p,t,angle){
     case 'rib': case 'twist': relief=(.5+.5*Math.cos(wave))**2;break;
     case 'wave': relief=.5+.5*Math.sin(wave+t*tau*2);break;
     case 'diamond': relief=(1-Math.abs(Math.sin(wave*.5+t*tau*2.5)))*(1-Math.abs(Math.sin(wave*.5-t*tau*2.5)));break;
+    case 'gothic': {
+      const row=t*2.15;
+      const section=fraction(row);
+      const aisle=Math.abs(fraction(wave/tau+.5)-.5);
+      const arch=section<.54?.34:.34*Math.sqrt(Math.max(0,1-((section-.54)/.45)**2));
+      relief=Math.max(0,1-Math.abs(aisle-arch)*24)*Math.min(1,section*28,(1-section)*22);
+      break;
+    }
+    case 'honeycomb': {
+      const row=t*p.frequency*.67, col=a*p.frequency/tau;
+      let edgeDistance=Infinity;
+      for(const rowIndex of [Math.floor(row),Math.ceil(row)]){
+        const x=Math.abs(fraction(col-rowIndex*.5+.5)-.5);
+        const y=Math.abs(row-rowIndex);
+        edgeDistance=Math.min(edgeDistance,Math.abs(Math.max(x,x*.5+y*.73)-.48));
+      }
+      relief=Math.max(0,1-edgeDistance*9);
+      break;
+    }
     case 'step': relief=Math.min(1,Math.floor(t*13)%3*.48);break;
     case 'modular': relief=-Math.max(0,1-Math.abs((fraction(a*p.sides/tau)-.5)*13));break;
   }
@@ -135,32 +155,47 @@ export function vasePlanter(m,p,art,wasm){
 export function lamp(m,p,art,wasm){
   const ratio=p.profile==='polygon'?Math.cos(Math.PI/p.sides):1;
   const bottom=Math.max(p.bottom,(p.mount+2*(p.wall+6))/ratio);
-  const params={...p,bottom,floor:0,flatCollar:4};
+  const params={...p,bottom,floor:0,flatCollar:6,roundDock:true};
   const rings=vesselRings({...params,floor:.25});
-  // Build two boundary surfaces between exactly the same rings so the
-  // diffuser is open at each end and seats in the base groove.
   const shell=lampShade(m,wasm,params,rings);
-  const r=Math.max(...rings.radii[0]),fit=.25;
-  const dock=p.profile==='polygon'?m.section(rings.radii[0].map((x,i)=>[x*Math.cos(i*tau/rings.count),x*Math.sin(i*tau/rings.count)])):m.disk(r);
-  const shelf=m.disk(r+2.8);
+  const r=rings.radii[0][0],fit=.25;
   const socketRadius=p.mount/2;
-  const bottomHeight=2.5, seatHeight=3.2;
-  const blank=m.slice(shelf,bottomHeight);
-  const outerGuide=m.subtract(shelf,m.offset(dock,fit));
-  const insideGuide=m.subtract(m.inner(dock,p.wall+fit),m.disk(socketRadius+.25));
-  const deck=m.combine([blank,m.slice(outerGuide,seatHeight+.1,bottomHeight-.1),
-    m.slice(insideGuide,seatHeight+.1,bottomHeight-.1)]);
+  const floor=2.5, collar=5.8, keyDepth=1.35, keyHeight=1.55;
+  const inner=r-p.wall-fit;
+  const shelf=m.disk(r+2.8);
+  const outerGuide=m.subtract(shelf,m.disk(r+fit));
+  const receiver=m.subtract(m.disk(inner),m.disk(inner-3.1));
+  const socketLand=m.subtract(m.disk(socketRadius+2.35),m.disk(socketRadius+.25));
+  const insideGuide=m.sectionUnion([receiver,socketLand]);
+  const deck=m.combine([m.slice(shelf,floor),m.slice(outerGuide,collar+.05,floor-.05),
+    m.slice(insideGuide,collar+.05,floor-.05)]);
   const through=['e27','e14'].includes(p.socket);
-  const recess=m.cylinder(socketRadius+.25,7,through?-.2:1.55);
-  // A V-sided cable outlet grows from the print bed without a flat roof.
+  const recess=m.cylinder(socketRadius+.25,floor+collar+.5,through?-.2:1.55);
+  const channel=p.socket==='strip'?m.slice(m.subtract(m.disk(socketRadius+1.6),m.disk(socketRadius-1.6)),2.4,floor+collar-1.9):null;
+
+  const keys=[],slots=[];
+  const angular=(outline,start,sweep)=>m.rotate(m.revolve(outline,sweep),[0,0,start]);
+  for(const angle of [0,120,240]){
+    const root=r-p.wall, tip=root-keyDepth;
+    keys.push(angular([[tip,0],[root+.12,0],[root+.12,keyHeight],[tip,keyHeight-.25]],angle,9));
+    const angularFit=fit/inner*180/Math.PI;
+    const channelStart=angle-angularFit, channelAngle=32+2*angularFit;
+    const cutRadius=tip-fit;
+    const roof=floor+keyHeight+fit;
+    slots.push(angular([[cutRadius,floor-.03],[inner+.06,floor-.03],[inner+.06,roof+inner-cutRadius+.06],
+      [cutRadius,roof]],channelStart,channelAngle));
+    slots.push(angular([[cutRadius,floor-.03],[inner+.055,floor-.03],[inner+.055,floor+collar+.2],
+      [cutRadius,floor+collar+.2]],channelStart,9+2*angularFit));
+  }
+  const shade=m.combine([shell,...keys]);
+  // The outlet is open at the outer edge. Its roof rises at 45°.
   const notch=p.wire?m.rotate(m.profile([[-3.4,-.14],[3.4,-.14],[.04,3.8]],r+4),[0,0,90]):null;
   const outlet=notch?m.move(notch,[0,-(r+4)/2,0]):null;
-  const base=m.clipped(deck,[recess,...(outlet?[outlet]:[])]);
-  const diffuser=p.accent;
-  const lifted=m.move(shell,[0,0,bottomHeight]);
-  return {groups:[single(base,'Основание',p.body),single(shell,'Рассеиватель',diffuser)],
-    view:[...single(base,'Основание',p.body),{solid:lifted,name:'Рассеиватель',color:diffuser,glow:true}],
-    note:'Направляющий паз с зазором 0,25 мм. Диаметр посадки измеряйте по своей светодиодной вставке.'};
+  const base=m.clipped(deck,[recess,...slots,...(channel?[channel]:[]),...(outlet?[outlet]:[])]);
+  const lifted=m.move(m.rotate(shade,[0,0,21]),[0,0,floor]);
+  return {groups:[single(base,'Основание',p.body),single(shade,'Рассеиватель',p.accent)],
+    view:[...single(base,'Основание',p.body),{solid:lifted,name:'Рассеиватель',color:p.accent,glow:true}],
+    note:'Совместите три лапки рассеивателя с входами байонета и поверните до упора. Зазор 0,25 мм. Диаметр посадки задайте по замеру LED-вставки.'};
 }
 
 function lampShade(m,wasm,p,{radii,heights,count}){

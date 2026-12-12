@@ -6,9 +6,6 @@ const check=(id,label,value=false,when)=>({id,label,value,when,type:'checkbox'})
 const text=(id,label,value,when)=>({id,label,value,when,type:'text'});
 const is=(...modes)=>p=>modes.includes(p.style);
 const form=(options)=>select('style','Исполнение',options);
-const dimensions=(min,max)=>[
-  number('width','Ширина, мм',72,min,max),number('height','Высота / длина, мм',45,min,max)
-];
 const grids=(max)=>[number('nx','Ячеек X',2,1,max),number('ny','Ячеек Y',2,1,max)];
 const color=(id,label,value)=>({type:'color',id,label,value});
 
@@ -23,7 +20,7 @@ export const tools={
     title:'Органайзеры Gridfinity 3D', category:'workshop', fields:[
       form({bin:'Лоток Bin',baseplate:'Базовая сетка Baseplate'}),...grids(5),
       number('units','Высота, U (7 мм на U)',4,2,10,1,is('bin')),
-      number('wall','Толщина стенок, мм',1.55,1.2,2.4,.05),
+      number('wall','Толщина стенок, мм',1.55,1.2,2,.05),
       number('divX','Продольных перегородок',1,0,5,1,is('bin')),
       number('divY','Поперечных перегородок',0,0,5,1,is('bin')),
       check('light','Облегчённое дно',true),check('scoop','Скругление под палец (Scoop)',false,is('bin')),
@@ -41,7 +38,7 @@ export const tools={
       select('joints','Стыковка панелей',{none:'Без стыковки',dovetail:'Ласточкин хвост по периметру',clip:'Пазы под клипсы'},is('panel')),
       number('jointFit','Зазор стыковки на сторону, мм',.22,.20,.25,.01,p=>p.style==='panel'&&p.joints!=='none'),
       check('screws','Крепление к стене · потай Ø4 мм',true,is('panel')),
-      number('spacer','Отступ от стены, мм',12,10,15,.5,p=>p.style==='panel'&&p.screws),
+      number('spacer','Отступ от стены, мм',12,10,12,.5,p=>p.style==='panel'&&p.screws),
       check('pegs' ,'Печатные шипы',true,p=>p.style!=='panel')
     ]
   },
@@ -74,23 +71,27 @@ export const tools={
     ]
   },
   'adapter-funnel':{
-    title:'Переходники, муфты и воронки 3D',category:'workshop',fields:[
+    title:'Переходники, муфты и воронки 3D',category:'workshop',
+    presets:[['Воронка Ø80 → Ø14',{style:'funnel',d1:80,d2:14,wall:1.6,seat1:4,seat2:8,stop:false}],
+      ['Переходник Ø34 → Ø20',{style:'adapter'}]],
+    fields:[
       form({adapter:'Переходник для труб и шлангов',funnel:'Воронка'}),
       number('d1','Диаметр входа D1, мм',34,10,120,.5),
       number('d2','Диаметр выхода D2, мм',20,8,120,.5),
       number('seat1','Длина входной посадки, мм',10,4,40,.5),
       number('seat2','Длина выходной посадки, мм',12,4,40,.5),
       number('cone','Длина перехода, мм (автоподбор для 45°)',12,3,100,.5),
-      number('wall','Толщина стенки, мм',1.8,1.6,3.2,.1),
+      number('wall','Толщина стенки, мм',1.8,1.6,2.4,.1),
       number('taper','Конусность посадок, мм на сторону',.4,0,1.5,.1),
       check('stop','Стопорный бортик',true),
-      check('handle','Съёмная ручка с проушиной',true,is('funnel')),
+      check('handle','Цельная ручка с проушиной',true,is('funnel')),
       check('vent','Воздушный канал вдоль носика',true,is('funnel'))
     ]
   },
   'badge-table':{
     title:'Настольные таблички и бейджи',category:'personal',fields:[
-      form({tent:'Треугольная настольная призма',badge:'Нагрудный бейдж'}),...dimensions(24,175),
+      form({tent:'Треугольная настольная призма',badge:'Нагрудный бейдж'}),
+      number('width','Ширина, мм',66,24,175),number('height','Высота / длина, мм',30,24,175),
       text('label','Имя / надпись','РЕЗЕРВ'),text('role','Должность / вторая строка',''),
       number('radius','Скругление углов, мм',3,0,12,.5),check('border','Рамка',true),select('font','Шрифт',{Sans:'Гротеск',Serif:'С засечками',SansMono:'Моноширинный'}),
       check('qr','Место под наклейку QR',false,is('tent')),
@@ -103,8 +104,8 @@ export const tools={
     title:'Формочки для печенья и штампы',category:'home',fields:[
       form({round:'Круг',heart:'Сердце',star:'Звезда',shield:'Щит',hex:'Шестиугольник'}),
       number('width','Ширина формочки, мм',66,32,115),number('rise','Высота вырубки, мм',14,8,24),
-      number('edge','Толщина режущей кромки, мм',1.05,.8,1.4,.05),
-      number('rim','Ширина упорного бортика, мм',5,4,8,.5),
+      number('edge','Толщина режущей кромки, мм',1,.8,1,.05),
+      number('rim','Ширина упорного бортика, мм',5.5,5,6,.5),
       number('relief','Глубина рельефа штампа, мм',1.2,.6,3,.1),
       text('label','Текст штампа','ПРИВЕТ'),{id:'svg',type:'file',label:'Контур SVG (необязательно)'}
     ]

@@ -76,7 +76,7 @@ portfolioOrder.addEventListener('click',()=>{
   dialog.close();
   goToOrder();
 });
-document.querySelectorAll('[data-image]').forEach(button=>button.addEventListener('click',()=>{const img=document.getElementById('large-image');img.src=button.dataset.image;img.alt=button.querySelector('.work-main-image').alt;document.getElementById('large-caption').textContent=button.dataset.title+(button.dataset.description?' — '+button.dataset.description:'');portfolioTitle=button.dataset.title;portfolioOrder.hidden=!button.closest('#works-gallery')||!portfolioTitle;dialog.showModal()}));
+document.querySelectorAll('[data-image]').forEach(button=>button.addEventListener('click',()=>{const img=document.getElementById('large-image');img.src=button.dataset.image;img.alt=button.querySelector('img')?.alt||button.dataset.title||'';document.getElementById('large-caption').textContent=button.dataset.title+(button.dataset.description?' — '+button.dataset.description:'');portfolioTitle=button.dataset.title;portfolioOrder.hidden=!button.closest('#works-gallery')||!portfolioTitle;dialog.showModal()}));
 dialog.querySelector('.close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 
 function isValidOrderContact(value){
@@ -138,6 +138,7 @@ const orderSubmitButton=briefForm.querySelector('button[type="submit"]');
 const orderModelInput=document.getElementById('order-stl-file');
 const orderModelPanel=document.getElementById('order-stl');
 const orderModelName=document.getElementById('order-stl-name');
+const projectModelInput=document.getElementById('project-stl');
 const ORDER_MODEL_URL='https://voxel-3d-reviews-api.satinhyacinth.chatgpt.site/order-models';
 const ORDER_MODEL_LIMIT=15*1024*1024;
 let attachedModel=null;
@@ -167,6 +168,7 @@ function goToOrder(){
 
 function removeOrderModel(){
   orderModelInput.value='';
+  if(projectModelInput)projectModelInput.value='';
   orderModelPanel.hidden=true;
   attachedModel=null;
   uploadedModel=null;
@@ -204,8 +206,9 @@ briefForm.addEventListener('voxel:prepare-stl',event=>{
   if(packageSpecs)applyModelEstimate(prepared,packageSpecs);
   details.setCustomValidity('');
   const orderType=document.getElementById('type');
-  if(orderType.value!=='Печать по моей модели'){
-    orderType.value='Печать по моей модели';
+  const nextType=prepared.orderType==='Интерьерный светильник'?prepared.orderType:'Печать по моей модели';
+  if(orderType.value!==nextType){
+    orderType.value=nextType;
     orderType.dispatchEvent(new Event('change',{bubbles:true}));
   }
   if(prepared.file.size>ORDER_MODEL_LIMIT){
@@ -225,6 +228,41 @@ briefForm.addEventListener('voxel:prepare-stl',event=>{
   orderModelName.textContent=prepared.file.name+' · '+(prepared.file.size/1024/1024).toFixed(2)+' МБ · загрузится при отправке заявки';
   orderModelPanel.hidden=false;
   prepared.attached=true;
+});
+
+document.getElementById('project-brief-file')?.addEventListener('change',async event=>{
+  const input=event.currentTarget,file=input.files[0];
+  const hint=document.getElementById('project-brief-hint');
+  if(!file)return;
+  try{
+    if(!/\.(?:txt|md)$/i.test(file.name)||file.size>20000) throw new Error('Выберите текстовый файл TXT или MD до 20 КБ.');
+    const contents=(await file.text()).trim();
+    if(input.files[0]!==file)return;
+    const field=document.getElementById('details');
+    const next=[field.value.trim(),contents].filter(Boolean).join('\n\n');
+    if(!contents||next.length>field.maxLength) throw new Error('Добавьте непустое ТЗ, которое поместится в описание, или укажите ссылку.');
+    field.value=next;
+    field.setCustomValidity('');
+    hint.textContent='Текст добавлен в описание заявки.';
+  }catch(error){
+    hint.textContent=error.message||'Не удалось прочитать ТЗ.';
+  }finally{
+    if(input.files[0]===file)input.value='';
+  }
+});
+
+projectModelInput?.addEventListener('change',()=>{
+  const file=projectModelInput.files[0];
+  if(!file)return;
+  removeOrderModel();
+  if(!/\.stl$/i.test(file.name)||!file.size||file.size>ORDER_MODEL_LIMIT){
+    orderStatus.textContent='Выберите непустой STL размером до 15 МБ.';
+    return;
+  }
+  attachedModel=file;
+  orderModelName.textContent=file.name+' · файл загрузится при отправке заявки';
+  orderModelPanel.hidden=false;
+  orderStatus.textContent='';
 });
 
 document.getElementById('order-stl-remove').addEventListener('click',removeOrderModel);
@@ -252,6 +290,8 @@ async function uploadOrderModel(file){
   return url;
 }
 
+document.getElementById('project-brief-url')?.addEventListener('input',event=>event.target.setCustomValidity(''));
+
 briefForm.addEventListener('submit',async event=>{
   event.preventDefault();
   const consent=document.getElementById('legal-consent');
@@ -276,7 +316,14 @@ briefForm.addEventListener('submit',async event=>{
   const item=String(formData.get('type')||'').trim();
   const quantity=Number(formData.get('qty'));
   const color=String(formData.get('color')||'').trim();
-  const description=String(formData.get('details')||'').trim();
+  const briefUrl=String(formData.get('brief_url')||'').trim();
+  if(briefUrl&&!/^https?:\/\//i.test(briefUrl)){
+    const field=document.getElementById('project-brief-url');
+    field.setCustomValidity('Введите ссылку, начинающуюся с https:// или http://.');
+    field.reportValidity();
+    return;
+  }
+  const description=[String(formData.get('details')||'').trim(),briefUrl&&'ТЗ / референсы: '+briefUrl].filter(Boolean).join('\n');
   const contact=String(formData.get('contact')||'').trim();
   const modelFile=attachedModel;
   const material=String(formData.get('material')||'PETG');
@@ -953,6 +1000,8 @@ function paymentDescription(orderId,contact,item,quantity,amount,total,mode){
   return ('Заказ #'+orderId+' | '+modeLabel+ratio+' | Контакт: '+contact+' | '+item+' × '+quantity).slice(0,128);
 }
 function validatePaymentContact(){
+  const paymentSection=paymentEmail.closest('details');
+  if(paymentSection)paymentSection.open=true;
   const validContact=isValidOrderContact(orderContact.value);
   const emailValue=paymentEmail.value.trim();
   const validEmail=Boolean(emailValue)&&paymentEmail.checkValidity();

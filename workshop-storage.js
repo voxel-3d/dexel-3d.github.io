@@ -57,20 +57,21 @@ export function gridfinity(m,p){
     panels.push(m.profile([[y,top-5],[y+4.4,top-.6],[y+4.4,top],[y,top]],Math.min(w-8,43)));
   }
   let body=m.combine(panels);
+  const magnetCenters=lattice(2,2,25,25);
   if(p.light){
-    const hollows=cells.flatMap(([x,y])=>lattice(3,3,9,9).map(([dx,dy])=>
-      m.move(m.cylinder(3.6,3.9,-.08,0),[x+dx,y+dy,0])));
-    body=m.clipped(body,hollows);
+    const hollows=lattice(3,3,9,9).filter(([dx,dy])=>!p.magnets||
+      magnetCenters.every(([mx,my])=>Math.hypot(dx-mx,dy-my)>7.1));
+    body=m.clipped(body,cells.flatMap(([x,y])=>hollows.map(([dx,dy])=>
+      m.move(m.cylinder(3.6,3.9,-.08,0),[x+dx,y+dy,0]))));
   }
   if(p.magnets){
-    const holes=[];
-    for(const [x,y] of lattice(p.nx,p.ny,42,42)) for(const [dx,dy] of lattice(2,2,25,25)){
-      holes.push(m.slice(m.disk(3.1,x+dx,y+dy),2.08,floor-2));
-    }
-    body=m.clipped(body,holes);
+    // Leave the pocket open against the bed and close the roof with a 45° taper.
+    const pocket=m.revolve([[0,-.06],[3.1,-.06],[3.1,2.06],[0,5.3]]);
+    body=m.clipped(body,cells.flatMap(([x,y])=>magnetCenters.map(([dx,dy])=>m.move(pocket,[x+dx,y+dy,0]))));
   }
   return {groups:[single(body,'Контейнер Gridfinity',p.body)],
-    note:p.magnets?'Магниты устанавливаются изнутри в гнёзда в дне.':'Шаг базы 42 мм · перед серией проверьте посадку на своей базе.'};
+    note:p.magnets?'Магниты Ø6 × 2 мм устанавливаются снизу.':'Шаг базы 42 мм · перед серией проверьте посадку на своей базе.'};
+
 }
 
 export function pegboard(m,p){
@@ -84,7 +85,7 @@ export function pegboard(m,p){
   const plain=m.slice(m.section([[-5,-4],[p.reach,-4],[p.reach+3,-2],
     [p.reach+3,4],[p.reach,7],[p.reach-2,7],[p.reach-2,1],[-5,1]]),peg);
   if(p.style==='panel'){
-    const w=(p.nx-1)*p.pitch+24,h=(p.ny-1)*p.pitch+25,t=4;
+    const w=(p.nx-1)*p.pitch+32,h=(p.ny-1)*p.pitch+25,t=4;
     const panel=m.round(w,h,3);
     const holes=lattice(p.nx,p.ny,p.pitch,p.pitch).map(([x,y])=>m.slice(aperture(x,y),t+.4,-.2));
     const extras=[], tabs=[];
@@ -102,25 +103,21 @@ export function pegboard(m,p){
       const clip=m.slice(butterfly,t-.2);
       extras.push(single(clip,'Соединительная клипса',p.accent));
     }
+    const spacers=[];
     if(p.screws){
       for(const [x,y] of lattice(2,2,w-15,h-15)){
-        const straight=m.cylinder(2.12,t+.4,-.2);
-        const sink=m.cylinder(2.12,2.2,t-2.1,4.25);
+        const straight=m.cylinder(2.12,t+p.spacer+.4,-.2);
+        // Print front face down; the countersink narrows upwards at 45°.
+        const sink=m.cylinder(4.25,2.2,-.08,2.1);
         holes.push(m.move(m.combine([straight,sink]),[x,y,0]));
-      }
-      const spacer=m.clipped(m.cylinder(5.2,p.spacer),[m.cylinder(2.2,p.spacer+.4,-.2)]);
-      for(let i=1;i<=4;i++) extras.push(single(spacer,'Проставка '+i,p.accent));
-    }
-    const solid=m.clipped(m.combine([m.slice(panel,t),...tabs]),holes);
-    const view=[...single(m.rotate(solid,[90,0,0]),'Перфопанель',p.body)];
-    if(p.screws){
-      const washer=extras.at(-1)[0].solid;
-      for(const [x,z] of lattice(2,2,w-15,h-15)){
-        view.push(...single(m.move(m.rotate(washer,[-90,0,0]),[x,0,z]),'Проставка',p.accent));
+        spacers.push(m.move(m.cylinder(5.2,p.spacer+.08,t-.08),[x,y,0]));
       }
     }
-    return {groups:[single(solid,'Перфопанель',p.body),...extras],view,
-      note:p.screws?'Потай рассчитан под саморез Ø4 мм. Установите четыре проставки между панелью и стеной.':''};
+    const solid=m.clipped(m.combine([m.slice(panel,t),...tabs,...spacers]),holes);
+    return {groups:[single(solid,'Перфопанель',p.body),...extras],
+      view:single(m.rotate(solid,[-90,0,0]),'Перфопанель',p.body),
+      note:p.screws?'Потай рассчитан под саморез Ø4 мм. Проставки печатаются заодно с панелью.':''};
+
   }
   if(p.style==='hook'||p.style==='double'){
     const hook=p.pegs?pin:plain;

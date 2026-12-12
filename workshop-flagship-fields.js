@@ -3,16 +3,25 @@ const select=(id,label,options,when)=>({id,label,options,when,type:'select',valu
 const check=(id,label,value=false,when)=>({id,label,value,when,type:'checkbox'});
 const style=(...keys)=>p=>keys.includes(p.style);
 const form=options=>select('style','Исполнение',options);
-const surface=()=>select('pattern','Поверхность',{smooth:'Гладкая',rib:'Вертикальные рёбра',twist:'Спираль',wave:'Волны',diamond:'Ромбы / оригами',step:'Ступенчатый рельеф',modular:'Киберпанк · панели с пазами'});
+const surface=()=>select('pattern','Поверхность',{smooth:'Гладкая',rib:'Вертикальные рёбра',twist:'Спираль',wave:'Волны',diamond:'Ромбы / оригами',step:'Ступенчатый рельеф',honeycomb:'Соты',gothic:'Стрельчатые арки',modular:'Киберпанк · панели с пазами'});
 const profile=()=>select('profile','Профиль',{cylinder:'Цилиндр',tulip:'Тюльпан',amphora:'Амфора',cone:'Конус',barrel:'Бочонок',polygon:'Многогранник'});
 
-export const lampSocketSizes={usb:50,e27:42,e14:31,candle:38};
+export const lampSocketSizes={usb:50,strip:54,e27:42,e14:31,candle:38};
+
+export const lampStyles={
+  modular:{profile:'polygon',pattern:'modular',height:148,bottom:95,waist:96,top:94,sides:6,relief:4.8,frequency:12},
+  deco:{profile:'polygon',pattern:'step',height:127,bottom:104,waist:92,top:76,sides:8,relief:3,frequency:16},
+  gothic:{profile:'barrel',pattern:'gothic',height:164,bottom:82,waist:86,top:78,frequency:8,relief:6,socket:'e14',mount:31},
+  bio:{profile:'tulip',pattern:'wave',height:119,bottom:87,waist:69,top:113,frequency:7,relief:4.4},
+  cyber:{profile:'polygon',pattern:'modular',height:89,bottom:104,waist:92,top:100,sides:8,frequency:16,relief:6,seed:1931}
+};
 
 export const lampExamples=[
   'Высокая спиральная лампа с частыми рёбрами и узкой талией под E27',
   'Низкий модульный киберпанк-ночник с 8 гранями под USB',
   'Волнообразный плафон-тюльпан под LED-ленту',
-  'Плафон-амфора под E14 с 12 рёбрами',
+  'Готическая башня со стрельчатыми арками под E14',
+  'Арт-деко со ступенчатым рельефом и 8 гранями',
   'Фонарик оригами с 6 гранями и поворотом 30° под LED-свечу',
   'Высокий гладкий конический рассеиватель под USB'
 ];
@@ -43,7 +52,7 @@ export const flagshipTools={
       ['Панели USB',{profile:'polygon',pattern:'modular',socket:'usb',mount:50,height:76,sides:8}],
       ['Волна',{profile:'tulip',pattern:'wave',socket:'usb',mount:50,height:116}]],
     fields:[
-      select('socket','Основание под',{usb:'LED-лента / USB-шайба',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
+      select('socket','Основание под',{usb:'USB-шайба',strip:'LED-лента',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
       number('mount','Посадка вставки (по замеру), мм',50,22,105,.5),
       check('wire','Вырез под провод',true),profile(),surface(),number('height','Высота рассеивателя, мм',110,45,230),
       number('bottom','Диаметр низа, мм',90,48,210),number('waist','Диаметр талии, мм',105,35,215),
@@ -61,9 +70,9 @@ export const flagshipTools={
       ['Комод 2 × 2',{columns:2,rows:2,width:72,depth:86,height:32}],
       ['Сортировка',{columns:2,rows:1,width:100,depth:110,height:40,divX:1,divY:1}]],
     fields:[
-      number('columns','Столбцы',2,1,4),number('rows','Ряды',2,1,5),number('width','Ширина ящика, мм',72,46,200),
+      number('columns','Столбцы',2,1,3),number('rows','Ряды',2,1,4),number('width','Ширина ящика, мм',72,46,200),
       number('depth','Глубина ящика, мм',82,48,216),number('height','Высота ящика, мм',32,24,100),
-      number('wall','Стенка, мм',1.8,1.6,2.4,.1),
+      number('wall','Стенка, мм',1.8,1.6,2.2,.1),
       number('fit','Зазор на сторону, мм',.3,.2,.6,.05),
       select('handle','Ручка',{notch:'Вырез под палец',pull:'Скоба со скосом 45°',label:'Карман для этикетки'}),
       number('divX','Продольные перегородки',0,0,4),number('divY','Поперечные перегородки',0,0,4),
@@ -117,14 +126,14 @@ export function lampFromPrompt(source){
   for(const char of text) hash=Math.imul(hash^char.codePointAt(0),16777619)>>>0;
   const seed=(hash&0x7fffffff)||1;
   const test=rule=>rule.test(text);
-  const pattern=test(/кибер|модул|панел/)?'modular':test(/спирал|скруч|круч|twist/)?'twist':
+  const pattern=test(/готик|готическ|стрельчат|арк/)?'gothic':test(/арт.деко/)?'step':test(/сот/)?'honeycomb':test(/кибер|модул|панел/)?'modular':test(/спирал|скруч|круч|вит[аыу]|twist/)?'twist':
     test(/вол[нх]/)?'wave':test(/ромб|оригами/)?'diamond':test(/ступен/)?'step':test(/рёбр|реб[ер]/)?'rib':'smooth';
   const face=text.match(/(?:^|\s)(\d{1,2})\s*(?:гран|угл)/u);
   const twist=text.match(/([+-]?\d{1,3})\s*°/u);
-  const profile=test(/гран|кибер|оригами|модул/)?'polygon':test(/тюльпан/)?'tulip':test(/амфор/)?'amphora':
+  const profile=pattern==='gothic'?'barrel':test(/гран|кибер|оригами|модул/)?'polygon':test(/тюльпан/)?'tulip':test(/амфор/)?'amphora':
     test(/боч/)?'barrel':test(/конус|конич/)?'cone':'cylinder';
-  const socket=test(/[еe]27/)?'e27':test(/[еe]14/)?'e14':test(/свеч/)?'candle':'usb';
-  const high=test(/высок/), low=test(/низк|компакт/), narrow=test(/узк/);
+  const socket=test(/[еe]27/)?'e27':test(/[еe]14/)?'e14':test(/свеч/)?'candle':test(/лент/)?'strip':'usb';
+  const high=test(/высок|башн|колон/), low=test(/низк|компакт/), narrow=test(/узк/);
   const bottom=(low?82:92)+seed%11;
   return {seed,pattern,profile,socket,mount:lampSocketSizes[socket],
     height:(high?150:low?61:104)+seed%21,bottom,waist:narrow?Math.round(bottom*.73):bottom+7+seed%9,

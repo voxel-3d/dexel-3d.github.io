@@ -1,3 +1,4 @@
+import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
 import {supportStatus} from './cad-print-check.js';
 import * as THREE from 'three';
@@ -77,15 +78,8 @@ function makeScene(){
 }
 
 function resetView(){
-  if(!visibleBounds||!camera) return;
-  const center=visibleBounds.getCenter(new THREE.Vector3());
-  const size=visibleBounds.getSize(new THREE.Vector3());
-  const aspect=(host.clientWidth||1)/(host.clientHeight||1);
-  const halfAngle=THREE.MathUtils.degToRad(camera.fov/2);
-  const distance=Math.max(size.x/Math.min(aspect,1.8),size.y+size.z)/(2*Math.tan(halfAngle))*1.36;
-  controls.target.copy(center);
-  camera.position.copy(center).add(new THREE.Vector3(.26,-.64,1).normalize().multiplyScalar(distance));
-  controls.update();
+  if(!group||!controls) return;
+  fitVisibleMeshes(camera,controls,group,[.26,-.64,1],host.clientWidth,host.clientHeight);
   draw();
 }
 

@@ -55,7 +55,7 @@
       const {takeCADOrder} = await import('./cad-order.js?v=sign-1');
       const file = await takeCADOrder(order.id);
       if (file) {
-        const prepared = {file,summary:order.description};
+        const prepared = {file,summary:order.description,orderType:order.orderType};
         const brief = document.getElementById('brief-form');
         brief.dispatchEvent(new CustomEvent('voxel:prepare-stl',{detail:prepared}));
         if ([1,2,4,5,6,10].includes(order.quantity)) {

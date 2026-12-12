@@ -8,6 +8,8 @@ const output=resolve(root,'assets/previews');
 const names=['gridfinity','pegboard','battery-sd','cable-spool','stand','adapter-funnel','badge-table','cookie-cutter','maze-box','tube-connector',
   'vase-planter','lamp','drawer-cabinet','headphone-stand','universal-stand',
   'box','qr','chevron','keychain','stencil','lithophane','sign'];
+const lampVariants={'lamp-tower':'modular','lamp-deco':'deco','lamp-spire':'gothic','lamp-organic':'bio','lamp-cyber':'cyber'};
+names.push(...Object.keys(lampVariants));
 const selected=process.argv.slice(2);
 if(selected.some(name=>!names.includes(name))) throw new Error('Неизвестный генератор: '+selected.join(', '));
 
@@ -56,7 +58,9 @@ try{
       const errors=[];
       page.on('pageerror',error=>errors.push(String(error)));
       page.on('console',message=>{if(message.type()==='error') errors.push(message.text()+' '+message.location().url);});
-      const response=await page.goto(origin+'/'+name+'-generator.html?preview=1');
+      const variant=lampVariants[name];
+      const route=variant?'lamp-generator.html?preview=1&style='+variant:name+'-generator.html?preview=1';
+      const response=await page.goto(origin+'/'+route);
       if(!response?.ok()) throw new Error('Не удалось открыть '+name);
       await page.waitForFunction(()=>document.querySelector('canvas[data-preview="ready"]')||
         document.body.dataset.previewError,{},{timeout:30000});
