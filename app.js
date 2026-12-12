@@ -518,29 +518,37 @@ const calcProduct=document.getElementById('calc-product');
 const calcQuantity=document.getElementById('calc-quantity');
 const calcTotal=document.getElementById('calc-total');
 const calcNote=document.getElementById('calc-note');
+const calcFormula=document.getElementById('calc-formula');
 const calcOrderLink=document.getElementById('calc-order-link');
 const calcMaterial=document.getElementById('calc-material');
-const calcMaterialWrap=document.getElementById('calc-material-wrap');
 const calcDimensions=document.getElementById('calc-dimensions');
 const calcDimensionInputs=['calc-length','calc-width','calc-height'].map(id=>document.getElementById(id));
 const rubles=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
+const materialFactor=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2});
 function updatePriceEstimate(){
-  const count=Number(calcQuantity.value);
-  if(!Number.isInteger(count)||count<1){calcTotal.textContent='—';calcNote.textContent='Введите количество от 1 до 10 000.';calcOrderLink.setAttribute('aria-disabled','true');return}
-  const quantity=Math.min(count,10000);
-  if(quantity!==count)calcQuantity.value=String(quantity);
   const option=calcProduct.selectedOptions[0];
   const startsFrom=option.dataset.minimum==='true';
   calcDimensions.hidden=!startsFrom;
-  calcMaterialWrap.hidden=false;
+  const count=Number(calcQuantity.value);
+  if(!Number.isInteger(count)||count<1){
+    calcTotal.textContent='—';
+    calcFormula.textContent='';
+    calcNote.textContent='Введите количество от 1 до 10 000.';
+    calcOrderLink.setAttribute('aria-disabled','true');
+    return;
+  }
+  const quantity=Math.min(count,10000);
+  if(quantity!==count)calcQuantity.value=String(quantity);
   const dimensions=calcDimensionInputs.map(input=>Number(input.value));
   const dimensionsReady=dimensions.every(value=>Number.isFinite(value)&&value>0);
-  const material=calcMaterial.selectedOptions[0];
   const factor=startsFrom?1:Number(calcMaterial.value);
-  const unitPrice=Math.round(Number(option.value)*factor);
-  const total=unitPrice*quantity;
-  calcTotal.textContent=(startsFrom?'от ':'')+rubles.format(total)+' ₽';
-  calcNote.textContent=startsFrom?(dimensionsReady?'Размер '+dimensions.map(value=>value.toLocaleString('ru-RU',{maximumFractionDigits:1})).join(' × ')+' см учтём при подготовке точной сметы. Цена указана от базовой и зависит от габаритов и сложности модели.':'Укажите длину, ширину и высоту, чтобы приложить размеры к заявке. Цена от 200 ₽ — ориентир; итог зависит от габаритов и сложности.'):'Расчёт: '+quantity+' × '+rubles.format(unitPrice)+' ₽ за '+option.dataset.priceUnit+' ('+material.dataset.material+', коэффициент ×'+Number(calcMaterial.value).toFixed(2)+'). Точную сумму подтвердим после согласования деталей.';
+  const basePrice=Number(option.value);
+  const unitPrice=Math.round(basePrice*factor);
+  calcTotal.textContent=(startsFrom?'от ':'')+rubles.format(unitPrice*quantity)+' ₽';
+  calcFormula.textContent=rubles.format(basePrice)+' ₽ × '+rubles.format(quantity)+(startsFrom?'':' × '+materialFactor.format(factor));
+  calcNote.textContent=startsFrom
+    ?(dimensionsReady?'Материал, размеры и сложность модели учтём при подготовке точной сметы.':'Укажите длину, ширину и высоту, чтобы приложить размеры к заявке.')
+    :'Базовая цена × количество × коэффициент материала. Точную сумму подтвердим после согласования заказа.';
   calcOrderLink.removeAttribute('aria-disabled');
 }
 calcProduct.addEventListener('change',updatePriceEstimate);

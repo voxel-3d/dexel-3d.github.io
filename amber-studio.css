@@ -22,7 +22,7 @@ body:is(.home-workshop,.catalog-page,.studio-tools-page,.cad-suite,.box-cad)::be
 body :is(.amber-glass,.site-header,.tool-header,.studio-card,.catalog-card,.related-card,.make-card,.request-card,
   .owned-model,.account-panel,.suite-settings,.suite-camera,.suite-footer,.cad-settings,.cad-controls,.cad-footer,
   .tool-dialog,.model-dialog,.legal-dialog,.dexel-legal-dialog,.review-card,.work,.price-card,.material-card,
-  .packing-card,.workshop-details,.home-catalog-card,.ammi-partner,.price-calculator,.cdek-panel,.stl-panel,
+  .packing-card,.workshop-details,.home-catalog-card,.ammi-partner,.cdek-panel,.stl-panel,
   .dexel-cookie-banner,#box-help-dialog,#lightbox) {
   background: linear-gradient(145deg,rgba(26,30,38,.56),rgba(16,18,24,.68));
   backdrop-filter: blur(20px) saturate(145%);
@@ -185,14 +185,37 @@ body :is(.request-modal,.dexel-legal-dialog,.suite-settings,.model-dialog,.home-
 body.home-workshop :is(input[type=checkbox],input[type=radio]) { accent-color: #efa94f; }
 .direction-grid,.request-dock {
   display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
-.direction-grid article,.request-dock article { padding: clamp(14px,2vw,24px); }
+.direction-grid article,.request-dock article {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  padding: clamp(14px, 2vw, 24px);
+  overflow-wrap: break-word;
+}
 .direction-grid h3,.request-dock h2 { margin: 0; }
-.direction-grid p,.request-dock p { color: #e0d5c7; }
+.direction-grid h3 { line-height: 1.25; min-block-size: 2lh; }
+.direction-grid p,.request-dock p { color: #e0d5c7; line-height: 1.5; margin: 8px 0 14px; }
 .direction-grid a,.direction-links a { color: #ffce90; }
-.direction-grid a + a { display: block; margin-top: .5rem; }
+.direction-grid article > a:last-child { margin-top: auto; }
+.direction-grid .direction-secondary { font-size: 13px; margin-bottom: 10px; }
+.request-dock article { justify-content: space-between; gap: 6px; }
+.request-dock h2 { font-size: clamp(24px, 3vw, 36px); letter-spacing: -.035em; }
+.request-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+@media (min-width: 1100px) {
+  .direction-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .request-dock { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 580px) {
+  .direction-grid { grid-template-columns: minmax(0, 1fr); }
+  .direction-grid h3 { min-block-size: 0; }
+}
 .direction-links { display: flex; flex-wrap: wrap; gap: .6rem; padding-block: 18px; }
 .direction-links a { padding: .45rem .7rem; }
 body .request-modal {
