@@ -35,7 +35,7 @@ const scene=new THREE.Scene(), group=new THREE.Group(), bounds=new THREE.Box3();
 const camera=new THREE.PerspectiveCamera(42,1,.1,2500);
 camera.up.set(0,0,1);
 camera.position.set(170,-215,175);
-scene.background=new THREE.Color(0x111317);
+scene.background=new THREE.Color(0x121419);
 scene.add(group,new THREE.HemisphereLight(0xffefd7,0x444a58,2.4));
 for(const [color,intensity,position] of [
   [0xffe6c2,2.25,[90,-65,160]],[0xb6d5f1,1.35,[-80,85,110]]
@@ -64,7 +64,7 @@ function fieldset(title,items){
       for(const [value,title] of Object.entries(field.options)) input.add(new Option(title,value));
     }else{
       input.type=field.type;
-      if(field.type==='number'){
+      if(field.type==='number'||field.type==='range'){
         input.min=field.min;
         input.max=field.max;
         input.step=field.step;
@@ -107,12 +107,19 @@ function quickButton(text,action){
 }
 function markLampStyle(style){
   for(const button of lampStyleButtons){
-    button.setAttribute('aria-pressed',String(button.dataset.lampStyle===style));
+    const selected=button.dataset.lampStyle===style;
+    button.setAttribute('aria-pressed',String(selected));
+    if(selected){
+      const card=button.closest('.lighting-card');
+      const list=card.closest('.lighting-grid');
+      list.scrollLeft+=card.getBoundingClientRect().left-list.getBoundingClientRect().left;
+    }
   }
 }
+
 function applyPreset(params,style){
   markLampStyle(style);
-  if(fitStand) fitRequested=true;
+  if(fitStand||id==='lamp') fitRequested=true;
   for(const [key,value] of Object.entries(params)){
     const input=$(key);
     if(!input) continue;
@@ -201,7 +208,7 @@ $('svg')?.addEventListener('change',async event=>{
 function fieldValue(field){
   const input=$(field.id);
   if(field.type==='checkbox') return input.checked;
-  if(field.type==='number'){
+  if(field.type==='number'||field.type==='range'){
     if(!Number.isFinite(input.valueAsNumber)) return field.value;
     const steps=Math.round((input.valueAsNumber-field.min)/field.step);
     return +Math.max(field.min,Math.min(field.max,field.min+steps*field.step)).toFixed(4);
@@ -288,7 +295,7 @@ async function build(params,version){
     model={...next,params,weight};
     if($('workshop-sides')) $('workshop-sides').hidden=params.style!=='badge';
     renderModel();
-    if(first||badgeChanged||(fitStand&&(modeChanged||fitRequested))){
+    if(first||badgeChanged||fitRequested||(fitStand&&modeChanged)){
       fitted=true;
       fitRequested=false;
       setView(params.style==='badge'?'front':undefined);
@@ -307,22 +314,46 @@ async function build(params,version){
     showError(error.message||'Геометрию не удалось построить.');
   }
 }
+const luminousColors={amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7'};
+const lampLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
+const rimLight=id==='lamp'?new THREE.PointLight('#f75b52',0):null;
+if(lampLight){
+  const bed=new THREE.Mesh(new THREE.PlaneGeometry(1250,1250),new THREE.MeshStandardMaterial({color:'#242832',roughness:.88}));
+  bed.position.z=-.22;
+  scene.add(bed,lampLight,rimLight);
+}
 function renderModel(){
   if(!model) return;
-  const showAssembly=$('workshop-view')?$('workshop-view').value==='assembly':true;
-  const parts=(showAssembly&&model.view)||model.parts;
+  const view=$('workshop-view')?.value??'assembly';
+  const parts=(view==='exploded'?model.exploded:view==='assembly'?model.view:null)||model.parts;
+  const lampBrightness=id==='lamp'&&view!=='print'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
+  const glowColor=luminousColors[model.params.glowMode]??'#ffaf51';
   clearMeshes();
   for(const part of parts){
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
     geometry.computeVertexNormals();
+    const diffuser=id==='lamp'&&part.glow&&view!=='print';
     const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
-      color:part.color,roughness:.72,transparent:part.opacity!==undefined,opacity:part.opacity??1,
-      depthWrite:part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
-      emissive:part.glow?'#dc7a2c':'#000000',emissiveIntensity:part.glow?.42:0
+      color:part.color,roughness:diffuser?.43:.72,transparent:diffuser||part.opacity!==undefined,opacity:diffuser?.88:(part.opacity??1),
+      depthWrite:!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
+      emissive:part.glow?glowColor:'#000000',emissiveIntensity:part.glow?(id==='lamp'?lampBrightness*1.35:.42):0
     }));
+    mesh.name=part.name??'';
     mesh.userData.travel=part.travel??0;
+    if(lampLight&&part.glow){
+      const shape=new THREE.Box3().setFromBufferAttribute(geometry.attributes.position);
+      lampLight.position.copy(shape.getCenter(new THREE.Vector3()));
+      lampLight.position.z=shape.min.z+Math.min(28,(shape.max.z-shape.min.z)*.22);
+      rimLight.position.copy(lampLight.position);
+      rimLight.position.z+=(shape.max.z-shape.min.z)*.48;
+    }
     group.add(mesh);
+  }
+  if(lampLight){
+    lampLight.color.set(glowColor);
+    lampLight.intensity=lampBrightness*9200;
+    rimLight.intensity=model.params.glowMode==='sunset'?lampBrightness*12500:0;
   }
   setTravel();
   updateMeasurements();
@@ -357,6 +388,7 @@ function description(current){
     const value=current.params[f.id];
     return f.label+' — '+(f.options?.[value]??(f.type==='checkbox'?(value?'да':'нет'):value));
   });
+  if(id==='lamp')values.push('Корпус — '+current.params.body,'Рассеиватель — '+current.params.accent);
   return [tool.title,...values,
     current.dimensions.map(format.format).join(' × ')+' мм',
     'Оценка массы: '+format.format(current.weight)+' г ('+current.params.material+')'].join('\n');
@@ -366,7 +398,7 @@ async function exportModel(type){
   const current=model;
   feedback.textContent='';
   try{
-    const stl=type==='stl';
+    const stl=type==='stl'||(type==='order'&&id==='lamp');
     const blob=stl?binarySTL(current.stl):await color3MF(current.parts,current.exportGroups);
     const name=id+'.'+(stl?'stl':'3mf');
     if(type==='order'){

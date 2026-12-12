@@ -1,9 +1,9 @@
 :root {
   --studio-amber: #ff9d23;
   --studio-gold: #d4af37;
-  --studio-ink: #111317;
-  --studio-glass: rgba(22,25,31,.72);
-  --studio-edge: rgba(255,157,35,.15);
+  --studio-ink: #121419;
+  --studio-glass: rgba(20,23,29,.78);
+  --studio-edge: rgba(255,157,35,.22);
   --studio-shadow: 0 8px 32px rgba(0,0,0,.45);
   --studio-ease: .3s cubic-bezier(.4,0,.2,1);
 }
@@ -27,7 +27,7 @@ body.home-workshop .model-link-form {
   border: 1px solid var(--studio-edge);
   border-radius: 12px;
   box-shadow: var(--studio-shadow);
-  backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(14px);
 }
 
 body .site-header,
@@ -71,7 +71,7 @@ body.catalog-page { background-color: var(--studio-ink); }
   body .site-header .site-header-panel {
     background: rgba(22,25,31,.96);
     border-color: var(--studio-edge);
-    backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(14px);
   }
 }
 
@@ -181,3 +181,66 @@ body.home-workshop::before {
 body.studio-tools-page .studio-card > a { padding: .55rem .8rem; }
 body .site-header-nav a { white-space: normal; }
 #brief-form .prepay-box summary { cursor: pointer; color: #ffd393; margin-bottom: .6rem; }
+
+body :is(.amber-glass,.dexel-legal-dialog,.legal-dialog,.model-dialog,.suite-settings,.suite-camera,.suite-footer,.site-header,
+  .studio-card,.review-card,.work-card,.price-card,.material-card,.packing-card,.workshop-details,.home-catalog-card,.ammi-partner) {
+  background: var(--studio-glass);
+  border-color: var(--studio-edge);
+  backdrop-filter: blur(14px);
+}
+body :is(.tool-header,.suite-preview,.suite-scene,.cad-scene) { --tool-bg: #121419; --tool-bar: rgba(20,23,29,.78); }
+body :is(.dexel-legal-dialog,.request-modal,.model-dialog)::backdrop { background: rgba(8,10,14,.77); }
+body :is(.request-modal,.dexel-legal-dialog,.model-dialog,.suite-settings,.suite-camera,.home-workshop)
+  :is(input:not([type=checkbox],[type=radio]),select,textarea),
+body.home-workshop :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  color: #fff3e5;
+  background: #121419;
+  border-color: var(--studio-edge);
+  color-scheme: dark;
+}
+body :is(.request-modal,.dexel-legal-dialog,.suite-settings,.model-dialog,.home-workshop) :is(input[type=checkbox],input[type=radio]),
+body.home-workshop :is(input[type=checkbox],input[type=radio]) { accent-color: #efa94f; }
+body .request-modal :is(.button,.legal-close,summary),
+body .dexel-legal-dialog [data-document-close] {
+  background: #20232a;
+  color: #ffdbad;
+  border-color: var(--studio-edge);
+}
+body .request-modal .button:hover { background: #2b3038; }
+.direction-grid,.request-dock {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr));
+  gap: 16px;
+}
+.direction-grid article,.request-dock article { padding: clamp(14px,2vw,24px); }
+.direction-grid h3,.request-dock h2 { margin: 0; }
+.direction-grid p,.request-dock p { color: #e0d5c7; }
+.direction-grid a,.direction-links a { color: #ffce90; }
+.direction-grid a + a { display: block; margin-top: .5rem; }
+.direction-links { display: flex; flex-wrap: wrap; gap: .6rem; padding-block: 18px; }
+.direction-links a { padding: .45rem .7rem; border: 1px solid var(--studio-edge); border-radius: 8px; background: var(--studio-glass); }
+body .request-modal {
+  width: min(760px,calc(100% - 24px));
+  max-height: min(88dvh,860px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(14px,3vw,26px);
+}
+body .request-modal :is(#brief-form,#question-form,#model-link-form) {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  backdrop-filter: none;
+  display: grid;
+  gap: .65rem;
+}
+.request-modal .order-field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.request-modal .order-field-grid > div { min-width: 0; }
+.request-modal :is(.request-extras,.prepay-box) { padding: .65rem; border: 1px solid var(--studio-edge); border-radius: 8px; }
+.request-modal summary { cursor: pointer; padding: .4rem; border-radius: 6px; }
+.request-modal :is(input,textarea,select) { max-width: 100%; }
+.request-modal .dexel-consents label { display: flex; gap: .55rem; }
+@media (max-width: 540px) {
+  .request-modal .order-field-grid { grid-template-columns: minmax(0,1fr); }
+}

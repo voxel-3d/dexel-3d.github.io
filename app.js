@@ -70,13 +70,25 @@ showMoreWorks.addEventListener('click',()=>{
 renderPortfolio();
 const dialog=document.getElementById('lightbox');
 const portfolioOrder=document.getElementById('portfolio-order');
-let portfolioTitle='';
+let portfolioTitle='', portfolioType='';
 portfolioOrder.addEventListener('click',()=>{
   if(!appendOrderDetails('Запрос по образцу из портфолио: '+portfolioTitle))return;
+  setOrderType(portfolioType);
   dialog.close();
   goToOrder();
 });
-document.querySelectorAll('[data-image]').forEach(button=>button.addEventListener('click',()=>{const img=document.getElementById('large-image');img.src=button.dataset.image;img.alt=button.querySelector('img')?.alt||button.dataset.title||'';document.getElementById('large-caption').textContent=button.dataset.title+(button.dataset.description?' — '+button.dataset.description:'');portfolioTitle=button.dataset.title;portfolioOrder.hidden=!button.closest('#works-gallery')||!portfolioTitle;dialog.showModal()}));
+document.querySelectorAll('[data-image]').forEach(button=>button.addEventListener('click',()=>{
+  const img=document.getElementById('large-image');
+  img.src=button.dataset.image;
+  img.alt=button.querySelector('img')?.alt||button.dataset.title||'';
+  document.getElementById('large-caption').textContent=button.dataset.title+(button.dataset.description?' — '+button.dataset.description:'');
+  portfolioTitle=button.dataset.title;
+  const category=button.closest('.work-slide')?.dataset.category;
+  portfolioType=/табличк|бейдж/i.test(portfolioTitle)?'Табличка или бейдж':
+    category==='patch'?'Именной шеврон':category==='lettering'?'Табличка или бейдж':'Печать по моей модели';
+  portfolioOrder.hidden=!button.closest('#works-gallery')||!portfolioTitle;
+  dialog.showModal();
+}));
 dialog.querySelector('.close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 
 function isValidOrderContact(value){
@@ -129,7 +141,7 @@ if (catalogOrder) {
     details.value = lines.join('\n');
   }
   history.replaceState(history.state, '', '#request');
-  requestAnimationFrame(() => document.getElementById('request').scrollIntoView());
+
 }
 
 const orderContact=document.getElementById('contact');
@@ -162,8 +174,13 @@ function appendOrderDetails(line, previousLine){
 }
 
 function goToOrder(){
+  const order=document.getElementById('order-dialog');
+  for(const dialog of document.querySelectorAll('.tool-dialog[open]')){
+    if(dialog!==order)dialog.close();
+  }
+  openLegalDialog(order);
+  if(attachedModel)document.getElementById('request-extras').open=true;
   document.getElementById('details').focus({preventScroll:true});
-  document.getElementById('request').scrollIntoView();
 }
 
 function removeOrderModel(){
@@ -427,7 +444,8 @@ document.getElementById('copy-brief').addEventListener('click',async()=>{const a
 
 const toolHashes=new Map([
   ['#viewer','stl-viewer-dialog'], ['#stl','stl-viewer-dialog'], ['#stl-viewer','stl-viewer-dialog'],
-  ['#cdek-delivery','cdek-dialog'], ['#pricing-details','pricing-dialog']
+  ['#cdek-delivery','cdek-dialog'], ['#pricing-details','pricing-dialog'],
+  ['#request','order-dialog'], ['#ask-question','question-dialog'], ['#print-link','print-link-dialog']
 ]);
 let hashDialog;
 function openLegalDialog(dialog) {
@@ -441,6 +459,7 @@ function followHomeHash() {
   const target=dialogId ? document.getElementById(dialogId) : null;
   if (hashDialog && hashDialog !== target && hashDialog.open) hashDialog.close();
   hashDialog=target;
+  if(hash==='#request')setOrderType(new URLSearchParams(location.search).get('type'));
   if (target) {
     openLegalDialog(target);
   } else if (hash === '#process' || hash === '#materials') {
@@ -454,6 +473,25 @@ document.querySelectorAll('[data-legal-dialog]').forEach(link=>link.addEventList
   event.preventDefault();
   openLegalDialog(document.getElementById(link.dataset.legalDialog));
 }));
+function setOrderType(value){
+  const field=briefForm.elements.type;
+  if(value&&field.value!==value&&[...field.options].some(option=>option.value===value)){
+    field.value=value;
+    field.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+}
+document.addEventListener('click',event=>{
+  const link=event.target.closest('a[href^="#"]');
+  if(!link||event.defaultPrevented||event.button>0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const dialogId=toolHashes.get(link.getAttribute('href'));
+  if(!['order-dialog','question-dialog','print-link-dialog'].includes(dialogId))return;
+  event.preventDefault();
+  if(dialogId==='order-dialog'){
+    setOrderType(link.dataset.orderType);
+    if(link.id==='calc-order-link')document.getElementById('request-extras').open=true;
+  }
+  openLegalDialog(document.getElementById(dialogId));
+});
 document.querySelectorAll('.legal-dialog').forEach(dialog=>{
   dialog.querySelector('.legal-close').addEventListener('click',()=>dialog.close());
   dialog.addEventListener('click',event=>{
@@ -1000,6 +1038,7 @@ function paymentDescription(orderId,contact,item,quantity,amount,total,mode){
   return ('Заказ #'+orderId+' | '+modeLabel+ratio+' | Контакт: '+contact+' | '+item+' × '+quantity).slice(0,128);
 }
 function validatePaymentContact(){
+  document.getElementById('request-extras').open=true;
   const paymentSection=paymentEmail.closest('details');
   if(paymentSection)paymentSection.open=true;
   const validContact=isValidOrderContact(orderContact.value);

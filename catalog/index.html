@@ -19,7 +19,7 @@
     }
   </script>
   <script type="module" src="script.js?v=amber-1"></script>
-<link rel="stylesheet" href="../site-header.css?v=amber-1">
+<link rel="stylesheet" href="../site-header.css?v=studio-modal-1">
 <script src="../site-header.js?v=task-navigation-1" defer></script>
 <link rel="stylesheet" href="../legal.css?v=2">
 <script src="../legal.js?v=2" defer></script>
@@ -98,10 +98,9 @@
       <nav class="site-header-nav" aria-label="Основная навигация">
         <a class="site-header-catalog" href="./" aria-current="page">Каталог 3D-моделей</a>
         <a href="../tools.html">Инструменты</a>
-        <a href="../#works">Работы</a>
-        <a href="../#prices">Цены</a>
-        <a href="../#about">Мастерская</a>
-        <a href="../#process">Как заказать</a>
+        <a href="#catalog-directions">Направления</a>
+        <a href="../#lighting">Светильники</a>
+        <a href="../#ask-question">Задать вопрос</a>
       </nav>
       <div class="site-header-actions">
         <div class="site-header-platforms">
@@ -115,6 +114,14 @@
 </header>
 
   <main class="wrap catalog-main" id="main">
+    <nav id="catalog-directions" class="wrap direction-links" aria-label="Направления мастерской">
+      <a href="../#directions">Все направления</a>
+      <a href="../#lighting">Светильники и свет</a>
+      <a href="../tools.html?group=personal#constructors">Шевроны и таблички</a>
+      <a href="../tools.html#constructors">Генераторы 3D</a>
+      <a href="../?type=Печать%20по%20моей%20модели#request">Печать на заказ</a>
+    </nav>
+
     <div class="catalog-account-nav" aria-label="Разделы каталога" role="group">
       <button class="account-link" id="open-requests" type="button">Стол заказов</button>
       <button class="account-link" id="account-link" type="button">Войти / Регистрация</button>

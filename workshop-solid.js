@@ -51,7 +51,7 @@ export const single=(solid,name,color)=>[{solid,name,color}];
 export function layout(wasm,builder,p,svg){
   const m=helpers(wasm);
   try{
-    const {groups,note='',view,massVolume,spacing=6}=builder(m,p,svg,wasm);
+    const {groups,note='',view,exploded,massVolume,spacing=6}=builder(m,p,svg,wasm);
     const entries=groups.filter(group=>group.length).map(group=>{
       const solid=m.keep(m.combine(group.map(part=>part.solid)).simplify(.0015));
       if(solid.isEmpty()||solid.status()!=='NoError') throw new Error('Проверьте размеры: не удалось построить замкнутую деталь.');
@@ -88,8 +88,8 @@ export function layout(wasm,builder,p,svg){
       for(const {solid,color,name} of group) parts.push(read(solid,color,name));
     }
     const steep=overhangArea(stl);
-    return {parts,stl,exportGroups,note,massVolume,
-      view:view?.map(({solid,...appearance})=>({...readMesh(solid,appearance.color),...appearance})),
+    const display=items=>items?.map(({solid,...appearance})=>({...readMesh(solid,appearance.color),...appearance}));
+    return {parts,stl,exportGroups,note,massVolume,view:display(view),exploded:display(exploded),
       supportFree:steep<.12,tooLarge:Math.max(extentX,extentY)>260};
   }finally{m.dispose();}
 }
