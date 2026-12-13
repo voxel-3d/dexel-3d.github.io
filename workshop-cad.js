@@ -1,3 +1,4 @@
+import {showWinding} from './lamp-lighting.js';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -48,6 +49,13 @@ for(const [color,intensity,position] of [
 ]){
   const lamp=new THREE.DirectionalLight(color,intensity);
   lamp.position.set(...position);
+  if(id==='lamp'&&color===0xffe6c2){
+    lamp.position.multiplyScalar(3);
+    lamp.castShadow=true;
+    lamp.shadow.mapSize.set(1024,1024);
+    Object.assign(lamp.shadow.camera,{left:-210,right:210,top:260,bottom:-200,far:1100});
+    lamp.shadow.normalBias=.28;
+  }
   scene.add(lamp);
 }
 const grid=new THREE.GridHelper(260,26,0x8d7344,0x39404a);
@@ -102,7 +110,7 @@ function fieldset(title,items){
       }
       if(id==='lamp'&&field.id==='architecture'){
         const style=input.value;
-        applyPreset({tiers:1,sides:6,...lampStyles[style]},style);
+        applyPreset({tiers:1,sides:6,winding:'base',socket:'usb',mount:50,...lampStyles[style]},style);
         return;
       }
       if(id==='lamp'&&model&&!buildNeeded&&['brightness','glowMode'].includes(field.id)){
@@ -146,6 +154,8 @@ function applyPreset(params,style){
   for(const [key,value] of Object.entries(params)){
     const input=$(key);
     if(!input) continue;
+    // Keep an independent socket selection for switching back from the LED carrier.
+    if(params.socket==='strip'&&(key==='socket'||key==='mount')) continue;
     if(input.type==='checkbox') input.checked=value;
     else input.value=value;
   }
@@ -269,7 +279,7 @@ function setView(side){
   const printing=$('workshop-view')?.value==='print';
   const direction=side==='back'?[0,-.05,-1]:side==='front'?[0,-.05,1]:
     printing?[.42,-.50,1.43]:id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
-  fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight);
+  fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,id==='lamp'?.78:.6);
   requestDraw();
 }
 
@@ -306,6 +316,10 @@ function requestBuild(){
   buildNeeded=true;
   readouts.forEach(button=>button.disabled=true);
   const params=Object.fromEntries(fields.map(field=>[field.id,fieldValue(field)]));
+  if(id==='lamp'&&params.winding!=='base'){
+    params.socket='strip';
+    params.mount=lampSocketSizes.strip;
+  }
   for(const field of tool.fields){
     if(field.when) $(field.id).closest('label').hidden=!field.when(params);
     if(field.type==='range') $(field.id).closest('label').firstElementChild.textContent=field.label+' · '+params[field.id];
@@ -353,6 +367,7 @@ const lampLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
 const rimLight=id==='lamp'?new THREE.PointLight('#f75b52',0):null;
 if(lampLight){
   const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#101117',roughness:.94}));
+  bed.receiveShadow=true;
   bed.position.z=-.22;
   scene.fog=new THREE.FogExp2(0x121419,.00058);
   scene.add(bed,lampLight,rimLight);
@@ -386,11 +401,12 @@ function applyDiffuserGradient(geometry,material,texture){
 function renderModel(){
   if(!model) return;
   const view=$('workshop-view')?.value??'assembly';
-  const parts=(view==='exploded'?model.exploded:view==='assembly'?model.view:null)||model.parts;
+  const parts=(view==='exploded'?model.exploded:view==='assembly'||view==='led'?model.view:null)||model.parts;
   const lampBrightness=id==='lamp'&&view!=='print'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
   const glowColor=luminousColors[model.params.glowMode]??'#ffaf51';
   clearMeshes();
   for(const part of parts){
+    if(view==='led'&&!/^(Опора|Основание|Кольцо LED|Стойка LED)/.test(part.name))continue;
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
     geometry.computeVertexNormals();
@@ -409,16 +425,16 @@ function renderModel(){
     }
     mesh.name=part.name??'';
     mesh.userData.travel=part.travel??0;
-    if(lampLight&&part.name==='Рассеиватель'){
-      const shape=new THREE.Box3().setFromBufferAttribute(geometry.attributes.position);
-      lampLight.position.copy(shape.getCenter(new THREE.Vector3()));
-      lampLight.position.z=shape.min.z+Math.min(28,(shape.max.z-shape.min.z)*.22);
-      rimLight.position.copy(lampLight.position);
-      rimLight.position.z+=(shape.max.z-shape.min.z)*.48;
+    if(lampLight){
+      mesh.castShadow=!diffuser;
+      mesh.receiveShadow=!diffuser;
     }
     group.add(mesh);
   }
   if(lampLight){
+    if(view!=='print')showWinding(group,model.params,view,glowColor,lampBrightness);
+    lampLight.position.set(0,0,30);
+    rimLight.position.set(0,0,model.params.height*.7);
     lampLight.color.set(glowColor);
     grid.visible=view==='print';
     lampLight.intensity=lampBrightness*model.params.bottom**2*12;
@@ -495,6 +511,10 @@ try{
     await renderWorkshopPreview(id,await engine,builders[id],defaults,query.get('style'));
   }else{
     renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:id==='lamp'});
+    if(id==='lamp'){
+      renderer.shadowMap.enabled=true;
+      renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    }
     if(id==='lamp'&&renderer.extensions.has('EXT_color_buffer_float')){
       const {lampStudio}=await import('./lamp-studio.js');
       studio=lampStudio(renderer,scene,camera);
@@ -512,7 +532,7 @@ try{
     const style=query.get('style');
     if(id==='lamp'){
       const selected=Object.hasOwn(lampStyles,style)?style:'modular';
-      applyPreset(lampStyles[selected],selected);
+      applyPreset({tiers:1,sides:6,winding:'base',socket:'usb',mount:50,...lampStyles[selected]},selected);
     }
     else requestBuild();
     wasm=await engine;

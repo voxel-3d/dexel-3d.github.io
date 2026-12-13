@@ -1,3 +1,4 @@
+import {carrier} from './lamp-led.js';
 import {single,tau,rect} from './workshop-solid.js';
 
 const titanium='#9aa2b1';
@@ -20,7 +21,7 @@ function facade(m,points,angle,depth,thickness){
 function panel(m,p,r){
   const slope=Math.tan(Math.PI/p.sides);
   const a=r*slope-.12,h=p.height,t=3.1;
-  const rail=Math.min(a*.28,p.architecture==='cyber'?7:4);
+  const rail=Math.min(a*.28,p.architecture==='cyber'?10:p.architecture==='gothic'?7:5.5);
   const w=a-rail;
   const blank=m.loft(m.section(rect(2*a,h,0,h/2)),t,[(a+t*slope*.96)/a,1]);
   const openings=[],bars=[],plates=[];
@@ -62,7 +63,24 @@ function panel(m,p,r){
       const k=['deco','pagoda'].includes(p.architecture)?1:c;
       openings.push(m.section([[-w+k,y],[w-k,y],[w,y+k],[w,z-k],[w-k,z],[-w+k,z],[-w,z-k],[-w,y+k]]));
       if(!p.lattice)continue;
-      if(p.architecture==='pagoda'){
+      if(p.architecture==='pagoda'&&p.screen==='wave'){
+        const step=w/2;
+        for(let v=y;v<z;v+=step*.5){
+          for(let col=-2;col<=2;col++){
+            const arc=m.subtract(m.disk(step*.55,col*step,v,32),m.disk(step*.55-1.6,col*step,v,32));
+            bars.push(m.intersect(arc,m.section(rect(step*1.1,step*.55,col*step,v+step*.275))));
+          }
+        }
+      }else if(p.architecture==='pagoda'&&p.screen==='diamond'){
+        const count=Math.ceil(d/w);
+        for(let j=0;j<count;j++){
+          const start=y+j*d/count,end=start+d/count;
+          for(const s of [-1,1]){
+            line(0,start-.4,s*(w+1),(start+end)/2);
+            line(s*(w+1),(start+end)/2,0,end+.4);
+          }
+        }
+      }else if(p.architecture==='pagoda'){
         for(const s of [-1,1])line(s*w*.55,y-1,s*w*.55,z+1,2);
         for(const f of [.15,.28,.72,.85])line(-w-1,y+d*f,w+1,y+d*f);
       }else if(p.architecture==='deco'){
@@ -174,10 +192,20 @@ function crown(m,wasm,p,r){
   const levels=pagoda?2:kind==='terrace'?3:1;
   for(let i=0;i<levels;i++){
     const run=spire?b*.86:kind==='flat'?1:b*(pagoda?.32:.18);
-    z+=run*(spire?1.85:1.16);
-    b-=run;
-    rows.push([z,b,Math.max(1,b-3)]);
-    z+=3;
+    if(pagoda){
+      for(let j=1;j<=10;j++){
+        const f=j/10;
+        const span=b-run*f;
+        rows.push([z+run*(f+.48*f*f),span,span-3]);
+      }
+      z+=run*1.48;
+      b-=run;
+    }else{
+      z+=run*(spire?1.85:1.16);
+      b-=run;
+      rows.push([z,b,Math.max(1,b-3)]);
+    }
+    z+=pagoda?7:4;
     rows.push([z,b,Math.max(1,b-3)]);
     if(pagoda&&i===0){
       b+=5;
@@ -191,6 +219,13 @@ function crown(m,wasm,p,r){
     for(let j=-2;j<=2;j++){
       const x=j*2.7;
       slots.push(facade(m,[[x-.75,-.1],[x+.75,-.1],[x+.75,2],[x,3],[x-.75,2]],angle,r-2,7));
+    }
+    if(kind!=='flat'&&!spire){
+      const depth=Math.min(6,r*.22);
+      for(let j=-3;j<=3;j++){
+        const x=j*3.6;
+        slots.push(facade(m,[[x-1,5],[x+1,5],[x+1,8],[x,9.3],[x-1,8]],angle,r-depth,depth+5));
+      }
     }
     const corner=angle+180/n;
     const radius=rim/Math.cos(Math.PI/n);
@@ -233,12 +268,22 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const corner=(r+1)/Math.cos(Math.PI/n);
   if(lift)for(let i=0;i<n;i++){
     const angle=tau*(i+.5)/n;
-    const shoe=m.loft(m.round(13,15,2),lift,[.76,.76]);
+    const shoe=m.loft(m.round(19,22,3),lift,[.77,.82]);
     add(single(shoe,'Опора',titanium),s=>m.move(m.rotate(s,[0,0,angle*180/Math.PI]),
       [corner*Math.cos(angle),corner*Math.sin(angle),0]),[0,0,-13]);
   }
   add(single(base,'Основание',p.body),raise(lift),[0,0,0]);
   const bottom=lift+seat;
+  if(p.winding&&p.winding!=='base'){
+    const [ring,...posts]=carrier(m,p);
+    const floor=bottom-.95;
+    add(ring,raise(floor),[0,0,9]);
+    posts.forEach((post,i)=>{
+      const angle=i*tau/4;
+      const place=s=>m.rotate(m.move(s,[12,0,floor+2]),[0,0,90*i]);
+      add(post,place,[5*Math.cos(angle),5*Math.sin(angle),14]);
+    });
+  }
   if(bio){
     add(organic(m,p,clearance),raise(bottom),[-r*1.4,0,26]);
   }else{
@@ -253,13 +298,13 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
       add(face,place,[r*.78*Math.cos(i*tau/n),r*.78*Math.sin(i*tau/n),24]);
     }
   }
-  add([{solid:foot,name:'Рассеиватель',color:p.accent,glow:true}],()=>m.move(shade,[0,0,lift]),[bio?r*1.25:0,0,25]);
+  add([{solid:foot,name:'Рассеиватель',color:p.accent,glow:true}],()=>m.move(shade,[0,0,lift]),[r*2.7,0,25]);
   const {roof,top,z}=crown(m,wasm,p,r);
   const inset=bio&&p.roof==='flat'?3.8:3+2*(bio?.65:.3)/1.7;
   const cap=bottom+h-inset;
   add(roof,raise(cap),[0,0,48]);
   add(single(top,'Навершие',p.trim?titanium:p.body),raise(cap+z),[0,0,62]);
-  return {groups,view,exploded,note:'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'};
+  return {groups,view,exploded,note:(p.winding!=='base'?'Вклейте четыре стойки на кольцо LED. Для спирали используйте ленту шириной 8 мм с шагом 12 мм. ':'')+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'};
 }
 function hollowCrown(m,wasm,shelves,sides){
   const vertices=[], triangles=[];

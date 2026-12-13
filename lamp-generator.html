@@ -15,7 +15,7 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=lantern-2"></script>
+  <script type="module" src="workshop-cad.js?v=basic-v5"></script>
 </head>
 <body class="cad-suite workshop-cad" data-workshop="lamp">
   <header class="tool-header">
@@ -98,7 +98,8 @@
       <div class="suite-camera suite-actions">
         <label>Вид <select id="workshop-view">
           <option value="assembly">В сборе</option>
-          <option value="exploded">Взрыв-схема / детали</option>
+          <option value="exploded">Разнесённые узлы</option>
+          <option value="led">Каркас и намотка LED</option>
           <option value="print">На столе печати</option>
         </select></label>
         <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>

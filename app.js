@@ -77,7 +77,9 @@ portfolioOrder.addEventListener('click',()=>{
   dialog.close();
   goToOrder();
 });
-document.querySelectorAll('[data-image]').forEach(button=>button.addEventListener('click',()=>{
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-image]');
+  if(!button)return;
   const img=document.getElementById('large-image');
   img.src=button.dataset.image;
   img.alt=button.querySelector('img')?.alt||button.dataset.title||'';
@@ -85,10 +87,10 @@ document.querySelectorAll('[data-image]').forEach(button=>button.addEventListene
   portfolioTitle=button.dataset.title;
   const category=button.closest('.work-slide')?.dataset.category;
   portfolioType=/табличк|бейдж/i.test(portfolioTitle)?'Табличка или бейдж':
-    category==='patch'?'Именной шеврон':category==='lettering'?'Табличка или бейдж':'Печать по моей модели';
+    category==='lamp'?'Интерьерный светильник':category==='patch'?'Именной шеврон':category==='lettering'?'Табличка или бейдж':'Печать по моей модели';
   portfolioOrder.hidden=!button.closest('#works-gallery')||!portfolioTitle;
   dialog.showModal();
-}));
+});
 dialog.querySelector('.close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 
 function isValidOrderContact(value){
@@ -1376,3 +1378,13 @@ if(new URLSearchParams(window.location.search).get('payment')==='return'&&paymen
   });
   start();
 })();
+
+import('./workshop-portfolio.js').then(({setupPortfolio})=>{
+  setupPortfolio(gallery,filters,workItems,items=>{
+    workItems.splice(0,workItems.length,...items);
+    featuredWorks.clear();
+    items.slice(0,4).forEach(item=>featuredWorks.add(item));
+    document.querySelector('#works [data-filter="all"] span').textContent=items.length;
+    renderPortfolio();
+  });
+});

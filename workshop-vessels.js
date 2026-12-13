@@ -158,6 +158,9 @@ export function lamp(m,p,art,wasm){
   const bottom=Math.max(p.bottom,(p.mount+2*(p.wall+6))/ratio);
   const params={...p,bottom,floor:0,flatCollar:6,roundDock:true};
   const rings=vesselRings({...params,floor:.25});
+  if(p.winding!=='base'){
+    for(const ring of rings.radii)for(let i=0;i<ring.length;i++)ring[i]=Math.max(ring[i],21+p.wall);
+  }
   const shadeRings=p.architecture==='bio'?{
     ...rings,radii:rings.radii.map((ring,i)=>ring.map(value=>value+petalOffset(p,rings.heights[i])))
   }:rings;
@@ -184,7 +187,6 @@ export function lamp(m,p,art,wasm){
   const feet=p.feet?lampVentCuts(m,p,(plinth+3)/Math.cos(Math.PI/p.sides),r+3):[];
   const through=['e27','e14'].includes(p.socket);
   const recess=m.cylinder(socketRadius+.25,floor+collar+.5,through?-.2:floor-.95);
-  const channel=p.socket==='strip'?m.slice(m.subtract(m.disk(socketRadius+1.6),m.disk(socketRadius-1.6)),2.4,floor+collar-1.9):null;
 
   const keys=[],slots=[];
   const angular=(outline,start,sweep)=>m.rotate(m.revolve(outline,sweep),[0,0,start]);
@@ -205,7 +207,7 @@ export function lamp(m,p,art,wasm){
   const notch=p.wire?m.rotate(m.profile([[-3.4,-.14],[3.4,-.14],[.04,3.8]],(plinth+4)/Math.cos(Math.PI/p.sides)),[0,0,90]):null;
   const outlet=notch?m.move(notch,[0,-(plinth+4)/(2*Math.cos(Math.PI/p.sides)),0]):null;
   const cablePort=p.wire&&!through?m.move(m.cylinder(3.2,floor+.15,-.1),[0,-5.5,0]):null;
-  const base=m.clipped(deck,[recess,...(cablePort?[cablePort]:[]),...slots,...feet,...(channel?[channel]:[]),...(outlet?[outlet]:[])]);
+  const base=m.clipped(deck,[recess,...(cablePort?[cablePort]:[]),...slots,...feet,...(outlet?[outlet]:[])]);
   const lifted=m.move(m.rotate(shade,[0,0,21]),[0,0,floor]);
   return lampArchitecture(m,wasm,p,clearance,shade,lifted,base,floor);
 }
