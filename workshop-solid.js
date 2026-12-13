@@ -86,13 +86,14 @@ export function layout(wasm,builder,p,svg){
         if(!length) throw new Error('Деталь слишком мала для экспорта.');
         return {...mesh,positions:pos.subarray(0,length),name};
       };
-      stl.push(read(solid,p.body,group[0].name));
+      stl.push({...read(solid,p.body,group[0].name),material:group[0].material});
       exportGroups.push(group.length);
       for(const {solid,color,name} of group) parts.push(read(solid,color,name));
     }
     const steep=overhangArea(stl);
     const display=items=>items?.map(({solid,...appearance})=>({...readMesh(solid,appearance.color),...appearance}));
-    return {parts,stl,exportGroups,note,massVolume,view:display(view),exploded:display(exploded),
+    const oversized=entries.filter(({bounds})=>sizeOf(bounds).some(size=>size>260)).map(({group})=>group[0].name);
+    return {parts,stl,exportGroups,note,massVolume,oversized,view:display(view),exploded:display(exploded),
       supportFree:steep<.12,tooLarge:Math.max(extentX,extentY)>260};
   }finally{m.dispose();}
 }

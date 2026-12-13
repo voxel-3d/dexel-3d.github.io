@@ -8,11 +8,11 @@ const form=options=>select('style','Исполнение',options);
 const surface=()=>select('pattern','Поверхность',{smooth:'Гладкая',rib:'Вертикальные рёбра',twist:'Спираль',wave:'Волны',diamond:'Ромбы / оригами',step:'Ступенчатый рельеф',honeycomb:'Соты',gothic:'Стрельчатые арки',modular:'Киберпанк · панели с пазами'});
 const profile=()=>select('profile','Профиль',{cylinder:'Цилиндр',tulip:'Тюльпан',amphora:'Амфора',cone:'Конус',barrel:'Бочонок',polygon:'Многогранник'});
 
-const hasWindow=p=>p.architecture!=='bio'&&p.lattice;
+const hasWindow=p=>p.architecture!=='bio'&&p.lattice&&!p.manualWall;
 const hasGrille=p=>hasWindow(p)&&p.screen!=='clean';
 const grilleOptions={auto:'По стилю корпуса',...Object.assign({},...Object.values(grilleCatalog))};
 const grilleFields=[
-  check('lattice','Переплёт на окнах',true,p=>p.architecture!=='bio'),
+  check('lattice','Переплёт на окнах',true,p=>p.architecture!=='bio'&&!p.manualWall),
   {...select('screen','Узор окна',grilleOptions,hasWindow),groups:grilleCatalog},
   select('grilleMode','Исполнение решётки',{frame:'Единая деталь с рамкой',overlay:'Отдельная накладка',relief:'Рельеф на рассеивателе'},hasGrille),
   number('grilleDensity','Плотность / повторы',4,2,8,1,hasGrille),
@@ -73,7 +73,14 @@ export const flagshipTools={
     fields:[
       select('architecture','Архитектура корпуса',{modular:'Модульная башня',deco:'Арт-деко',pagoda:'Пагода',gothic:'Готика',bio:'Биоморф',cyber:'Киберпанк'}),
       select('roof','Форма крышки',{terrace:'Ступенчатая',spire:'Скатная',pagoda:'Двухъярусная пагода',flat:'Плоский козырёк'}),
-      check('stepped','Ступенчатая крышка',true),
+      check('stepped','Ступенчатая крышка',true,p=>!p.customRoof),
+      check('customRoof','Настроить геометрию крыши вручную'),
+      number('roofLevels','Ярусы крыши',2,1,5,1,p=>p.customRoof),
+      number('roofOverhang','Вынос крыши на сторону, мм',8,0,45,.5,p=>p.customRoof),
+      number('roofRise','Минимальный шаг яруса, мм',14,5,40,.5,p=>p.customRoof),
+      select('roofSlope','Профиль скатов',{straight:'Прямой',stepped:'Ступенчатый',concave:'Вогнутый / пагода',convex:'Выпуклый'},p=>p.customRoof),
+      number('roofTwist','Поворот на ярус, °',0,-15,15,1,p=>p.customRoof),
+      number('roofShift','Сдвиг на ярус, мм',0,-12,12,.5,p=>p.customRoof),
       select('plinth','Форма основания',{facets:'Гранёное',round:'Круглое'}),
       {...number('tiers','Количество ярусов',1,1,4),type:'range'},
       check('trim','Угловые накладки',true),

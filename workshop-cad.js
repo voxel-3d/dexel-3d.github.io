@@ -1,3 +1,4 @@
+import {setupLampCustomEditor} from './lamp-custom-editor.js';
 import {grillePreview} from './lamp-grilles.js';
 import {showWinding} from './lamp-lighting.js';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
@@ -257,8 +258,11 @@ if(id==='lamp'){
 }
 presetsSection();
 const windowFields=id==='lamp'?tool.fields.slice(tool.fields.findIndex(field=>field.id==='lattice')):[];
-fieldset('Конструкция',tool.fields.filter(field=>!windowFields.includes(field)));
-if(windowFields.length)fieldset('Окна рассеивателя',windowFields);
+const roofFields=id==='lamp'?tool.fields.filter(field=>field.id.startsWith('roof')||['customRoof','stepped'].includes(field.id)):[];
+fieldset('Конструкция',tool.fields.filter(field=>!windowFields.includes(field)&&!roofFields.includes(field)));
+if(roofFields.length)fieldset('Крыша',roofFields);
+const readLampCustom=id==='lamp'?setupLampCustomEditor(form,requestBuild):null;
+if(windowFields.length)fieldset('Готовые узоры окон',windowFields);
 fieldset('Материал и цвет',materials);
 form.addEventListener('submit',event=>event.preventDefault());
 $('svg')?.addEventListener('change',async event=>{
@@ -338,8 +342,9 @@ function updateMeasurements(){
   group.updateMatrixWorld(true);
   for(const mesh of group.children) if(mesh.visible) bounds.expandByObject(mesh,true);
   model.dimensions=bounds.getSize(new THREE.Vector3()).toArray();
+  const plastics=[...new Set(model.stl.map(part=>part.material||model.params.material))];
   status.textContent=model.dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(model.weight)+' г ('+
-    model.params.material+(model.massVolume?' · спиральная стенка':'')+')';
+    plastics.join(' + ')+(model.massVolume?' · спиральная стенка':'')+')';
 }
 
 function showError(message){
@@ -360,6 +365,7 @@ function requestBuild(){
     params.socket='strip';
     params.mount=lampSocketSizes.strip;
   }
+  if(readLampCustom)Object.assign(params,readLampCustom(params));
   for(const field of tool.fields){
     if(field.when) $(field.id).closest('label').hidden=!field.when(params);
     if(field.type==='range') $(field.id).closest('label').firstElementChild.textContent=field.label+' · '+params[field.id];
@@ -382,8 +388,8 @@ async function build(params,version){
     if(version!==revision||document.hidden) return;
     buildNeeded=false;
     const next=layout(wasm,builders[id],params,artwork);
-    const volume=next.massVolume??next.stl.reduce((sum,part)=>sum+Math.abs(part.volume),0);
-    const weight=volume*density[params.material]/1000;
+    const weight=(next.massVolume!=null?next.massVolume*density[params.material]:
+      next.stl.reduce((sum,part)=>sum+Math.abs(part.volume)*density[part.material||params.material],0))/1000;
     const first=!fitted;
     const modeChanged=params.style!==model?.params.style;
     const badgeChanged=id==='badge-table'&&params.style==='badge'&&modeChanged;
@@ -398,6 +404,7 @@ async function build(params,version){
     status.removeAttribute('data-error');
     $('workshop-support').textContent=[
       next.supportFree?'Поддержки: не требуются (0%)':'Поддержки: проверьте свесы в слайсере.',
+      id==='lamp'&&next.oversized.length?'Отдельные детали крупнее 260 мм. Уменьшите модель или вынос крыши: '+[...new Set(next.oversized)].join(', ')+'.':'',
       next.tooLarge?'Раскладка выходит за пределы стола 260 мм. Разнесите детали по отдельным столам.':'',
       next.note
     ].filter(Boolean).join(' ');
@@ -458,11 +465,12 @@ function renderModel(){
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
     geometry.computeVertexNormals();
     const diffuser=id==='lamp'&&part.glow&&view!=='print';
+    const emission=view!=='print'&&part.emission;
     const Material=diffuser?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
     const mesh=new THREE.Mesh(geometry,new Material({
       color:part.color,roughness:diffuser?.45:.58,transparent:diffuser||part.opacity!==undefined,opacity:diffuser?.96:(part.opacity??1),
       depthWrite:!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
-      emissive:part.glow?glowColor:'#000000',emissiveIntensity:part.glow?(id==='lamp'?lampBrightness*1.35:.42):0
+      emissive:emission|| (part.glow?glowColor:'#000000'),emissiveIntensity:emission?lampBrightness*1.7:part.glow?(id==='lamp'?lampBrightness*1.35:.42):0
     }));
     if(diffuser&&lampBrightness){
       mesh.material.color.multiplyScalar(.045);
@@ -522,6 +530,9 @@ function description(current){
     const value=current.params[f.id];
     return f.label+' — '+(f.options?.[value]??(f.type==='checkbox'?(value?'да':'нет'):value));
   });
+  if(current.params.manualWall)values.push('Ручной рисунок · '+current.params.manualWall.cols+' × '+current.params.manualWall.rows);
+  const accessories=current.params.accessories?.filter(item=>item.enabled);
+  if(accessories?.length)values.push('Навесные элементы · '+accessories.length);
   if(id==='lamp')values.push('Корпус — '+current.params.body,'Рассеиватель — '+current.params.accent);
   return [tool.title,...values,
     current.dimensions.map(format.format).join(' × ')+' мм',
