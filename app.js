@@ -999,7 +999,7 @@ cdekForm.addEventListener('submit',async event=>{
       daysMin:tariff?.period_min??tariff?.daysMin,
       daysMax:tariff?.period_max??tariff?.daysMax
     }));
-    if(tariffs.some(tariff=>!tariff.name||tariff.price==null||!Number.isFinite(Number(tariff.price)))){
+    if(tariffs.some(tariff=>!tariff.name||tariff.price==null||String(tariff.price).trim()===''||!Number.isFinite(Number(tariff.price))||Number(tariff.price)<0)){
       throw new Error('Сервер вернул тариф без названия или стоимости.');
     }
     renderCdekRates(tariffs);
