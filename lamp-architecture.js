@@ -1,3 +1,4 @@
+import {grilleSection} from './lamp-grilles.js';
 import {carrier} from './lamp-led.js';
 import {single,tau,rect} from './workshop-solid.js';
 
@@ -24,102 +25,48 @@ function panel(m,p,r){
   const rail=Math.min(a*.28,p.architecture==='cyber'?10:p.architecture==='gothic'?7:5.5);
   const w=a-rail;
   const blank=m.loft(m.section(rect(2*a,h,0,h/2)),t,[(a+t*slope*.96)/a,1]);
-  const openings=[],bars=[],plates=[];
-  function line(x,y,u,v,width=1.5){
-    const scale=width/2/Math.hypot(u-x,v-y);
-    const dx=(v-y)*scale,dy=(x-u)*scale;
-    bars.push(m.section([[x+dx,y+dy],[u+dx,v+dy],[u-dx,v-dy],[x-dx,y-dy]]));
-  }
-  function arch(x,y,b,top){
-    const rise=Math.min(b*1.6,(top-y)*.6);
-    const edge=Array.from({length:13},(_,i)=>{
-      const f=i/12;
-      return [x+b*(1-f*f),top-rise+rise*f];
-    });
-    openings.push(m.section([[x-b,y],[x+b,y],...edge,...edge.reverse().slice(1).map(([u,v])=>[2*x-u,v])]));
-  }
+  const openings=[],tracery=[],plates=[];
   const tiers=p.tiers;
+  const pattern=p.screen==='auto'||!p.screen
+    ? ({gothic:'gothic',deco:'deco',pagoda:'shoji',cyber:'cyber',modular:'mashrabiya'}[p.architecture]||'classic')
+    : p.screen;
+  const mode=p.grilleMode||'frame';
+  const thickness=p.grilleBar??1.6;
+  const depth=p.grilleDepth??2;
   for(let j=0;j<tiers;j++){
     const y=h*j/tiers+2,z=h*(j+1)/tiers-2,d=z-y;
     const c=Math.min(5,d*.18,w*.36);
-    if(p.architecture==='gothic'){
-      const mid=y+d*.31;
-      for(const s of [-1,1]) arch(s*w*.51,y,w*.46,mid);
-      arch(0,mid+1.6,w,z);
-      if(p.lattice&&d>30){
-        const radius=Math.min(w*.23,d*.048);
-        const center=z-Math.min(w*.95,d*.22);
-        for(const [x,v] of [[0,1],[-.87,-.5],[.87,-.5]]){
-          const ring=m.disk(radius,x*radius,center+v*radius,24);
-          bars.push(m.subtract(ring,m.inner(ring,1.1)));
-        }
-        for(const s of [-1,1]){
-          line(s*w*.31,mid,s*w*.31,center-radius*1.6);
-          line(s*w*.31,center-radius*1.6,s*radius,center-radius);
-          line(s*radius,center,s*w,center+radius);
-        }
-      }
-    }else{
-      const k=['deco','pagoda'].includes(p.architecture)?1:c;
-      openings.push(m.section([[-w+k,y],[w-k,y],[w,y+k],[w,z-k],[w-k,z],[-w+k,z],[-w,z-k],[-w,y+k]]));
-      if(!p.lattice)continue;
-      if(p.architecture==='pagoda'&&p.screen==='wave'){
-        const step=w/2;
-        for(let v=y;v<z;v+=step*.5){
-          for(let col=-2;col<=2;col++){
-            const arc=m.subtract(m.disk(step*.55,col*step,v,32),m.disk(step*.55-1.6,col*step,v,32));
-            bars.push(m.intersect(arc,m.section(rect(step*1.1,step*.55,col*step,v+step*.275))));
-          }
-        }
-      }else if(p.architecture==='pagoda'&&p.screen==='diamond'){
-        const count=Math.ceil(d/w);
-        for(let j=0;j<count;j++){
-          const start=y+j*d/count,end=start+d/count;
-          for(const s of [-1,1]){
-            line(0,start-.4,s*(w+1),(start+end)/2);
-            line(s*(w+1),(start+end)/2,0,end+.4);
-          }
-        }
-      }else if(p.architecture==='pagoda'){
-        for(const s of [-1,1])line(s*w*.55,y-1,s*w*.55,z+1,2);
-        for(const f of [.15,.28,.72,.85])line(-w-1,y+d*f,w+1,y+d*f);
-      }else if(p.architecture==='deco'){
-        for(const s of [-1,1])line(s*w*.76,y-1,s*w*.76,z+1);
-        for(const s of [-1,1]){
-          const edge=s===1?y:z;
-          const size=Math.min(d*.34,w*1.25);
-          for(let i=-3;i<=3;i++){
-            const angle=i*.31;
-            line(0,edge-s,size*Math.sin(angle),edge+s*size*Math.cos(angle),1.7);
-          }
-          line(-w,edge+s*size*.45,0,edge+s*size*.18);
-          line(w,edge+s*size*.45,0,edge+s*size*.18);
-        }
-      }else if(p.architecture==='cyber'){
-        line(-w*.45,y-1,-w*.45,z+1,3);
-        for(let i=1;i<=Math.floor(d/7);i++){
-          line(-w-1,y+i*6,-w*.42,y+i*6-3,2.4);
-        }
-        line(w*.8,y,w*.8,z,1.8);
-      }else{
-        for(const s of [-1,1]){
-          const x=s*w*.68;
-          line(x,y-1,x,z+1);
-          for(const dir of [-1,1]){
-            const edge=dir>0?y:z;
-            const size=Math.min(w*.55,d*.22);
-            line(x,edge+dir*size,s*w*.21,edge+dir*size*.33);
-            line(s*w*.21,edge+dir*size*.33,0,edge+dir*size*.71);
-            line(x,edge+dir*size,s*w,edge+dir*size*1.3);
-          }
-        }
-      }
+    const k=['deco','pagoda'].includes(p.architecture)?1:c;
+    const opening=m.section([[-w+k,y],[w-k,y],[w,y+k],[w,z-k],[w-k,z],[-w+k,z],[-w,z-k],[-w,y+k]]);
+    openings.push(opening);
+    if(!p.lattice||pattern==='clean')continue;
+    const bars=grilleSection(m,pattern,2*w,d,p.grilleDensity??4,thickness,p.grilleCorner??.2,(y+z)/2);
+    // The crown overlaps the top of the facade. Keep tall ornament out
+    // of that seating area, even when the relief projects past the frame.
+    const clearTop=m.section(rect(2*a,h-4,0,(h-4)/2));
+    const seatedOpening=mode==='frame'?opening:m.intersect(opening,clearTop);
+    const inset=mode==='frame'?m.offset(seatedOpening,.55):m.offset(seatedOpening,-.25);
+    let design=m.intersect(bars,inset);
+    if(mode!=='relief'){
+      // Anchor every motif to the perimeter. The insert keeps its own rim;
+      // the integrated version fuses the rim into the surrounding frame.
+      const rim=m.subtract(inset,m.offset(seatedOpening,mode==='frame'?-1:-thickness-.25));
+      design=m.sectionUnion([rim,design]);
+      const components=design.decompose().map(part=>m.keep(part));
+      if(components.length)design=components.reduce((largest,part)=>part.area()>largest.area()?part:largest);
+    }
+    if(!design.isEmpty()){
+      const relief=mode==='relief';
+      const face=m.slice(design,relief?depth+.04:mode==='frame'?Math.min(t,depth):depth,relief?-.04:0);
+      if(mode==='frame'&&depth>t){
+        const raised=m.intersect(design,clearTop);
+        tracery.push(m.combine([face,m.slice(raised,depth-t+.02,t-.02)]));
+      }else tracery.push(face);
     }
   }
   const voids=m.sectionUnion(openings);
   const frame=m.subtract(blank,m.slice(voids,t+1,-.5));
-  const solids=[frame];
-  if(bars.length)solids.push(m.slice(m.intersect(m.sectionUnion(bars),m.section(rect(2*w+1,h,0,h/2))),2));
+  const solids=mode==='frame'?[frame,...tracery]:[frame];
   for(const s of [-1,1]){
     const x=s*(w+rail*.5);
     solids.push(m.slice(m.round(rail*.84,h-8,.05,x,h/2),p.architecture==='gothic'?5:2,t-.1));
@@ -140,7 +87,7 @@ function panel(m,p,r){
   }
   const parts=single(m.combine(solids),'Переплёт',p.body);
   if(plates.length)parts.push(...single(m.slice(m.sectionUnion(plates),1.3,t+(p.architecture==='gothic'?4.9:1.9)),'Щитки',titanium));
-  return parts;
+  return {parts,tracery,mode};
 }
 
 // Vertical helical ribbons with open diamond perforations, printed from the lower hoop.
@@ -287,15 +234,22 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   if(bio){
     add(organic(m,p,clearance),raise(bottom),[-r*1.4,0,26]);
   }else{
-    const face=panel(m,p,clearance);
+    const {parts:face,tracery,mode}=panel(m,p,clearance);
     const pane=m.box(2*(clearance-2.1)*Math.tan(Math.PI/n)-.4,h-.4,2,0,h/2);
     for(let i=0;i<n;i++){
       const angle=i*360/n;
       const place=s=>m.rotate(m.move(m.rotate(s,[90,0,90]),[clearance,0,bottom]),[0,0,angle]);
       const insert=s=>place(m.move(s,[0,0,-2]));
-      add([{solid:pane,name:'Матовая панель',color:p.accent,glow:true}],insert,
+      const diffuser=mode==='relief'&&tracery.length
+        ? m.combine([pane,...tracery.map(s=>m.move(s,[0,0,2]))])
+        : pane;
+      add([{solid:diffuser,name:'Матовая панель',color:p.accent,glow:true}],insert,
         [r*.37*Math.cos(i*tau/n),r*.37*Math.sin(i*tau/n),18]);
       add(face,place,[r*.78*Math.cos(i*tau/n),r*.78*Math.sin(i*tau/n),24]);
+      if(mode==='overlay')for(const [index,solid] of tracery.entries()){
+        add(single(solid,'Накладная решётка '+(index+1),p.grilleColor||'#d4af37'),place,
+          [r*1.17*Math.cos(i*tau/n),r*1.17*Math.sin(i*tau/n),24]);
+      }
     }
   }
   add([{solid:foot,name:'Рассеиватель',color:p.accent,glow:true}],()=>m.move(shade,[0,0,lift]),[r*2.7,0,25]);
@@ -304,7 +258,12 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const cap=bottom+h-inset;
   add(roof,raise(cap),[0,0,48]);
   add(single(top,'Навершие',p.trim?titanium:p.body),raise(cap+z),[0,0,62]);
-  return {groups,view,exploded,note:(p.winding!=='base'?'Вклейте четыре стойки на кольцо LED. Для спирали используйте ленту шириной 8 мм с шагом 12 мм. ':'')+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'};
+  const grilleNote=p.architecture==='bio'||!p.lattice||p.screen==='clean'?'':{
+    frame:'Рамки с переплётом печатайте плашмя. ',
+    overlay:'Печатайте накладки плашмя. Посадка с зазором 0,25 мм на сторону. Закрепите накладки на матовых панелях. ',
+    relief:'Уложите матовые панели гладкой стороной на стол, рельефом вверх. '
+  }[p.grilleMode||'frame'];
+  return {groups,view,exploded,note:grilleNote+(p.winding!=='base'?'Вклейте четыре стойки на кольцо LED. Для спирали используйте ленту шириной 8 мм с шагом 12 мм. ':'')+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'};
 }
 function hollowCrown(m,wasm,shelves,sides){
   const vertices=[], triangles=[];

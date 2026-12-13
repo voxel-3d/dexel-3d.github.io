@@ -1,3 +1,5 @@
+import {grilleCatalog} from './lamp-grilles.js';
+
 const number=(id,label,value,min,max,step=1,when)=>({id,label,value,min,max,step,when,type:'number'});
 const select=(id,label,options,when)=>({id,label,options,when,type:'select',value:Object.keys(options)[0]});
 const check=(id,label,value=false,when)=>({id,label,value,when,type:'checkbox'});
@@ -5,6 +7,20 @@ const style=(...keys)=>p=>keys.includes(p.style);
 const form=options=>select('style','Исполнение',options);
 const surface=()=>select('pattern','Поверхность',{smooth:'Гладкая',rib:'Вертикальные рёбра',twist:'Спираль',wave:'Волны',diamond:'Ромбы / оригами',step:'Ступенчатый рельеф',honeycomb:'Соты',gothic:'Стрельчатые арки',modular:'Киберпанк · панели с пазами'});
 const profile=()=>select('profile','Профиль',{cylinder:'Цилиндр',tulip:'Тюльпан',amphora:'Амфора',cone:'Конус',barrel:'Бочонок',polygon:'Многогранник'});
+
+const hasWindow=p=>p.architecture!=='bio'&&p.lattice;
+const hasGrille=p=>hasWindow(p)&&p.screen!=='clean';
+const grilleOptions={auto:'По стилю корпуса',...Object.assign({},...Object.values(grilleCatalog))};
+const grilleFields=[
+  check('lattice','Переплёт на окнах',true,p=>p.architecture!=='bio'),
+  {...select('screen','Узор окна',grilleOptions,hasWindow),groups:grilleCatalog},
+  select('grilleMode','Исполнение решётки',{frame:'Единая деталь с рамкой',overlay:'Отдельная накладка',relief:'Рельеф на рассеивателе'},hasGrille),
+  number('grilleDensity','Плотность / повторы',4,2,8,1,hasGrille),
+  number('grilleBar','Толщина перемычек, мм',1.6,1.2,4,.1,hasGrille),
+  number('grilleDepth','Высота рельефа, мм',2,.6,4,.1,hasGrille),
+  number('grilleCorner','Радиус скругления, мм',.25,0,.6,.05,hasGrille),
+  {id:'grilleColor',type:'color',label:'Цвет накладки',value:'#d4af37',when:p=>hasGrille(p)&&p.grilleMode==='overlay'}
+];
 
 export const lampSocketSizes={usb:50,rod:16,strip:36,e27:42,e14:31,candle:38};
 
@@ -56,12 +72,11 @@ export const flagshipTools={
       ['Волна',{profile:'tulip',pattern:'wave',socket:'usb',mount:50,height:116}]],
     fields:[
       select('architecture','Архитектура корпуса',{modular:'Модульная башня',deco:'Арт-деко',pagoda:'Пагода',gothic:'Готика',bio:'Биоморф',cyber:'Киберпанк'}),
-      select('screen','Узор сёдзи',{shoji:'Сёдзи',wave:'Волны',diamond:'Ромбы'},p=>p.architecture==='pagoda'&&p.lattice),
       select('roof','Форма крышки',{terrace:'Ступенчатая',spire:'Скатная',pagoda:'Двухъярусная пагода',flat:'Плоский козырёк'}),
       check('stepped','Ступенчатая крышка',true),
       select('plinth','Форма основания',{facets:'Гранёное',round:'Круглое'}),
       {...number('tiers','Количество ярусов',1,1,4),type:'range'},
-      check('trim','Угловые накладки',true),check('lattice','Переплёт на окнах',true),
+      check('trim','Угловые накладки',true),
       check('feet','Ножки с нижней подсветкой',true),
       select('glowMode','Режим свечения',{amber:'Тёплый янтарь',sunset:'Мягкий закат / градиент',neutral:'Тёплый белый 3000K',rgb:'Градиент RGB',turquoise:'Бирюза',off:'Выключено (дневной свет)'}),
       {...number('brightness','Яркость свечения, %',72,0,100,1,p=>p.glowMode!=='off'),type:'range'},
@@ -75,7 +90,7 @@ export const flagshipTools={
       number('frequency','Повторы узора',14,4,36,1,p=>p.pattern!=='smooth'),
       number('relief','Глубина узора, мм',2.4,0,7,.1,p=>p.pattern!=='smooth'),
       number('twist','Скручивание, °',66,-180,180,1,p=>p.pattern==='twist'||p.profile==='polygon'),
-      number('seed','Seed формы',1,1,2147483647)
+      number('seed','Seed формы',1,1,2147483647),...grilleFields
     ]
   },
   'drawer-cabinet':{

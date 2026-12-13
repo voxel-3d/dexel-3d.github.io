@@ -1,3 +1,4 @@
+import {grillePreview} from './lamp-grilles.js';
 import {showWinding} from './lamp-lighting.js';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
@@ -75,7 +76,15 @@ function fieldset(title,items){
     label.textContent=field.label;
     input.id=input.name=field.id;
     if(field.type==='select'){
-      for(const [value,title] of Object.entries(field.options)) input.add(new Option(title,value));
+      if(field.groups){
+        input.add(new Option(field.options.auto,'auto'));
+        for(const [title,options] of Object.entries(field.groups)){
+          const group=document.createElement('optgroup');
+          group.label=title;
+          for(const [value,name] of Object.entries(options))group.append(new Option(name,value));
+          input.append(group);
+        }
+      }else for(const [value,title] of Object.entries(field.options))input.add(new Option(title,value));
     }else{
       input.type=field.type;
       if(field.type==='number'||field.type==='range'){
@@ -125,9 +134,38 @@ function fieldset(title,items){
       if(field.type!=='file') requestBuild();
     });
     block.append(row);
+    if(field.groups)block.append(grilleGallery(field,input));
   }
   form.append(block);
 }
+function grilleGallery(field,input){
+  const details=document.createElement('details');
+  details.id='lamp-grille-gallery';
+  const summary=document.createElement('summary');
+  summary.textContent='Узоры с эскизами';
+  details.append(summary);
+  for(const [title,options] of Object.entries(field.groups)){
+    const heading=document.createElement('p');
+    heading.textContent=title;
+    const grid=document.createElement('div');
+    grid.className='grille-gallery-grid';
+    for(const [key,name] of Object.entries(options)){
+      const button=quickButton(name,()=>{
+        input.value=key;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      });
+      button.dataset.pattern=key;
+      const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      icon.setAttribute('aria-hidden','true');
+      grillePreview(key,icon);
+      button.prepend(icon);
+      grid.append(button);
+    }
+    details.append(heading,grid);
+  }
+  return details;
+}
+
 function quickButton(text,action){
   const button=document.createElement('button');
   button.type='button';
@@ -218,7 +256,9 @@ if(id==='lamp'){
   }
 }
 presetsSection();
-fieldset('Конструкция',tool.fields);
+const windowFields=id==='lamp'?tool.fields.slice(tool.fields.findIndex(field=>field.id==='lattice')):[];
+fieldset('Конструкция',tool.fields.filter(field=>!windowFields.includes(field)));
+if(windowFields.length)fieldset('Окна рассеивателя',windowFields);
 fieldset('Материал и цвет',materials);
 form.addEventListener('submit',event=>event.preventDefault());
 $('svg')?.addEventListener('change',async event=>{
@@ -326,6 +366,13 @@ function requestBuild(){
   }
   clearTimeout(pending);
   const version=++revision;
+  if(id==='lamp'){
+    const gallery=$('lamp-grille-gallery');
+    gallery.hidden=$('screen').closest('label').hidden;
+    for(const button of gallery.querySelectorAll('[data-pattern]')){
+      button.setAttribute('aria-pressed',String(button.dataset.pattern===params.screen));
+    }
+  }
   if(wasm&&!document.hidden) pending=setTimeout(()=>build(params,version),75);
 }
 async function build(params,version){
