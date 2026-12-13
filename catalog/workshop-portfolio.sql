@@ -1,15 +1,17 @@
 begin;
 
-create or replace function public.is_workshop_owner()
+create schema if not exists private;
+
+create or replace function private.is_workshop_owner()
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from auth.users
     where id = auth.uid() and lower(email) = 'igorkruk747@gmail.com'
-      and email_confirmed_at is not null
+      and email_confirmed_at is not null and deleted_at is null
   );
 $$;
-revoke all on function public.is_workshop_owner() from public, anon;
-grant execute on function public.is_workshop_owner() to authenticated;
+revoke all on function private.is_workshop_owner() from public, anon;
+grant execute on function private.is_workshop_owner() to authenticated;
 
 
 create table if not exists public.workshop_portfolio (
@@ -26,7 +28,7 @@ drop policy if exists "Public portfolio" on public.workshop_portfolio;
 create policy "Public portfolio" on public.workshop_portfolio for select using (true);
 drop policy if exists "Owner edits portfolio" on public.workshop_portfolio;
 create policy "Owner edits portfolio" on public.workshop_portfolio for update to authenticated
-using ((select public.is_workshop_owner()))
-with check ((select public.is_workshop_owner()));
+using ((select private.is_workshop_owner()))
+with check ((select private.is_workshop_owner()));
 notify pgrst, 'reload schema';
 commit;
