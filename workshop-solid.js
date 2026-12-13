@@ -72,7 +72,10 @@ export function layout(wasm,builder,p,svg){
       const delta=[origin[0]-extentX/2-bounds.min[0],origin[1]-extentY/2-bounds.min[1],-bounds.min[2]];
       const read=(part,color,name)=>{
         const mesh=readMesh(m.move(part,delta),color), pos=mesh.positions;
-        const key=i=>[0,1,2].map(j=>Math.round(pos[i+j]*1e5)).join(',');
+        // Snap to the same precision used to reject collapsed triangles.
+        // Otherwise removing a sliver can leave two nearly identical open edges.
+        for(let i=0;i<pos.length;i++) pos[i]=Math.round(pos[i]*1e5)/1e5;
+        const key=i=>[pos[i],pos[i+1],pos[i+2]].join(',');
         let length=0;
         for(let i=0;i<pos.length;i+=9){
           const a=key(i), b=key(i+3), c=key(i+6);

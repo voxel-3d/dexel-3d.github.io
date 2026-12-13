@@ -6,17 +6,17 @@ const form=options=>select('style','Исполнение',options);
 const surface=()=>select('pattern','Поверхность',{smooth:'Гладкая',rib:'Вертикальные рёбра',twist:'Спираль',wave:'Волны',diamond:'Ромбы / оригами',step:'Ступенчатый рельеф',honeycomb:'Соты',gothic:'Стрельчатые арки',modular:'Киберпанк · панели с пазами'});
 const profile=()=>select('profile','Профиль',{cylinder:'Цилиндр',tulip:'Тюльпан',amphora:'Амфора',cone:'Конус',barrel:'Бочонок',polygon:'Многогранник'});
 
-export const lampSocketSizes={usb:50,strip:54,e27:42,e14:31,candle:38};
+export const lampSocketSizes={usb:50,rod:16,strip:54,e27:42,e14:31,candle:38};
 
 export const lampStyles={
   pagoda:{architecture:'pagoda',roof:'pagoda',plinth:'facets',profile:'polygon',pattern:'rib',
     height:162,bottom:78,waist:78,top:78,sides:4,relief:1.15,frequency:18,
-    socket:'strip',mount:54,glowMode:'amber',body:'#30343d',accent:'#fff2d6'},
-  modular:{architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:148,bottom:95,waist:96,top:94,sides:6,relief:4.8,frequency:12},
-  deco:{architecture:'deco',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'step',height:127,bottom:104,waist:92,top:76,sides:8,relief:3,frequency:16},
+    socket:'strip',mount:54,glowMode:'amber',body:'#232730',accent:'#fff2d6'},
+  modular:{tiers:2,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:148,bottom:95,waist:96,top:94,sides:6,relief:4.8,frequency:12},
+  deco:{architecture:'deco',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'step',height:158,bottom:92,waist:92,top:76,sides:8,relief:3,frequency:16},
   gothic:{architecture:'gothic',roof:'spire',plinth:'facets',profile:'barrel',pattern:'gothic',height:164,bottom:82,waist:86,top:78,frequency:8,relief:6,socket:'e14',mount:31},
-  bio:{architecture:'bio',roof:'flat',plinth:'round',profile:'tulip',pattern:'wave',height:119,bottom:87,waist:69,top:113,frequency:7,relief:4.4},
-  cyber:{architecture:'cyber',roof:'spire',plinth:'facets',profile:'polygon',pattern:'modular',height:89,bottom:104,waist:92,top:100,sides:8,frequency:16,relief:6,seed:1931}
+  bio:{architecture:'bio',roof:'flat',plinth:'round',profile:'cylinder',pattern:'twist',tiers:2,height:152,bottom:78,waist:78,top:78,frequency:30,relief:1.3},
+  cyber:{tiers:2,architecture:'cyber',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:154,bottom:88,waist:92,top:100,sides:8,frequency:16,relief:6,seed:1931}
 };
 
 export const lampExamples=[
@@ -57,16 +57,19 @@ export const flagshipTools={
     fields:[
       select('architecture','Архитектура корпуса',{modular:'Модульная башня',deco:'Арт-деко',pagoda:'Пагода',gothic:'Готика',bio:'Биоморф',cyber:'Киберпанк'}),
       select('roof','Форма крышки',{terrace:'Ступенчатая',spire:'Скатная',pagoda:'Двухъярусная пагода',flat:'Плоский козырёк'}),
+      check('stepped','Ступенчатая крышка',true),
       select('plinth','Форма основания',{facets:'Гранёное',round:'Круглое'}),
-      check('trim','Накладки на гранях',true),check('feet','Ножки с вентиляционными прорезями',true),
-      select('glowMode','Режим свечения',{amber:'Тёплый янтарь',sunset:'Мягкий закат / градиент',neutral:'Нейтральный тёплый',rgb:'Градиент RGB',turquoise:'Бирюза',off:'Выключено (дневной свет)'}),
+      {...number('tiers','Количество ярусов',1,1,4),type:'range'},
+      check('trim','Угловые накладки',true),check('lattice','Переплёт на окнах',true),
+      check('feet','Ножки с нижней подсветкой',true),
+      select('glowMode','Режим свечения',{amber:'Тёплый янтарь',sunset:'Мягкий закат / градиент',neutral:'Тёплый белый 3000K',rgb:'Градиент RGB',turquoise:'Бирюза',off:'Выключено (дневной свет)'}),
       {...number('brightness','Яркость свечения, %',72,0,100,1,p=>p.glowMode!=='off'),type:'range'},
-      select('socket','Основание под',{usb:'USB-шайба',strip:'LED-лента',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
-      number('mount','Посадка вставки (по замеру), мм',50,22,105,.5),
+      select('socket','Основание под',{usb:'USB-шайба',rod:'LED-стержень',strip:'LED-лента',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
+      number('mount','Посадка вставки (по замеру), мм',50,10,105,.5),
       check('wire','Вырез под провод',true),profile(),surface(),number('height','Высота корпуса, мм',146,45,230),
-      number('bottom','Диаметр низа, мм',90,48,210),number('waist','Диаметр талии, мм',105,35,215),
+      number('bottom','Ширина у основания, мм',90,48,210),number('waist','Диаметр талии, мм',105,35,215),
       number('top','Диаметр верха, мм',92,36,220),number('wall','Стенка рассеивателя, мм',1.6,.8,2.8,.1),
-      number('sides','Грани каркаса, шт.',6,4,12),
+      number('sides','Грани каркаса, шт.',6,4,8,2),
       number('frequency','Повторы узора',14,4,36,1,p=>p.pattern!=='smooth'),
       number('relief','Глубина узора, мм',2.4,0,7,.1,p=>p.pattern!=='smooth'),
       number('twist','Скручивание, °',66,-180,180,1,p=>p.pattern==='twist'||p.profile==='polygon'),
@@ -161,6 +164,6 @@ export function lampFromPrompt(source){
     height,bottom,waist:narrow?Math.round(bottom*.73):bottom+7+seed%9,
     top:profile==='tulip'?bottom+12:narrow?bottom-4:bottom+seed%8,
     frequency:test(/част|мелк/)?22+seed%9:9+seed%10,
-    sides:face?Math.min(12,Math.max(4,+face[1])):6+seed%5,
+    sides:face?Math.min(8,Math.max(4,2*Math.round(+face[1]/2))):4+2*(seed%3),
     twist:twist?Math.min(180,Math.max(-180,+twist[1])):50+seed%75,relief:1.6+seed%15*.15};
 }

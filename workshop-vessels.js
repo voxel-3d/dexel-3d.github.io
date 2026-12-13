@@ -1,4 +1,4 @@
-import {lampArchitecture,lampFootprint,lampRegister,lampVentCuts} from './lamp-architecture.js';
+import {lampArchitecture,lampFootprint,lampRegister,lampVentCuts,petalOffset} from './lamp-architecture.js';
 import {single,tau} from './workshop-solid.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -158,26 +158,30 @@ export function lamp(m,p,art,wasm){
   const bottom=Math.max(p.bottom,(p.mount+2*(p.wall+6))/ratio);
   const params={...p,bottom,floor:0,flatCollar:6,roundDock:true};
   const rings=vesselRings({...params,floor:.25});
-  const shell=lampShade(m,wasm,params,rings);
+  const shadeRings=p.architecture==='bio'?{
+    ...rings,radii:rings.radii.map((ring,i)=>ring.map(value=>value+petalOffset(p,rings.heights[i])))
+  }:rings;
+  const shell=lampShade(m,wasm,params,shadeRings);
   const r=rings.radii[0][0],fit=.25;
   const socketRadius=p.mount/2;
-  const floor=5.5, collar=5.8, keyDepth=1.35, keyHeight=1.55;
+  const floor=9.5, collar=5.8, keyDepth=1.35, keyHeight=1.55;
   const inner=r-p.wall-fit;
   const maxShade=Math.max(...rings.radii.map(ring=>Math.max(...ring)));
-  const clearance=Math.max(maxShade+1.1,r+3.1);
+  const clearance=Math.max(maxShade+1.1,r+3.1)+(p.architecture==='bio'?0:2.3);
   const outerRadius=clearance+(p.architecture==='bio'?2.35:3.1);
   const plinth=outerRadius+(p.trim?5:3);
   const lower=lampFootprint(m,p,plinth+2.4);
   const upper=lampFootprint(m,p,plinth);
-  const register=lampRegister(m,p,outerRadius+(p.trim?(p.architecture==='cyber'?2.1:1.55):0),floor);
+  const register=lampRegister(m,p,outerRadius,floor);
   const shelf=m.disk(r+2.8);
   const outerGuide=m.subtract(shelf,m.disk(r+fit));
   const receiver=m.subtract(m.disk(inner),m.disk(inner-3.1));
   const socketLand=m.subtract(m.disk(socketRadius+2.35),m.disk(socketRadius+.25));
   const insideGuide=m.sectionUnion([receiver,socketLand]);
-  const deck=m.combine([m.slice(lower,1.8),m.slice(upper,floor-1.78,1.78),register,
+  const deck=m.combine([m.slice(lower,1.82),m.loft(lower,2.55,Array(2).fill(plinth/(plinth+2.4)),1.8),
+    m.slice(upper,floor-4.3,4.3),register,
     m.slice(outerGuide,collar+.05,floor-.05),m.slice(insideGuide,collar+.05,floor-.05)]);
-  const feet=p.feet?lampVentCuts(m,(plinth+3)/Math.cos(Math.PI/p.sides),r+3):[];
+  const feet=p.feet?lampVentCuts(m,p,(plinth+3)/Math.cos(Math.PI/p.sides),r+3):[];
   const through=['e27','e14'].includes(p.socket);
   const recess=m.cylinder(socketRadius+.25,floor+collar+.5,through?-.2:floor-.95);
   const channel=p.socket==='strip'?m.slice(m.subtract(m.disk(socketRadius+1.6),m.disk(socketRadius-1.6)),2.4,floor+collar-1.9):null;

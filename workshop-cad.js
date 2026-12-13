@@ -23,7 +23,13 @@ const id=document.body.dataset.workshop;
 const tool=tools[id];
 const $=id=>document.getElementById(id);
 const readouts=['workshop-stl','workshop-3mf','workshop-order'].map($);
-const fields=[...tool.fields,...commonFields];
+const materials=id==='lamp'?commonFields.map(field=>{
+  if(field.id==='body')return {...field,value:'#232730'};
+  if(field.id==='accent')return {...field,label:'Цвет рассеивателя',value:'#fff2d6'};
+  return field;
+}):commonFields;
+const fields=[...tool.fields,...materials];
+let studio;
 const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
 const lampStyleButtons=[...form.querySelectorAll('[data-lamp-style]')];
 const density={PETG:1.27,PLA:1.24,ABS:1.04};
@@ -89,6 +95,23 @@ function fieldset(title,items){
         applyPreset({...Object.fromEntries(tool.fields.map(item=>[item.id,item.value])),...preset});
         return;
       }
+      if(id==='lamp'&&field.id==='roof') $('stepped').checked=input.value==='terrace';
+      if(id==='lamp'&&field.id==='stepped'){
+        $('roof').value=input.checked?'terrace':lampStyles[$('architecture').value].roof;
+        if(!input.checked&&$('roof').value==='terrace') $('roof').value='flat';
+      }
+      if(id==='lamp'&&field.id==='architecture'){
+        const style=input.value;
+        applyPreset({tiers:1,sides:6,...lampStyles[style]},style);
+        return;
+      }
+      if(id==='lamp'&&model&&!buildNeeded&&['brightness','glowMode'].includes(field.id)){
+        model.params[field.id]=fieldValue(field);
+        if(field.type==='range')label.textContent=field.label+' · '+input.value;
+        $('brightness').closest('label').hidden=model.params.glowMode==='off';
+        renderModel();
+        return;
+      }
       if(id==='lamp'&&tool.fields.includes(field)) markLampStyle();
       if(id==='lamp'&&field.id==='socket') $('mount').value=lampSocketSizes[input.value];
       if(field.type!=='file') requestBuild();
@@ -126,6 +149,7 @@ function applyPreset(params,style){
     if(input.type==='checkbox') input.checked=value;
     else input.value=value;
   }
+  if(id==='lamp') $('stepped').checked=$('roof').value==='terrace';
   requestBuild();
 }
 function presetsSection(){
@@ -185,7 +209,7 @@ if(id==='lamp'){
 }
 presetsSection();
 fieldset('Конструкция',tool.fields);
-fieldset('Материал и цвет',commonFields);
+fieldset('Материал и цвет',materials);
 form.addEventListener('submit',event=>event.preventDefault());
 $('svg')?.addEventListener('change',async event=>{
   const input=event.currentTarget, file=input.files[0];
@@ -216,9 +240,11 @@ function fieldValue(field){
   return input.value;
 }
 
-const requestDraw=renderWhileVisible(()=>{
-  if(renderer) renderer.render(scene,camera);
-});
+function drawScene(){
+  if(studio&&lampLight.intensity>0) studio.render();
+  else if(renderer) renderer.render(scene,camera);
+}
+const requestDraw=renderWhileVisible(drawScene);
 
 function resize(){
   const {clientWidth:w,clientHeight:h}=sceneElement;
@@ -228,14 +254,21 @@ function resize(){
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(viewportPixelRatio());
   renderer.setSize(w,h,false);
+  if(studio){
+    studio.setPixelRatio(renderer.getPixelRatio());
+    studio.setSize(w,h);
+  }
   if(model&&Math.abs(camera.aspect-previousAspect)>.018) setView();
-  requestDraw();
+  // The resize observer runs after animation callbacks. Paint the resized
+  // drawing buffer before the browser presents it.
+  if(studio&&model&&!document.hidden) drawScene();
+  else requestDraw();
 }
 
 function setView(side){
   const printing=$('workshop-view')?.value==='print';
   const direction=side==='back'?[0,-.05,-1]:side==='front'?[0,-.05,1]:
-    printing?[.42,-.50,1.43]:[.86,-1.34,.83];
+    printing?[.42,-.50,1.43]:id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
   fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight);
   requestDraw();
 }
@@ -275,6 +308,7 @@ function requestBuild(){
   const params=Object.fromEntries(fields.map(field=>[field.id,fieldValue(field)]));
   for(const field of tool.fields){
     if(field.when) $(field.id).closest('label').hidden=!field.when(params);
+    if(field.type==='range') $(field.id).closest('label').firstElementChild.textContent=field.label+' · '+params[field.id];
   }
   clearTimeout(pending);
   const version=++revision;
@@ -318,20 +352,24 @@ const luminousColors={amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoi
 const lampLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
 const rimLight=id==='lamp'?new THREE.PointLight('#f75b52',0):null;
 if(lampLight){
-  const bed=new THREE.Mesh(new THREE.PlaneGeometry(1250,1250),new THREE.MeshStandardMaterial({color:'#242832',roughness:.88}));
+  const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#101117',roughness:.94}));
   bed.position.z=-.22;
+  scene.fog=new THREE.FogExp2(0x121419,.00058);
   scene.add(bed,lampLight,rimLight);
 }
+const amberTexture=id==='lamp'?new THREE.DataTexture(new Uint8Array([
+  255,210,138,255,255,138,30,255,255,138,30,255,255,210,138,255
+]),1,4):null;
 const rainbowTexture=id==='lamp'?new THREE.DataTexture(new Uint8Array([
   45,181,255,255, 142,71,255,255, 255,67,170,255, 255,177,71,255
 ]),1,4):null;
-if(rainbowTexture){
-  rainbowTexture.colorSpace=THREE.SRGBColorSpace;
-  rainbowTexture.minFilter=rainbowTexture.magFilter=THREE.LinearFilter;
-  rainbowTexture.needsUpdate=true;
+for(const texture of [rainbowTexture,amberTexture].filter(Boolean)){
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.minFilter=texture.magFilter=THREE.LinearFilter;
+  texture.needsUpdate=true;
 }
 
-function applyDiffuserGradient(geometry,material){
+function applyDiffuserGradient(geometry,material,texture){
   const points=geometry.attributes.position;
   geometry.computeBoundingBox();
   const {min,max}=geometry.boundingBox;
@@ -342,7 +380,7 @@ function applyDiffuserGradient(geometry,material){
   }
   geometry.setAttribute('uv',new THREE.BufferAttribute(coordinates,2));
   material.emissive.set('#ffffff');
-  material.emissiveMap=rainbowTexture;
+  material.emissiveMap=texture;
 }
 
 function renderModel(){
@@ -357,15 +395,21 @@ function renderModel(){
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
     geometry.computeVertexNormals();
     const diffuser=id==='lamp'&&part.glow&&view!=='print';
-    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
-      color:part.color,roughness:diffuser?.43:.72,transparent:diffuser||part.opacity!==undefined,opacity:diffuser?.88:(part.opacity??1),
+    const Material=diffuser?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
+    const mesh=new THREE.Mesh(geometry,new Material({
+      color:part.color,roughness:diffuser?.45:.58,transparent:diffuser||part.opacity!==undefined,opacity:diffuser?.96:(part.opacity??1),
       depthWrite:!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
       emissive:part.glow?glowColor:'#000000',emissiveIntensity:part.glow?(id==='lamp'?lampBrightness*1.35:.42):0
     }));
-    if(diffuser&&model.params.glowMode==='rgb')applyDiffuserGradient(geometry,mesh.material);
+    if(diffuser&&lampBrightness){
+      mesh.material.color.multiplyScalar(.045);
+      if(['rgb','amber'].includes(model.params.glowMode)){
+        applyDiffuserGradient(geometry,mesh.material,model.params.glowMode==='rgb'?rainbowTexture:amberTexture);
+      }
+    }
     mesh.name=part.name??'';
     mesh.userData.travel=part.travel??0;
-    if(lampLight&&part.glow){
+    if(lampLight&&part.name==='Рассеиватель'){
       const shape=new THREE.Box3().setFromBufferAttribute(geometry.attributes.position);
       lampLight.position.copy(shape.getCenter(new THREE.Vector3()));
       lampLight.position.z=shape.min.z+Math.min(28,(shape.max.z-shape.min.z)*.22);
@@ -376,7 +420,8 @@ function renderModel(){
   }
   if(lampLight){
     lampLight.color.set(glowColor);
-    lampLight.intensity=lampBrightness*9200;
+    grid.visible=view==='print';
+    lampLight.intensity=lampBrightness*model.params.bottom**2*12;
     const rgb=model.params.glowMode==='rgb';
     rimLight.color.set(rgb?'#ff7b32':'#f75b52');
     rimLight.intensity=rgb||model.params.glowMode==='sunset'?lampBrightness*12500:0;
@@ -449,7 +494,11 @@ try{
     const defaults=Object.fromEntries(fields.map(field=>[field.id,field.value]));
     await renderWorkshopPreview(id,await engine,builders[id],defaults,query.get('style'));
   }else{
-    renderer=new THREE.WebGLRenderer({antialias:true});
+    renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:id==='lamp'});
+    if(id==='lamp'&&renderer.extensions.has('EXT_color_buffer_float')){
+      const {lampStudio}=await import('./lamp-studio.js');
+      studio=lampStudio(renderer,scene,camera);
+    }
     renderer.domElement.setAttribute('aria-label','Предпросмотр модели в 3D');
     sceneElement.append(renderer.domElement);
     controls=new OrbitControls(camera,renderer.domElement);
@@ -461,7 +510,10 @@ try{
       else if(buildNeeded) requestBuild();
     });
     const style=query.get('style');
-    if(id==='lamp'&&Object.hasOwn(lampStyles,style)) applyPreset(lampStyles[style],style);
+    if(id==='lamp'){
+      const selected=Object.hasOwn(lampStyles,style)?style:'modular';
+      applyPreset(lampStyles[selected],selected);
+    }
     else requestBuild();
     wasm=await engine;
     requestBuild();

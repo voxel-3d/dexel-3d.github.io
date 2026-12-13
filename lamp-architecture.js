@@ -1,5 +1,6 @@
-import {single,tau} from './workshop-solid.js';
+import {single,tau,rect} from './workshop-solid.js';
 
+const titanium='#9aa2b1';
 function polygon(m,apothem,sides){
   const half=tau/(2*sides);
   const radius=apothem/Math.cos(half);
@@ -15,124 +16,251 @@ function facade(m,points,angle,depth,thickness){
   return m.rotate(cut,[0,0,angle]);
 }
 
-function lancet(x,from,to,w,shoulder=.16){
-  const eave=to-w*(1.12+shoulder);
-  return [[x-w,from+w*.34],[x-w*.72,from],[x+w*.72,from],[x+w,from+w*.34],
-    [x+w,eave],[x+w*.66,eave+w*.42],[x,to],[x-w*.66,eave+w*.42],[x-w,eave]];
-}
-
-function windows(style,half,height){
-  const w=Math.min(half,height*.26);
-  if(style==='modular'){
-    return [
-      lancet(0,5,height*.49,w*.92,.05),lancet(0,height*.54,height-3,w*.92,.05)
-    ];
+// Facades print on their backs, including all tracery and the splayed corner joints.
+function panel(m,p,r){
+  const slope=Math.tan(Math.PI/p.sides);
+  const a=r*slope-.12,h=p.height,t=3.1;
+  const rail=Math.min(a*.28,p.architecture==='cyber'?7:4);
+  const w=a-rail;
+  const blank=m.loft(m.section(rect(2*a,h,0,h/2)),t,[(a+t*slope*.96)/a,1]);
+  const openings=[],bars=[],plates=[];
+  function line(x,y,u,v,width=1.5){
+    const scale=width/2/Math.hypot(u-x,v-y);
+    const dx=(v-y)*scale,dy=(x-u)*scale;
+    bars.push(m.section([[x+dx,y+dy],[u+dx,v+dy],[u-dx,v-dy],[x-dx,y-dy]]));
   }
-  if(style==='pagoda'){
-    const opening=w*.44;
-    return [-1,1].flatMap(side=>[
-      lancet(side*w*.49,5,height*.33,opening,.06),
-      lancet(side*w*.49,height*.37,height*.81,opening,.06),
-      lancet(side*w*.49,height*.85,height-3,opening*.48,.06)
-    ]);
-  }
-  if(style==='deco'){
-    return [
-      lancet(-w*.68,height*.17,height*.79,w*.27),lancet(0,5,height-3,w*.31),
-      lancet(w*.68,height*.17,height*.79,w*.27)
-    ];
-  }
-  if(style==='cyber'){
-    return [lancet(-w*.32,7,height-4,w*.61,.04),
-      lancet(w*.69,height*.14,height*.49,w*.16),lancet(w*.69,height*.55,height*.82,w*.16)];
-  }
-  if(style==='bio'){
-    const v=w*.9,top=height-3,eave=top-v*1.27,base=5;
-    const edge=Array.from({length:11},(_,i)=>{
-      const f=i/10;
-      return [v*(1-.23*Math.sin(f*Math.PI)**2),base+v*.34+(eave-base-v*.34)*f];
+  function arch(x,y,b,top){
+    const rise=Math.min(b*1.6,(top-y)*.6);
+    const edge=Array.from({length:13},(_,i)=>{
+      const f=i/12;
+      return [x+b*(1-f*f),top-rise+rise*f];
     });
-    return [[[-v*.7,base],[v*.7,base],...edge,[v*.53,eave+v*.59],[0,top],
-      [-v*.53,eave+v*.59],...edge.slice().reverse().map(([x,z])=>[-x,z])]];
+    openings.push(m.section([[x-b,y],[x+b,y],...edge,...edge.reverse().slice(1).map(([u,v])=>[2*x-u,v])]));
   }
-
-  return [
-    lancet(0,5,height-3,w*.44,.4),
-    lancet(-w*.74,height*.16,height*.73,w*.205,.23),
-    lancet(w*.74,height*.16,height*.73,w*.205,.23)
-  ];
-}
-
-export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
-  const n=p.sides;
-  const h=p.height;
-  const st=p.architecture;
-  const t=st==='bio'?2.35:3.1;
-  const r=clearance+t;
-  const outer=polygon(m,r,n), inner=polygon(m,r-t,n);
-  const wall=m.subtract(outer,inner);
-  const faceHalf=r*Math.tan(Math.PI/n);
-  const cuts=[], ribs=[];
-  for(let i=0;i<n;i++){
-    const angle=i*360/n;
-    for(const opening of windows(st,faceHalf-3.1,h)){
-      cuts.push(facade(m,opening,angle,r-t-1,t+3.8));
-    }
-    if(p.trim){
-      const ext=st==='cyber'?2.1:1.55;
-      const bottom=[[faceHalf-4,0],[faceHalf-2.5,0],[faceHalf-2.5,h-4.1],
-        [faceHalf-4,h-4.1]];
-      ribs.push(facade(m,bottom,angle,r-.16,ext));
-
-    }
-  }
-  const skeleton=m.clipped(m.combine([m.slice(wall,h),...ribs]),cuts);
-
-  const pagoda=p.roof==='pagoda';
-  const rim=r+(pagoda?4.8:p.trim?2.45:1.55);
-  const lipRadius=r+.26;
-  const depth=p.roof==='spire'?Math.min(27,r*.33):p.roof==='terrace'?12:6;
-  const shelves=[[0,rim,lipRadius],[3,rim,lipRadius],[4.4,rim,lipRadius-.96]];
-  if(pagoda){
-    // Flared eaves and two pitched tiers. The offsets stay below the rise of each step.
-    const inset=Math.min(11,r*.21);
-    shelves.push(
-      [7,rim+1.6,lipRadius-.96-.9],
-      [7+inset*1.6,rim-inset,lipRadius-.96-inset],
-      [12+inset*1.6,rim-inset,lipRadius-.96-inset],
-      [16+inset*1.6,rim-inset+2.2,lipRadius-.96-inset+.55],
-      [16+inset*2.7,rim-inset*1.55,lipRadius-.96-inset*1.55]
-    );
-  }else{
-    const levels=p.roof==='terrace'?3:1;
-    let height=4.4, inset=0;
-    for(let i=0;i<levels;i++){
-      const step=depth/levels;
-      inset+=Math.min(step*.64,r*.09);
-      height+=step;
-      shelves.push([height,rim-inset,lipRadius-.96-inset]);
-      if(i<levels-1){
-        height+=1.2;
-        shelves.push([height,rim-inset,lipRadius-.96-inset]);
+  const tiers=p.tiers;
+  for(let j=0;j<tiers;j++){
+    const y=h*j/tiers+2,z=h*(j+1)/tiers-2,d=z-y;
+    const c=Math.min(5,d*.18,w*.36);
+    if(p.architecture==='gothic'){
+      const mid=y+d*.31;
+      for(const s of [-1,1]) arch(s*w*.51,y,w*.46,mid);
+      arch(0,mid+1.6,w,z);
+      if(p.lattice&&d>30){
+        const radius=Math.min(w*.23,d*.048);
+        const center=z-Math.min(w*.95,d*.22);
+        for(const [x,v] of [[0,1],[-.87,-.5],[.87,-.5]]){
+          const ring=m.disk(radius,x*radius,center+v*radius,24);
+          bars.push(m.subtract(ring,m.inner(ring,1.1)));
+        }
+        for(const s of [-1,1]){
+          line(s*w*.31,mid,s*w*.31,center-radius*1.6);
+          line(s*w*.31,center-radius*1.6,s*radius,center-radius);
+          line(s*radius,center,s*w,center+radius);
+        }
+      }
+    }else{
+      const k=['deco','pagoda'].includes(p.architecture)?1:c;
+      openings.push(m.section([[-w+k,y],[w-k,y],[w,y+k],[w,z-k],[w-k,z],[-w+k,z],[-w,z-k],[-w,y+k]]));
+      if(!p.lattice)continue;
+      if(p.architecture==='pagoda'){
+        for(const s of [-1,1])line(s*w*.55,y-1,s*w*.55,z+1,2);
+        for(const f of [.15,.28,.72,.85])line(-w-1,y+d*f,w+1,y+d*f);
+      }else if(p.architecture==='deco'){
+        for(const s of [-1,1])line(s*w*.76,y-1,s*w*.76,z+1);
+        for(const s of [-1,1]){
+          const edge=s===1?y:z;
+          const size=Math.min(d*.34,w*1.25);
+          for(let i=-3;i<=3;i++){
+            const angle=i*.31;
+            line(0,edge-s,size*Math.sin(angle),edge+s*size*Math.cos(angle),1.7);
+          }
+          line(-w,edge+s*size*.45,0,edge+s*size*.18);
+          line(w,edge+s*size*.45,0,edge+s*size*.18);
+        }
+      }else if(p.architecture==='cyber'){
+        line(-w*.45,y-1,-w*.45,z+1,3);
+        for(let i=1;i<=Math.floor(d/7);i++){
+          line(-w-1,y+i*6,-w*.42,y+i*6-3,2.4);
+        }
+        line(w*.8,y,w*.8,z,1.8);
+      }else{
+        for(const s of [-1,1]){
+          const x=s*w*.68;
+          line(x,y-1,x,z+1);
+          for(const dir of [-1,1]){
+            const edge=dir>0?y:z;
+            const size=Math.min(w*.55,d*.22);
+            line(x,edge+dir*size,s*w*.21,edge+dir*size*.33);
+            line(s*w*.21,edge+dir*size*.33,0,edge+dir*size*.71);
+            line(x,edge+dir*size,s*w,edge+dir*size*1.3);
+          }
+        }
       }
     }
   }
-  const roof=hollowCrown(m,wasm,shelves,n);
-  const alignedRoof=m.move(roof,[0,0,seat+h-(3+1.4*.26/.96)]);
-  const frame=m.move(skeleton,[0,0,seat]);
-  const highlight={solid:shade,name:'Рассеиватель',color:p.accent,glow:true};
-  const parts=[...single(base,'Основание',p.body),...single(frame,'Каркас с окнами',p.body),
-    highlight,...single(alignedRoof,'Крышка',p.body)];
-  return {
-    groups:[single(base,'Основание',p.body),single(skeleton,'Каркас с окнами',p.body),
-      single(foot,'Рассеиватель',p.accent),single(roof,'Крышка',p.body)],
-    view:parts,
-    exploded:parts.map((part,index)=>({...part,solid:m.move(part.solid,
-      [[0,0,0],[-r*1.35,0,18],[r*1.18,0,24],[0,0,h*.29+32]][index])})),
-    note:'Рассеиватель фиксируется байонетом. Каркас ставится на полку основания, крышка надевается сверху. Зазор байонета 0,25 мм.'
-  };
+  const voids=m.sectionUnion(openings);
+  const frame=m.subtract(blank,m.slice(voids,t+1,-.5));
+  const solids=[frame];
+  if(bars.length)solids.push(m.slice(m.intersect(m.sectionUnion(bars),m.section(rect(2*w+1,h,0,h/2))),2));
+  for(const s of [-1,1]){
+    const x=s*(w+rail*.5);
+    solids.push(m.slice(m.round(rail*.84,h-8,.05,x,h/2),p.architecture==='gothic'?5:2,t-.1));
+    if(!p.trim)continue;
+    for(let i=0;i<=tiers;i++){
+      const length=Math.min(h/tiers*.36,p.architecture==='cyber'?32:15);
+      const start=Math.max(4,Math.min(h-4-length,i*h/tiers-length/2));
+      const b=rail*.41;
+      let shield=m.section([[x-b,start],[x+b,start],[x+b,start+length-1],[x,start+length],[x-b,start+length-1]]);
+      if(p.architecture==='cyber'){
+        for(let j=3;j<length-2;j+=4){
+          const v=start+j;
+          shield=m.subtract(shield,m.section([[x-2,v],[x+2,v+1],[x+2,v+2.6],[x-2,v+1.6]]));
+        }
+      }
+      plates.push(shield);
+    }
+  }
+  const parts=single(m.combine(solids),'Переплёт',p.body);
+  if(plates.length)parts.push(...single(m.slice(m.sectionUnion(plates),1.3,t+(p.architecture==='gothic'?4.9:1.9)),'Щитки',titanium));
+  return parts;
 }
 
+// Vertical helical ribbons with open diamond perforations, printed from the lower hoop.
+export function petalOffset(p,z){
+  const t=Math.max(0,Math.min(1,(z-7)/(p.height-11)));
+  return Math.min(10,(p.height-11)*.057)*Math.sin(t*Math.PI*p.tiers)**2*2/p.tiers;
+}
+
+function organic(m,p,r){
+  const n=p.sides,h=p.height;
+  const band=m.subtract(m.disk(r+2),m.disk(r));
+  const hoop=m.slice(band,2);
+  const turn=Math.min(85,24*h/r);
+  const sectors=[];
+  for(let i=0;i<n;i++){
+    const angle=i*tau/n;
+    const point=a=>[2*r*Math.cos(a),2*r*Math.sin(a)];
+    sectors.push(m.section([[0,0],point(angle-.65/n),point(angle+.65/n)]));
+  }
+  const strips=m.intersect(band,m.sectionUnion(sectors));
+  const helix=m.keep(strips.extrude(h,Math.ceil(h/1.5),turn));
+  const holes=[];
+  if(p.lattice)for(let i=0;i<n;i++){
+    for(let z=6;z<h-4;z+=6){
+      const angle=i*360/n+turn*z/h;
+      holes.push(facade(m,[[0,z-2.4],[1.3,z],[0,z+2.4],[-1.3,z]],angle,r-1,4));
+    }
+  }
+  const ribbons=m.keep(m.clipped(helix,holes).warp(v=>{
+    const scale=1+petalOffset(p,v[2])/Math.hypot(v[0],v[1]);
+    v[0]*=scale;
+    v[1]*=scale;
+  }));
+  const body=m.combine([hoop,ribbons]);
+  return single(body,'Спиральный каркас',p.trim?titanium:p.body);
+}
+
+function crown(m,wasm,p,r){
+  const n=p.sides,kind=p.roof;
+  const pagoda=kind==='pagoda',spire=kind==='spire';
+  if(p.architecture==='bio'&&kind==='flat'){
+    const ring=m.subtract(m.disk(r+2),m.disk(r+.25));
+    const top=m.combine([m.cylinder(r+2,1.8),m.cylinder(r+2,2,1.8,r-.1)]);
+    return {roof:single(m.slice(ring,3.8),'Корона',p.body),top,z:3.8};
+  }
+  const rim=r+3;
+  const rows=[[0,rim,r+.3],[3,rim,r+.3],[5,rim,r-1.4]];
+  let z=5,b=rim;
+  const levels=pagoda?2:kind==='terrace'?3:1;
+  for(let i=0;i<levels;i++){
+    const run=spire?b*.86:kind==='flat'?1:b*(pagoda?.32:.18);
+    z+=run*(spire?1.85:1.16);
+    b-=run;
+    rows.push([z,b,Math.max(1,b-3)]);
+    z+=3;
+    rows.push([z,b,Math.max(1,b-3)]);
+    if(pagoda&&i===0){
+      b+=5;
+      z+=6;
+      rows.push([z,b,b-3]);
+    }
+  }
+  const slots=[],fins=[];
+  for(let i=0;i<n;i++){
+    const angle=i*360/n;
+    for(let j=-2;j<=2;j++){
+      const x=j*2.7;
+      slots.push(facade(m,[[x-.75,-.1],[x+.75,-.1],[x+.75,2],[x,3],[x-.75,2]],angle,r-2,7));
+    }
+    const corner=angle+180/n;
+    const radius=rim/Math.cos(Math.PI/n);
+    if(pagoda||spire){
+      const fin=pagoda?[[radius-2,0],[radius,0],[radius+6,7],[radius+8,12],[radius-2,6]]:
+        [[radius-2,0],[radius+3,0],[radius+3,18],[radius+.5,32],[radius-2,18]];
+      fins.push(m.rotate(m.rotate(m.profile(fin,spire?5:3),[0,0,-90]),[0,0,corner]));
+    }
+  }
+  const shell=m.clipped(m.combine([hollowCrown(m,wasm,rows,n),...fins]),slots);
+  const roof=single(shell,'Корона',p.body);
+  if(p.trim&&kind!=='flat'){
+    // Radial inlays run up the hips and share their exact boundary with the shell.
+    const wedges=Array.from({length:n},(_,i)=>{
+      const angle=(i+.5)*360/n;
+      return m.rotate(m.box(rim*2,spire?2:4,z+1,rim,0,-.5),[0,0,angle]);
+    });
+    const mask=m.combine(wedges);
+    roof[0].solid=m.subtract(shell,mask);
+    roof.push(...single(m.intersect(shell,mask),'Рёбра короны',titanium));
+  }
+  const top=m.combine([m.slice(polygon(m,b,n),2),m.loft(polygon(m,b*.64,n),spire?10:3,[.38,.38],1.98)]);
+  return {roof,top,z};
+}
+
+export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
+  const n=p.sides,h=p.height,bio=p.architecture==='bio';
+  const r=clearance+(bio?2.35:3.1);
+  const lift=p.feet?6:0;
+  const groups=[],view=[],exploded=[];
+  function add(parts,place,offset){
+    groups.push(parts);
+    for(const part of parts){
+      const solid=place(part.solid);
+      view.push({...part,solid});
+      exploded.push({...part,solid:m.move(solid,offset)});
+    }
+  }
+  const raise=z=>s=>m.move(s,[0,0,z]);
+  const corner=(r+1)/Math.cos(Math.PI/n);
+  if(lift)for(let i=0;i<n;i++){
+    const angle=tau*(i+.5)/n;
+    const shoe=m.loft(m.round(13,15,2),lift,[.76,.76]);
+    add(single(shoe,'Опора',titanium),s=>m.move(m.rotate(s,[0,0,angle*180/Math.PI]),
+      [corner*Math.cos(angle),corner*Math.sin(angle),0]),[0,0,-13]);
+  }
+  add(single(base,'Основание',p.body),raise(lift),[0,0,0]);
+  const bottom=lift+seat;
+  if(bio){
+    add(organic(m,p,clearance),raise(bottom),[-r*1.4,0,26]);
+  }else{
+    const face=panel(m,p,clearance);
+    const pane=m.box(2*(clearance-2.1)*Math.tan(Math.PI/n)-.4,h-.4,2,0,h/2);
+    for(let i=0;i<n;i++){
+      const angle=i*360/n;
+      const place=s=>m.rotate(m.move(m.rotate(s,[90,0,90]),[clearance,0,bottom]),[0,0,angle]);
+      const insert=s=>place(m.move(s,[0,0,-2]));
+      add([{solid:pane,name:'Матовая панель',color:p.accent,glow:true}],insert,
+        [r*.37*Math.cos(i*tau/n),r*.37*Math.sin(i*tau/n),18]);
+      add(face,place,[r*.78*Math.cos(i*tau/n),r*.78*Math.sin(i*tau/n),24]);
+    }
+  }
+  add([{solid:foot,name:'Рассеиватель',color:p.accent,glow:true}],()=>m.move(shade,[0,0,lift]),[bio?r*1.25:0,0,25]);
+  const {roof,top,z}=crown(m,wasm,p,r);
+  const inset=bio&&p.roof==='flat'?3.8:3+2*(bio?.65:.3)/1.7;
+  const cap=bottom+h-inset;
+  add(roof,raise(cap),[0,0,48]);
+  add(single(top,'Навершие',p.trim?titanium:p.body),raise(cap+z),[0,0,62]);
+  return {groups,view,exploded,note:'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'};
+}
 function hollowCrown(m,wasm,shelves,sides){
   const vertices=[], triangles=[];
   for(const [z,outer,inner] of shelves){
@@ -168,7 +296,15 @@ export function lampRegister(m,p,apothem,z){
   return m.slice(m.subtract(outside,seat),1.4,z-.04);
 }
 
-export function lampVentCuts(m,outer,depth){
-  return Array.from({length:6},(_,i)=>facade(m,
-    [[-4,-.14],[4,-.14],[4,.3],[0,4.55],[-4,.3]],i*60+30,depth,outer-depth+2));
+export function lampVentCuts(m,p,outer,depth){
+  const cuts=[];
+  const pitch=Math.min(5,depth*Math.tan(Math.PI/p.sides)/4);
+  for(let i=0;i<p.sides;i++){
+    for(let j=-2;j<=2;j++){
+      const x=j*pitch,w=pitch*.28;
+      cuts.push(facade(m,[[x-w,-.1],[x+w,-.1],[x+w,5],[x,5+w*1.1],[x-w,5]],
+        i*360/p.sides,depth,outer-depth+2));
+    }
+  }
+  return cuts;
 }
