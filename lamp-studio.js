@@ -8,7 +8,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 export function lampStudio(renderer,scene,camera){
   const room=new RoomEnvironment();
   const pmrem=new THREE.PMREMGenerator(renderer);
-  scene.environment=pmrem.fromScene(room,.06).texture;
+  scene.environment=pmrem.fromScene(room,.036).texture;
   scene.environmentIntensity=.38;
   room.dispose();
   pmrem.dispose();

@@ -45,3 +45,26 @@
 }
 .lamp-wall-grid .suite-btn:focus-visible { outline: 2px solid #ffc06e; outline-offset: -2px; }
 .workshop-cad #settings [hidden] { display: none; }
+
+.lamp-wall-board { position: relative; }
+.lamp-wall-grid { touch-action: none; user-select: none; }
+.lamp-wall-grid .suite-btn[data-cell="template"] {
+  background-color: #23252c;
+  background-image: var(--imported-wall);
+  background-repeat: no-repeat;
+  background-size: calc(100% * var(--wall-columns)) calc(100% * var(--wall-rows));
+  background-position: var(--tile-x) var(--tile-y);
+}
+.lamp-wall-strip-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lamp-wall-strip-overlay i { position: absolute; display: block; background: #ffe3a3; min-width: 1px; min-height: 1px; }
+.lamp-wall-strip-overlay [data-axis="vertical"] {
+  left: var(--position); top: 0; height: 100%; width: var(--thickness); translate: -50% 0;
+}
+.lamp-wall-strip-overlay [data-axis="horizontal"] {
+  top: var(--position); left: 0; width: 100%; height: var(--thickness); translate: 0 -50%;
+}
+.lamp-strip-list > div { margin-block: .55rem; padding: .5rem; border: 1px solid #53432e; border-radius: 8px; }
+.lamp-strip-list select { max-width: 100%; }
+#wall-light-area { display: block; color: #ffda9d; margin-block: .5rem; }
+.lamp-wall-hint { color: #e4d3bc; }
+.lamp-custom-grid [data-brush][aria-pressed="true"] { border-color: #ffbc57; background: #62401e; }

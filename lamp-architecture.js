@@ -1,7 +1,7 @@
 import {crownMesh,customRoofRows} from './lamp-custom-roof.js';
 import {accessoryParts,mountAccessory} from './lamp-accessories.js';
 import {wallDesign} from './lamp-wall-editor.js';
-import {grilleSection} from './lamp-grilles.js';
+import {grilleSection,resolveGrille} from './lamp-grilles.js';
 import {carrier} from './lamp-led.js';
 import {single,tau,rect} from './workshop-solid.js';
 
@@ -30,9 +30,8 @@ function panel(m,p,r,faceIndex=0){
   const blank=m.loft(m.section(rect(2*a,h,0,h/2)),t,[(a+t*slope*.96)/a,1]);
   const openings=[],tracery=[],plates=[];
   const tiers=p.tiers;
-  const pattern=p.screen==='auto'||!p.screen
-    ? ({gothic:'gothic',deco:'deco',pagoda:'shoji',cyber:'cyber',modular:'mashrabiya'}[p.architecture]||'classic')
-    : p.screen;
+  const pattern=resolveGrille(p);
+  let covered=0;
   const manual=p.manualWall?wallDesign(m,p.manualWall,faceIndex,w,h):null;
   const mode=p.grilleMode||'frame';
   const thickness=p.grilleBar??1.6;
@@ -60,6 +59,7 @@ function panel(m,p,r,faceIndex=0){
       if(components.length)design=components.reduce((largest,part)=>part.area()>largest.area()?part:largest);
     }
     if(!design.isEmpty()){
+      covered+=m.intersect(opening,design).area();
       const relief=mode==='relief';
       const face=m.slice(design,relief?depth+.04:mode==='frame'?Math.min(t,depth):depth,relief?-.04:0);
       if(mode==='frame'&&depth>t){
@@ -92,7 +92,7 @@ function panel(m,p,r,faceIndex=0){
   const parts=single(m.combine(solids),'Переплёт',p.body);
   if(plates.length)parts.push(...single(m.slice(m.sectionUnion(plates),1.3,t+(p.architecture==='gothic'?4.9:1.9)),'Щитки',titanium));
   const wall=manual&&m.intersect(manual,m.offset(voids,-.28));
-  return {parts,tracery,mode,wall:wall&&!wall.isEmpty()?m.slice(wall,Math.min(p.grilleDepth??2,2)):null};
+  return {parts,tracery,mode,lightArea:Math.max(0,voids.area()-(wall?wall.area():covered)),wall:wall&&!wall.isEmpty()?m.slice(wall,Math.min(p.grilleDepth??2,2)):null};
 }
 
 // Vertical helical ribbons with open diamond perforations, printed from the lower hoop.
@@ -218,6 +218,7 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const r=clearance+(bio?2.35:3.1);
   const lift=p.feet?6:0;
   const groups=[],view=[],exploded=[];
+  let lightArea=bio?null:0;
   function add(parts,place,offset){
     groups.push(parts);
     for(const part of parts){
@@ -252,7 +253,8 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
     const shared=panel(m,p,clearance);
     const pane=m.box(2*(clearance-2.1)*Math.tan(Math.PI/n)-.4,h-.4,2,0,h/2);
     for(let i=0;i<n;i++){
-      const {parts:face,tracery,mode,wall}=i&&p.manualWall&&!p.manualWall.symmetric?panel(m,p,clearance,i):shared;
+      const {parts:face,tracery,mode,wall,lightArea:area}=i&&p.manualWall&&!p.manualWall.symmetric?panel(m,p,clearance,i):shared;
+      lightArea+=area;
       const angle=i*360/n;
       const place=s=>m.rotate(m.move(m.rotate(s,[90,0,90]),[clearance,0,bottom]),[0,0,angle]);
       const insert=s=>place(m.move(s,[0,0,-2]));
@@ -300,7 +302,7 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const customNote=(p.manualWall?'Ручной рисунок печатайте вместе с матовой панелью, гладкой стороной вниз. ':'')+
     (p.customRoof?'Ярусы разложены отдельно. Шаг увеличивается автоматически при крутом скате, повороте или сдвиге. Соберите ярусы снизу вверх и склейте по плоским торцам. ':'')+
     (p.accessories?.some(item=>item.enabled)?'Обвес печатается отдельно. Примерьте детали в выбранных точках и приклейте плоскими площадками. ':'');
-  return {groups,view,exploded,note:customNote+(p.manualWall?'':grilleNote)+(p.winding!=='base'?'Вклейте четыре стойки на кольцо LED. Для спирали используйте ленту шириной 8 мм с шагом 12 мм. ':'')+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'};
+  return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+(p.winding!=='base'?'Вклейте четыре стойки на кольцо LED. Для спирали используйте ленту шириной 8 мм с шагом 12 мм. ':'')+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'};
 }
 export function lampFootprint(m,p,apothem){
   return p.plinth==='round'?m.disk(apothem/Math.cos(Math.PI/p.sides)):polygon(m,apothem,p.sides);

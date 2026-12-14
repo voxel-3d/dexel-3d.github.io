@@ -342,6 +342,8 @@ function updateMeasurements(){
   group.updateMatrixWorld(true);
   for(const mesh of group.children) if(mesh.visible) bounds.expandByObject(mesh,true);
   model.dimensions=bounds.getSize(new THREE.Vector3()).toArray();
+  const lightArea=$('wall-light-area');
+  if(lightArea)lightArea.textContent=model.lightArea==null?'':'Открытая площадь окон: '+format.format(model.lightArea/100)+' см²';
   const plastics=[...new Set(model.stl.map(part=>part.material||model.params.material))];
   status.textContent=model.dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(model.weight)+' г ('+
     plastics.join(' + ')+(model.massVolume?' · спиральная стенка':'')+')';
@@ -350,6 +352,7 @@ function updateMeasurements(){
 function showError(message){
   status.textContent=message;
   status.setAttribute('data-error','');
+  if($('wall-light-area'))$('wall-light-area').textContent='';
   $('workshop-support').textContent='';
   readouts.forEach(button=>button.disabled=true);
   model=null;
@@ -530,6 +533,7 @@ function description(current){
     const value=current.params[f.id];
     return f.label+' — '+(f.options?.[value]??(f.type==='checkbox'?(value?'да':'нет'):value));
   });
+  if(current.lightArea!=null)values.push('Открытая площадь окон · '+format.format(current.lightArea/100)+' см²');
   if(current.params.manualWall)values.push('Ручной рисунок · '+current.params.manualWall.cols+' × '+current.params.manualWall.rows);
   const accessories=current.params.accessories?.filter(item=>item.enabled);
   if(accessories?.length)values.push('Навесные элементы · '+accessories.length);
@@ -574,7 +578,7 @@ try{
       renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     }
     if(id==='lamp'&&renderer.extensions.has('EXT_color_buffer_float')){
-      const {lampStudio}=await import('./lamp-studio.js');
+      const {lampStudio}=await import('./lamp-studio.js?v=pmrem-18');
       studio=lampStudio(renderer,scene,camera);
     }
     renderer.domElement.setAttribute('aria-label','Предпросмотр модели в 3D');

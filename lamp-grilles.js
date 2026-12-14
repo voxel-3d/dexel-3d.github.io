@@ -12,6 +12,9 @@ export const grilleCatalog={
   }
 };
 
+const styleGrille={gothic:'gothic',deco:'deco',pagoda:'shoji',cyber:'cyber',modular:'mashrabiya'};
+export const resolveGrille=p=>p.screen&&p.screen!=='auto'?p.screen:(styleGrille[p.architecture]||'classic');
+
 export function grillePaths(id,w,h,n,t){
   const paths=[];
   const path=(...pts)=>paths.push(pts);
