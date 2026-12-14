@@ -1,4 +1,5 @@
 export const grilleCatalog={
+  'Пагода BASIC v5':{'pagoda-waves':'Сёдзи и волны сэйгайха','pagoda-grid':'Архитектурный переплёт','pagoda-kumiko':'Кумико · звёзды и ромбы'},
   'Архитектура и классика':{
     gothic:'Готический стрельчатый витраж',deco:'Арт-деко · веер',classic:'Классический переплёт',
     shoji:'Восточная решётка сёдзи',mashrabiya:'Машрабия · звёзды и ромбы'
@@ -31,6 +32,35 @@ export function grillePaths(id,w,h,n,t){
     path([cx+a,base],[cx+a,peak-rise]);
   }
   switch(id){
+    case 'pagoda-waves': {
+      const split=-y+h*.72;
+      const r=9;
+      for(let j=0,b=-y-r;b+r<split+.2;j++,b+=r*.68){
+        for(let a=-x-r+(j%2)*r;a<x+r;a+=r*2){
+          for(const inset of [1,.69,.38])sample(18,f=>[a+r*inset*Math.cos(f*Math.PI),b+r*inset*Math.sin(f*Math.PI)]);
+        }
+        path([-x-pad,b],[x+pad,b]);
+      }
+      for(const a of [-.25,0,.25])path([a*w,split],[a*w,y+pad]);
+      for(const b of [split,(split+y)/2])path([-x-pad,b],[x+pad,b]);
+      break;
+    }
+    case 'pagoda-grid':
+      for(const a of [-.32,-.17,.18,.32])path([a*w,-y-pad],[a*w,y+pad]);
+      for(const f of [.14,.27,.76,.9])path([-x-pad,-y+f*h],[x+pad,-y+f*h]);
+      break;
+    case 'pagoda-kumiko': {
+      const unit=w/Math.max(3,n);
+      for(let row=0,b=-y-unit;b<=y+unit;b+=unit*.75,row++){
+        for(let a=-x-unit+(row%2)*unit/2;a<=x+unit;a+=unit){
+          const radius=unit*.58;
+          const vertices=Array.from({length:6},(_,i)=>[a+radius*Math.cos(i*Math.PI/3),b+radius*Math.sin(i*Math.PI/3)]);
+          path(...vertices,vertices[0]);
+          for(const pt of vertices)path([a,b],pt);
+        }
+      }
+      break;
+    }
     case 'classic':
     case 'shoji': {
       for(let i=1;i<=n;i++){

@@ -130,7 +130,7 @@ function organic(m,p,r){
   return single(body,'Спиральный каркас',p.trim?titanium:p.body);
 }
 
-function crown(m,wasm,p,r){
+export function crown(m,wasm,p,r){
   const n=p.sides,kind=p.roof;
   const pagoda=kind==='pagoda',spire=kind==='spire';
   if(!p.customRoof&&p.architecture==='bio'&&kind==='flat'){

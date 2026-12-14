@@ -24,10 +24,18 @@ const grilleFields=[
 
 export const lampSocketSizes={usb:50,rod:16,strip:36,e27:42,e14:31,candle:38};
 
+const pagodaSpec={architecture:'pagoda',basicPagoda:true,roof:'pagoda',plinth:'facets',profile:'polygon',
+  pattern:'smooth',bottom:100,waist:100,top:100,sides:4,wall:2,socket:'strip',mount:36,winding:'spiral',
+  trim:true,feet:true,wire:true,lattice:true,body:'#242933',accent:'#fff2d6',grilleBar:1.8,grilleDepth:1.8,
+  grilleMode:'overlay',grilleColor:'#242933',grilleDensity:5,brightness:72};
+export const pagodaPresets=[
+  ['Пагода · 263 мм · градиент',{...pagodaSpec,height:175,tiers:2,screen:'pagoda-grid',glowMode:'rgb'}],
+  ['Пагода · 228 мм · янтарь',{...pagodaSpec,height:140,tiers:1,screen:'pagoda-waves',glowMode:'amber'}],
+  ['Пагода · 228 мм · бирюза',{...pagodaSpec,height:140,tiers:1,screen:'pagoda-kumiko',glowMode:'turquoise'}]
+];
+
 export const lampStyles={
-  pagoda:{architecture:'pagoda',roof:'pagoda',plinth:'facets',profile:'polygon',pattern:'rib',
-    height:162,bottom:78,waist:78,top:78,sides:4,relief:1.15,frequency:18,
-    socket:'strip',mount:36,winding:'spiral',glowMode:'amber',body:'#232730',accent:'#fff2d6'},
+  pagoda:pagodaPresets[1][1],
   modular:{winding:'spiral',socket:'strip',mount:36,tiers:2,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
   deco:{architecture:'deco',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'step',height:170,bottom:78,waist:78,top:76,sides:4,relief:3,frequency:16},
   gothic:{architecture:'gothic',roof:'spire',plinth:'facets',profile:'barrel',pattern:'gothic',height:164,bottom:82,waist:86,top:78,frequency:8,relief:6,socket:'e14',mount:31},
@@ -67,11 +75,12 @@ export const flagshipTools={
   },
   lamp:{
     title:'Лампы и ночники 3D',category:'home',
-    presets:[['Спираль E27',{profile:'amphora',pattern:'twist',socket:'e27',mount:42,height:142,waist:78}],
+    presets:[...pagodaPresets,['Спираль E27',{profile:'amphora',pattern:'twist',socket:'e27',mount:42,height:142,waist:78}],
       ['Панели USB',{profile:'polygon',pattern:'modular',socket:'usb',mount:50,height:76,sides:8}],
       ['Волна',{profile:'tulip',pattern:'wave',socket:'usb',mount:50,height:116}]],
     fields:[
       select('architecture','Архитектура корпуса',{modular:'Модульная башня',deco:'Арт-деко',pagoda:'Пагода',gothic:'Готика',bio:'Биоморф',cyber:'Киберпанк'}),
+      check('basicPagoda','Точные узлы BASIC v5',false,p=>p.architecture==='pagoda'&&p.sides===4),
       select('roof','Форма крышки',{terrace:'Ступенчатая',spire:'Скатная',pagoda:'Двухъярусная пагода',flat:'Плоский козырёк'}),
       check('stepped','Ступенчатая крышка',true,p=>!p.customRoof),
       check('customRoof','Настроить геометрию крыши вручную'),

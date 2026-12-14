@@ -53,7 +53,7 @@ export function layout(wasm,builder,p,svg){
   try{
     const {groups,note='',view,exploded,massVolume,lightArea,spacing=6}=builder(m,p,svg,wasm);
     const entries=groups.filter(group=>group.length).map(group=>{
-      const solid=m.keep(m.combine(group.map(part=>part.solid)).simplify(.0015));
+      const solid=m.keep((group.printSolid??m.combine(group.map(part=>part.solid))).simplify(.0015));
       if(solid.isEmpty()||solid.status()!=='NoError') throw new Error('Проверьте размеры: не удалось построить замкнутую деталь.');
       return {group,solid,bounds:solid.boundingBox()};
     });

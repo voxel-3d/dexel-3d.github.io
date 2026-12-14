@@ -1,4 +1,5 @@
-import {lampArchitecture,lampFootprint,lampRegister,lampVentCuts,petalOffset} from './lamp-architecture.js';
+import {basicPagoda} from './lamp-basic-pagoda.js';
+import {crown,lampArchitecture,lampFootprint,lampRegister,lampVentCuts,petalOffset} from './lamp-architecture.js';
 import {single,tau} from './workshop-solid.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -154,6 +155,7 @@ export function vasePlanter(m,p,art,wasm){
 }
 
 export function lamp(m,p,art,wasm){
+  if(p.basicPagoda&&p.architecture==='pagoda'&&p.sides===4)return basicPagoda(m,p,wasm,crown);
   const ratio=p.profile==='polygon'?Math.cos(Math.PI/p.sides):1;
   const bottom=Math.max(p.bottom,(p.mount+2*(p.wall+6))/ratio);
   const params={...p,bottom,floor:0,flatCollar:6,roundDock:true};

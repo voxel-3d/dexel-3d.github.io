@@ -56,6 +56,7 @@ for(const [color,intensity,position] of [
     lamp.castShadow=true;
     lamp.shadow.mapSize.set(1024,1024);
     Object.assign(lamp.shadow.camera,{left:-210,right:210,top:260,bottom:-200,far:1100});
+    lamp.shadow.bias=-.0004;
     lamp.shadow.normalBias=.28;
   }
   scene.add(lamp);
@@ -189,6 +190,7 @@ function markLampStyle(style){
 
 function applyPreset(params,style){
   markLampStyle(style);
+  if(id==='lamp'&&params.architecture&&params.architecture!=='pagoda')$('basicPagoda').checked=false;
   if(fitStand||id==='lamp') fitRequested=true;
   for(const [key,value] of Object.entries(params)){
     const input=$(key);
@@ -364,6 +366,7 @@ function requestBuild(){
   buildNeeded=true;
   readouts.forEach(button=>button.disabled=true);
   const params=Object.fromEntries(fields.map(field=>[field.id,fieldValue(field)]));
+  if(id==='lamp')params.basicPagoda=params.basicPagoda&&params.architecture==='pagoda'&&params.sides===4;
   if(id==='lamp'&&params.winding!=='base'){
     params.socket='strip';
     params.mount=lampSocketSizes.strip;
@@ -419,23 +422,59 @@ async function build(params,version){
     showError(error.message||'Геометрию не удалось построить.');
   }
 }
-const luminousColors={amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#43f6e5',rgb:'#38bfff'};
+const luminousColors={amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#12d6e8',rgb:'#38bfff'};
 const lampLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
 const rimLight=id==='lamp'?new THREE.PointLight('#f75b52',0):null;
+function woodGrain(){
+  const size=128,bytes=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const warp=y+2.6*Math.sin(x/22)+1.2*Math.sin(x/8+y/15);
+    const grain=Math.round(229+11*Math.sin(warp*.64)+7*Math.sin(warp*1.67));
+    const i=4*(y*size+x);
+    bytes.set([grain,grain,grain,255],i);
+  }
+  const map=new THREE.DataTexture(bytes,size,size);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.repeat.set(28,78);
+  map.magFilter=THREE.LinearFilter;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;
+  map.needsUpdate=true;
+  return map;
+}
 if(lampLight){
-  const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#101117',roughness:.94}));
+  const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#442e20',roughness:.68,metalness:.05,map:woodGrain()}));
   bed.receiveShadow=true;
   bed.position.z=-.22;
   scene.fog=new THREE.FogExp2(0x121419,.00058);
   scene.add(bed,lampLight,rimLight);
 }
 const amberTexture=id==='lamp'?new THREE.DataTexture(new Uint8Array([
-  255,210,138,255,255,138,30,255,255,138,30,255,255,210,138,255
+  255,184,77,255,255,140,26,255,255,140,26,255,255,184,77,255
 ]),1,4):null;
-const rainbowTexture=id==='lamp'?new THREE.DataTexture(new Uint8Array([
-  45,181,255,255, 142,71,255,255, 255,67,170,255, 255,177,71,255
-]),1,4):null;
-for(const texture of [rainbowTexture,amberTexture].filter(Boolean)){
+function verticalGlow(stops){
+  const levelCount=128;
+  const bytes=new Uint8Array(levelCount*4);
+  let stop=0;
+  for(let i=0;i<levelCount;i++){
+    const v=i/(levelCount-1);
+    while(stop+1<stops.length-1&&v>stops[stop+1][0])stop++;
+    const [start,a]=stops[stop], [end,b]=stops[stop+1];
+    const blend=(v-start)/(end-start);
+    for(let j=0;j<3;j++){
+      const channel=16-8*j;
+      const low=(a>>channel)&255,high=(b>>channel)&255;
+      bytes[i*4+j]=Math.round(low+(high-low)*blend);
+    }
+    bytes[i*4+3]=255;
+  }
+  return new THREE.DataTexture(bytes,1,levelCount);
+}
+const rainbowTexture=id==='lamp'?verticalGlow([
+  [0,0x18b8ff],[.32,0x3b82f6],[.40,0xd946ef],[.65,0xec4899],[.73,0xff8a1e],[1,0xffc145]
+]):null;
+const cyanTexture=id==='lamp'?verticalGlow([[0,0x00a8cc],[.55,0x12d6e8],[1,0x00a8cc]]):null;
+for(const texture of [rainbowTexture,amberTexture,cyanTexture].filter(Boolean)){
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.minFilter=texture.magFilter=THREE.LinearFilter;
   texture.needsUpdate=true;
@@ -448,7 +487,11 @@ function applyDiffuserGradient(geometry,material,texture){
   const coordinates=new Float32Array(points.count*2);
   for(let i=0;i<points.count;i++){
     coordinates[i*2]=.5;
-    coordinates[i*2+1]=.125+.75*(points.getZ(i)-min.z)/Math.max(1,max.z-min.z);
+    const along=texture===amberTexture&&Math.min(max.x-min.x,max.y-min.y)<8
+      ? (max.x-min.x>max.y-min.y?(points.getX(i)-min.x)/Math.max(1,max.x-min.x):(points.getY(i)-min.y)/Math.max(1,max.y-min.y))
+      : (points.getZ(i)-min.z)/Math.max(1,max.z-min.z);
+    const edge=.5/texture.image.height;
+    coordinates[i*2+1]=edge+(1-2*edge)*along;
   }
   geometry.setAttribute('uv',new THREE.BufferAttribute(coordinates,2));
   material.emissive.set('#ffffff');
@@ -470,16 +513,16 @@ function renderModel(){
     const diffuser=id==='lamp'&&part.glow&&view!=='print';
     const emission=view!=='print'&&part.emission;
     const Material=diffuser?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
+    const satin=part.color==='#a6aeb8';
     const mesh=new THREE.Mesh(geometry,new Material({
-      color:part.color,roughness:diffuser?.45:.58,transparent:diffuser||part.opacity!==undefined,opacity:diffuser?.96:(part.opacity??1),
+      color:part.color,metalness:diffuser?0:satin?.5:id==='lamp'?.18:0,roughness:diffuser?.45:satin?.36:id==='lamp'?.62:.58,transparent:diffuser||part.opacity!==undefined,opacity:diffuser?.92:(part.opacity??1),
       depthWrite:!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
       emissive:emission|| (part.glow?glowColor:'#000000'),emissiveIntensity:emission?lampBrightness*1.7:part.glow?(id==='lamp'?lampBrightness*1.35:.42):0
     }));
     if(diffuser&&lampBrightness){
       mesh.material.color.multiplyScalar(.045);
-      if(['rgb','amber'].includes(model.params.glowMode)){
-        applyDiffuserGradient(geometry,mesh.material,model.params.glowMode==='rgb'?rainbowTexture:amberTexture);
-      }
+      const gradient={rgb:rainbowTexture,amber:amberTexture,turquoise:cyanTexture}[model.params.glowMode];
+      if(gradient)applyDiffuserGradient(geometry,mesh.material,gradient);
     }
     mesh.name=part.name??'';
     mesh.userData.travel=part.travel??0;
