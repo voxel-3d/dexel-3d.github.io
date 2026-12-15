@@ -28,7 +28,7 @@ export const lampSocketSizes={strip:36,usb:50,e27:42,e14:31,candle:38};
 const pagodaSpec={architecture:'pagoda',basicPagoda:true,roof:'pagoda',plinth:'facets',profile:'polygon',
   pattern:'smooth',bottom:84,waist:100,top:100,sides:4,wall:1.4,socket:'strip',mount:36,
   trim:true,feet:true,wire:true,lattice:true,body:'#242933',accent:'#fff2d6',grilleBar:1.2,grilleDepth:1.2,
-  grilleMode:'frame',grilleColor:'#242933',grilleDensity:5,brightness:78,height:119,tiers:3,screen:'auto'};
+  grilleMode:'frame',grilleColor:'#242933',grilleDensity:5,brightness:78,height:137,tiers:3,screen:'auto'};
 export const pagodaPresets=[
   ['Пагода · градиент',{...pagodaSpec,glowMode:'rgb'}],
   ['Пагода · янтарь',{...pagodaSpec,body:'#282629',glowMode:'amber'}],
