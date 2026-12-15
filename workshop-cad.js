@@ -604,13 +604,14 @@ function reliefMap(layer){
   for(let i=0;i<n;i++){
     const [lower,upper]=fujiRelief(layer,i/(n-1));
     for(let j=0;j<n;j++){
-      const dz=Math.max(0,j/(n-1)-lower+.025);
+      const dz=Math.max(0,j/(n-1)-lower);
       const rim=Math.min(1,Math.max(0,(upper-j/(n-1))/.035));
-      const fade=rim*Math.exp(-Math.pow(dz/(layer==='middle'?.12:.153),1.42));
+      const spread=layer==='middle'?.15:.205;
+      const fade=rim*rim*(3-2*rim)*Math.exp(-Math.pow(dz/spread,1.7));
       const k=(j*n+i)*4;
       bytes[k]=255*Math.pow(fade,.58);
-      bytes[k+1]=191*Math.pow(fade,.85);
-      bytes[k+2]=105*Math.pow(fade,1.3);
+      bytes[k+1]=183*Math.pow(fade,.76);
+      bytes[k+2]=95*Math.pow(fade,1.08);
       bytes[k+3]=255;
     }
   }
@@ -632,7 +633,7 @@ function lightSlope(geometry,material,part,params,brightness,color){
   geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   material.emissiveMap=slopeMaps[part.ridge]??=reliefMap(part.ridge);
   material.emissive.set(params.glowMode==='amber'?'#ffffff':color);
-  material.emissiveIntensity=brightness*1.34;
+  material.emissiveIntensity=brightness*1.12;
   material.roughness=.88;
   material.metalness=.05;
 }
@@ -695,8 +696,8 @@ function renderModel(){
       mesh.material.color.multiplyScalar(.045);
       const gradient={rgb:rainbowTexture,amber:amberTexture,turquoise:cyanTexture}[model.params.glowMode];
       if(fuji&&model.params.glowMode==='amber'){
-        mesh.material.emissive.set('#ffdfa6');
-        mesh.material.emissiveIntensity=lampBrightness*1.34;
+        mesh.material.emissive.set('#ffce89');
+        mesh.material.emissiveIntensity=lampBrightness*1.01;
         mesh.material.roughness=.92;
       }else if(fan&&model.params.glowMode==='amber')lightFan(geometry,mesh.material,part.glowOrigin,model.params);
       else if(gradient)applyDiffuserGradient(geometry,mesh.material,gradient);
@@ -726,10 +727,10 @@ function renderModel(){
     floorGlow.visible=(fan||(fuji&&feet))&&lampBrightness>0&&view==='assembly';
     if(fan||fuji){
       lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
-      floorGlow.scale.set(bottom*(fuji?1.18:1.55),fuji?Math.max(145,bottom*.46):bottom*.76,1);
-      floorGlow.position.set(0,fuji?-22:-bottom*.097,-.14);
-      floorGlow.material.opacity=Math.min(1,lampBrightness*(fuji?.77:.92));
-      floorGlow.material.color.set(model.params.glowMode==='amber'?'#ffffff':glowColor);
+      floorGlow.scale.set(bottom*(fuji?1.24:1.55),fuji?Math.max(145,bottom*.54):bottom*.76,1);
+      floorGlow.position.set(0,fuji?-30:-bottom*.097,-.14);
+      floorGlow.material.opacity=Math.min(1,lampBrightness*(fuji?.84:.92));
+      floorGlow.material.color.set(model.params.glowMode==='amber'?(fuji?'#ffdaac':'#ffffff'):glowColor);
     }
     platePicker.closest('label').hidden=view!=='print';
     lampPartPicker.closest('label').hidden=view!=='print';
@@ -872,7 +873,7 @@ try{
       renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     }
     if(id==='lamp'&&renderer.extensions.has('EXT_color_buffer_float')){
-      const {lampStudio}=await import('./lamp-studio.js?v=pmrem-18');
+      const {lampStudio}=await import('./lamp-studio.js?v=msaa-1');
       studio=lampStudio(renderer,scene,camera);
     }
     renderer.domElement.setAttribute('aria-label','Предпросмотр модели в 3D');

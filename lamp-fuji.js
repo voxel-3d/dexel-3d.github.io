@@ -1,3 +1,4 @@
+import {needsJoint} from './lamp-plates.js';
 import {single} from './workshop-solid.js';
 import {lineRoute} from './lamp-routing.js';
 
@@ -65,16 +66,24 @@ export function fujiLamp(m,p){
       return [left,socket].map(s=>m.slice(s,34,-1));
     });
   }
-  const plinthKeys=keys(true),panelKeys=keys(false,true);
+  let plinthKeys,panelKeys;
   function split(solid,name,color,pose,shift,base=false,appearance={}){
-    const [[a,b],[c,d]]=base?plinthKeys:panelKeys;
-    const thirds=[m.intersect(solid,a),m.intersect(m.subtract(solid,b),c),m.subtract(solid,d)];
-    thirds.forEach((piece,i)=>{
-      const label=name+' · '+sections[i];
+    // Keep an intact sheet whenever the shared packer can lay it flat
+    // or diagonally. Only oversized sheets need the keyed modules.
+    let pieces=[solid];
+    if(needsJoint(solid)){
+      const [[a,b],[c,d]]=base?(plinthKeys??=keys(true)):(panelKeys??=keys(false,true));
+      pieces=[m.intersect(solid,a),m.intersect(m.subtract(solid,b),c),m.subtract(solid,d)];
+    }
+    // Remove coincident end faces at closed optical seams in assembly
+    // only. Keep the actual socket clearance and the separate print meshes.
+    if(!base) view.push({solid:pose(m.combine(pieces)),name,color,...appearance});
+    pieces.forEach((piece,i)=>{
+      const label=pieces.length===1?name:name+' · '+sections[i];
       groups.push(single(piece,label,color));
       const mounted={solid:pose(piece),name:label,color,...appearance};
-      view.push(mounted);
-      exploded.push({...mounted,solid:m.move(mounted.solid,[(i-1)*25,...shift])});
+      if(base) view.push(mounted);
+      exploded.push({...mounted,solid:m.move(mounted.solid,[(i-(pieces.length-1)/2)*25,...shift])});
     });
   }
 
@@ -95,14 +104,26 @@ export function fujiLamp(m,p){
   // Follow each foreground ridge with a narrow illuminated slit. Leave
   // solid webs at the three module boundaries so no islands detach.
   const spans=[[0,.29],[.29,.80],[.80,1]];
-  function slit(f){
-    const band=m.section([...stations.map(t=>[X(t),h*f(t)]),
-      ...stations.map(t=>[X(t),h*f(t)+Math.min(3,h*.032)]).reverse()]);
-    return m.intersect(band,m.sectionUnion(spans.map(([a,b])=>
-      m.round(w*(b-a)-4,h+4,0,X((a+b)/2),h/2))));
+  function slit(f,divided){
+    // Ease the aperture into each structural web without thinning the
+    // web itself. Unsplit masks need no interruption at the module lines.
+    const runs=divided?spans:[[0,1]];
+    return m.sectionUnion(runs.map(([a,b])=>{
+      const start=a+2/w,end=b-2/w;
+      const samples=[start,...stations.filter(t=>t>start&&t<end),end];
+      const edges=samples.map(t=>{
+        const u=Math.min(1,w*Math.min(t-start,end-t)/6);
+        const width=.85+(Math.min(3,h*.032)-.85)*u*u*(3-2*u);
+        return [X(t),h*f(t),width];
+      });
+      return m.section([...edges.map(([x,z])=>[x,z]),
+        ...edges.reverse().map(([x,z,width])=>[x,z+width])]);
+    }));
   }
   const hills=contour(distant);
-  const low=m.intersect(slit(near),m.inner(hills,1.3)),high=slit(distant);
+  const divided=needsJoint(m.slice(body,3));
+  const low=m.intersect(slit(near,divided),m.inner(hills,1.3));
+  const high=slit(distant,divided);
   const apertures=m.intersect(m.sectionUnion([low,high]),m.inner(body,2.4));
   panel(contour(near),-19,'Ближние холмы',[-45,14]);
   panel(m.subtract(hills,low),-16,
@@ -158,5 +179,5 @@ export function fujiLamp(m,p){
     view.push({solid,name,color:p.body});
     exploded.push({solid:m.move(solid,[side*25,0,-23]),name,color:p.body});
   }
-  return {groups,view,exploded,led,note:'Печатайте панели плашмя. Состыкуйте три секции моста и каждого хребта по шипам с зазором 0,2 мм. Проклейте швы кожуха изнутри и оклейте заднюю стенку белой матовой светоотражающей плёнкой до вершины. Уложите ленту, вставьте кожух, матовый рассеиватель под кромку, склон и оба ряда холмов.'+(exit?' Выведите провод назад и приклейте крышку канала.':'')};
+  return {groups,view,exploded,led,note:'Печатайте панели плашмя. '+(plinthKeys||panelKeys?'Состыкуйте разрезанные детали по шипам с зазором 0,2 мм. ':'')+'Проклейте швы кожуха изнутри и оклейте заднюю стенку белой матовой светоотражающей плёнкой до вершины. Уложите ленту, вставьте кожух, матовый рассеиватель под кромку, склон и оба ряда холмов.'+(exit?' Выведите провод назад и приклейте крышку канала.':'')};
 }
