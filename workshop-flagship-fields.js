@@ -110,7 +110,7 @@ export const flagshipTools={
       check('feet','Ножки с нижней подсветкой',true),
       select('glowMode','Режим свечения',{amber:'Тёплый янтарь',sunset:'Мягкий закат / градиент',neutral:'Тёплый белый 3000K',rgb:'Градиент RGB',turquoise:'Бирюза',off:'Выключено (дневной свет)'}),
       {...number('brightness','Яркость свечения, %',72,0,100,1,p=>p.glowMode!=='off'),type:'range'},
-      select('socket','Посадка под источник света',{strip:'LED-лента в основании',usb:'Плоский USB-модуль',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
+      select('socket','Посадка под источник света',{strip:'LED-лента',usb:'Плоский USB-модуль',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
       number('mount','Диаметр посадки, мм',50,10,105,.5,p=>p.socket!=='strip'),
       check('wire','Вырез под провод',true),profile(),surface(),number('height','Высота корпуса, мм',146,45,230,1,p=>p.architecture!=='tsuki'),
       number('bottom','Ширина корпуса, мм',90,48,210),number('waist','Диаметр талии, мм',105,35,215),

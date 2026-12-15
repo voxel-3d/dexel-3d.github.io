@@ -1,8 +1,24 @@
 import {rect,single} from './workshop-solid.js';
 import {grilleSection} from './lamp-grilles.js';
-import {lineRoute} from './lamp-routing.js';
 
-// All panels are built face down in XY. Only the assembly transforms tilt
+// Distance along the developed cylinder fixes both the winding angle
+// and the spacing. Choose a ready-made length in 50 mm increments.
+function winding(radius,start,end,exit,port){
+  const rise=end-start,circumference=2*Math.PI*radius;
+  const length=50*Math.floor(Math.hypot(rise,rise*circumference/11.5)/50);
+  const turns=Math.sqrt(length**2-rise**2)/circumference;
+  const pitch=rise/turns,count=Math.ceil(turns*96);
+  const points=Array.from({length:count+1},(_,i)=>{
+    const a=2*Math.PI*turns*i/count;
+    return [-radius*Math.sin(a),radius*Math.cos(a),start+rise*i/count];
+  });
+  const cable=exit?[points[0],[0,port,start-2],[0,port,exit[2]],exit]:null;
+  return {points,cable,exit,helix:{radius,pitch,turns,length},
+    location:'Лента 8–10 мм, длина '+length+' мм. Намотайте с тыльной стороны вверх диодами наружу, без резки и пайки. '+
+      'Число витков — '+turns.toFixed(2)+', шаг '+pitch.toFixed(1)+' мм, радиус стойки 13 мм'};
+}
+
+// Window and roof panels are built face down in XY. Only the assembly transforms tilt
 // the four identical roof leaves; the print meshes retain a flat underside.
 export function tieredPagoda(m,p){
   const groups=[],view=[],exploded=[];
@@ -32,19 +48,19 @@ export function tieredPagoda(m,p){
     add(m.slice(p.wire&&i===2&&!p.feet?m.subtract(side,outlet):side,skin),'Опора цоколя '+(i+1),
       face(i,radius-skin,0),-12,i,14);
   }
-  const stripLength=w*.76,port=-stripLength/2-3;
-  const slots=[-1,1].map(s=>m.slice(m.round(w*.52,3,1,0,s*w*.31),2,-.2));
-  if(p.wire)slots.push(m.move(m.cylinder(2.25,2,-.2),[port,0,0]));
+  const spindle=13,bore=spindle-skin,port=17.5,base=foot+skin;
+  const tube=(r,h)=>m.subtract(m.cylinder(r,h),m.cylinder(r-skin,h+2,-1));
+  const slots=[-1,1].map(s=>m.slice(m.round(3,w*.52,1,s*Math.max(16,w*.31),0),2,-.2));
+  if(p.wire)slots.push(m.move(m.cylinder(2.25,2,-.2),[0,port,0]));
   const deck=m.clipped(m.slice(square(radius+1),skin),slots);
   const lip=m.slice(ring(radius-.6,1.2),1.25,skin-.05);
-  const rails=[-1,1].map(s=>m.box(stripLength,1,1.3,0,s*6,skin-.1));
-  add(m.combine([deck,lip,...rails]),'Основание · прямой канал LED',raise(foot),0);
-  const led=lineRoute(stripLength,0,foot+skin,p.wire?[0,radius,p.feet?foot*.46:foot-2.25]:null,
-    'одним куском до '+Math.floor(stripLength)+' мм без резки и пайки. Свет проходит через открытые ярусы');
-  if(p.wire)led.cable=[led.points[0],[port,0,foot+skin],[port,0,led.exit[2]],led.exit];
+  const socket=m.move(tube(bore-.2,4.1),[0,0,skin-.1]);
+  add(m.combine([deck,lip,socket]),'Основание · посадка стойки LED',raise(foot),0);
 
-  let z=foot+skin,lightArea=0;
-  const half=i=>w*.5*Math.pow(.81,i);
+  let z=base,lightArea=0,top;
+  // Leave room to slide the tiers over an already wrapped spindle.
+  const clearance=16.5;
+  const half=i=>Math.max(clearance+skin+glass,w*.5*Math.pow(.81,i));
   for(let i=0;i<n;i++){
     const r=half(i),last=i===n-1,h=Math.max(14,p.height*(i?1:2.08)/(n+1.08));
     const label='Ярус '+(i+1)+' · ',lift=10+i*48;
@@ -79,13 +95,15 @@ export function tieredPagoda(m,p){
         false,{lintel:{side,r,top:z+h,edge}});
     }
     z+=h;
+    if(last)top=z-1;
     const outer=Math.min(122,w*.855*Math.pow(.903,i));
     const inner=last?w*.098:half(i+1);
     const run=outer-inner;
     const pitch=Math.min(last?.44:.345,h*.52/(outer-r));
     const theta=Math.atan(pitch),cos=Math.cos(theta),length=run/cos;
     // Sloping seat under the eaves; central hole stays open to the next tier.
-    const land=Math.min(4,r*.2),scale=(r-land)/r;
+    // Limit the ledge height below the upper ring on nearly equal tiers.
+    const land=Math.min(4,r*.2,r-clearance-1,r-inner+.45/pitch),scale=(r-land)/r;
     const ledge=m.combine([m.slice(ring(r,land+1),skin),
       m.subtract(m.loft(square(r),land*pitch,[scale,scale],skin),
         m.slice(square(r-land-1),land*pitch+1,skin-.1))]);
@@ -122,10 +140,20 @@ export function tieredPagoda(m,p){
       add(roof,label+'скат '+(side+1),face(side,outer,low,theta*180/Math.PI),lift+17,side,19,false,{eave:{side,r,outer}});
     }
     z=low+stop;
-    add(m.slice(last?square(inner+2):ring(inner+2,Math.min(inner-1,6)),skin),
+    add(m.slice(last?square(inner+2):ring(inner+2,Math.min(inner+2-clearance,6)),skin),
       label+'верхний пояс',raise(z),lift+28);
     z+=skin;
   }
+  // Print upright. Tall custom bodies use a flush butt joint with
+  // an internal locating sleeve, keeping the winding surface continuous.
+  const count=Math.ceil((top-base)/230),span=(top-base)/count;
+  for(let i=0;i<count;i++){
+    const at=base+i*span;
+    add(tube(spindle,span),'Стойка LED · '+(i+1),raise(at),5+24*i);
+    if(i)add(tube(bore-.2,16),'Муфта LED · '+i,raise(at-8),17+24*(i-1));
+  }
+  const exit=p.wire?[0,radius,p.feet?foot*.46:foot-2.25]:null;
+  const led=winding(spindle+.6,base+6,top-6,exit,port);
   const lift=n*48;
   for(let i=0;i<4;i++){
     const r=w*[.112,.089,.08,.07][i],height=w*(i?.032:.063);
@@ -144,5 +172,5 @@ export function tieredPagoda(m,p){
     m.loft(square(neck),w*.156,[.54,.54],w*.014)]);
   add(finial,'Шпиль · конус',raise(z),lift+34);
   add(m.loft(square(w*.034),w*.046,[.08,.08]),'Шпиль · пик',raise(z+w*.17),lift+40);
-  return {groups,view,exploded,lightArea,led,note:'Склейте боковины цоколя. '+(p.wire?'Выведите провод через задний вырез. ':'')+'Окна вклейте за переплётом. Скаты печатайте рёбрами вверх, склейте по диагональным кромкам и посадите на наклонные пояса. Собирайте снизу вверх.'};
+  return {groups,view,exploded,lightArea,led,note:'Склейте боковины цоколя. '+(p.wire?'Выведите провод через задний вырез. ':'')+(count>1?'Склейте секции стойки на внутренней муфте. ':'')+'Вклейте стойку на кольцо основания и намотайте ленту до установки ярусов. Окна вклейте за переплётом. Скаты печатайте рёбрами вверх, склейте по диагональным кромкам и посадите на наклонные пояса. Собирайте снизу вверх.'};
 }

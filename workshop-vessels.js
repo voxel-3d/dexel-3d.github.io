@@ -1,4 +1,4 @@
-import {tieredPagoda} from './lamp-tiered.js';
+import {tieredPagoda} from './lamp-tiered.js?v=coil1';
 import {lineRoute,straightTrack} from './lamp-routing.js';
 import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js';
 import {basicPagoda} from './lamp-basic-pagoda.js';
