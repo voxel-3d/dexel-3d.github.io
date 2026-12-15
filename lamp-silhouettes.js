@@ -38,15 +38,15 @@ function shoji(s){
 
 function noren(s){
   const {m,w,h,rail,depth}=s;
-  const beam=Math.max(rail*2,h*.063);
+  const beam=1.2;
   const leg=Math.max(rail*2.7,w*.075);
   const x=(w-leg)/2;
   for(const side of [-1,1]){
     s.panel(m.round(leg,h+3,.6,side*x,(h-3)/2),s.frameDepth,'Стойка рамы',s.p.body,0);
     s.slot(leg,side*x,0,s.frameDepth);
     const sideDepth=depth*.35;
-    s.part(m.box(sideDepth,h,leg,0,h/2),'Боковина рамы',s.p.body,
-      solid=>m.move(m.rotate(solid,[90,0,90]),[side*x-leg/2,s.frameDepth+sideDepth/2,s.deck]),
+    s.part(m.box(sideDepth,h,1.2,0,h/2),'Боковина рамы',s.p.body,
+      solid=>m.move(m.rotate(solid,[90,0,90]),[side*x-.6,s.frameDepth+sideDepth/2,s.deck]),
       false,[side*15,10,12]);
   }
   const roofDepth=depth*.89;
@@ -63,7 +63,7 @@ function noren(s){
       [center+width/2-1.6,top-height],[center-width/2+1.6,top-height+height*.035]]);
     const inset=Math.min(rail*.55,width*.1);
     const border=m.subtract(outline,m.inner(outline,inset));
-    s.panel(border,2,'Кромка полотна '+(i+1),s.p.body,-s.wall);
+    s.panel(border,1.2,'Кромка полотна '+(i+1),s.p.body,-1.2);
     s.panel(outline,s.wall,'Рассеиватель · полотно '+(i+1),s.p.accent,0,true);
   });
 }
@@ -105,7 +105,7 @@ function tsuki(s){
   const bezel=m.subtract(m.disk(discR+.7,moonX,moonZ),m.disk(discR-1,moonX,moonZ));
   s.panel(rim,s.frameDepth,'Дуга полумесяца',s.p.body,0);
   s.panel(m.disk(discR,moonX,moonZ),s.wall,'Рассеиватель · лунный диск',s.p.accent,s.frameDepth,true);
-  s.panel(bezel,1.5,'Обод диска',s.p.body,s.frameDepth+s.wall);
+  s.panel(bezel,1.2,'Обод диска',s.p.body,s.frameDepth+s.wall);
   s.slot(r*.96,0,0,s.frameDepth);
 }
 
@@ -136,7 +136,7 @@ function origami(s){
     const outline=m.inner(section,.4);
     const transform=[...x,0,...y,0,...normal,0,origin[0],origin[1],origin[2]+s.deck,1];
     const place=solid=>m.keep(solid.transform(transform));
-    s.part(m.slice(outline,glow?s.wall:2.4),name,glow?s.p.accent:s.p.body,place,glow,
+    s.part(m.slice(outline,glow?s.wall:1.2),name,glow?s.p.accent:s.p.body,place,glow,
       [normal[0]*22,normal[1]*22,9+normal[2]*18]);
   }
   for(let i=0;i<sides;i++){
@@ -146,7 +146,7 @@ function origami(s){
     face([belt[i],belt[j],crown[j]],i%2===0,'Верхняя грань '+(i*2+1));
     face([belt[i],crown[j],crown[i]],i%2===1,'Верхняя грань '+(i*2+2));
   }
-  s.part(m.slice(m.section(crown.map(([x,y])=>[x,y])),2),'Верхняя крышка',s.p.body,
+  s.part(m.slice(m.section(crown.map(([x,y])=>[x,y])),1.2),'Верхняя крышка',s.p.body,
     solid=>m.move(solid,[0,0,s.deck+h]),false,[0,0,35]);
 }
 
@@ -165,8 +165,8 @@ export function silhouetteLamp(m,p){
   const groups=[],view=[],exploded=[],slots=[];
   const w=p.bottom,h=p.height,wall=p.wall;
   const depth=p.architecture==='origami'?Math.max(45,w*.66):Math.min(72,Math.max(44,w*.31));
-  const lift=p.feet?5:0,deck=lift+7;
-  const frameDepth=3,rail=Math.max(1.45,w*.024);
+  const lift=p.feet?5:0,baseHeight=lift?4.6:7,deck=lift+baseHeight;
+  const frameDepth=1.2,rail=Math.max(1.45,w*.024);
   function part(solid,name,color,place,glow=false,offset=[0,0,0]){
     const printable=single(solid,name,color);
     const mounted={...printable[0],solid:place(solid),glow};
@@ -179,7 +179,7 @@ export function silhouetteLamp(m,p){
       [0,Math.sign(y|| (glow?1:-1))*(11+Math.abs(y)),glow?30:14]);
   }
   function slotShape(section){
-    slots.push(m.slice(section,3.55,3.5));
+    slots.push(m.slice(section,3.5,baseHeight-3.4));
   }
   function slot(width,x,y,thickness){
     slotShape(m.round(width+.45,thickness+.45,0,x,y+thickness/2));
@@ -204,8 +204,8 @@ export function silhouetteLamp(m,p){
   const base=m.round(w+12,baseDepth,3);
   const y=folded?Math.max(0,depth*.30-13):-11;
   const length=folded?w*.34:p.architecture==='noren'?w*.68:w-8;
-  const track=straightTrack(m,length,y,7);
-  const exit=p.wire?[0,baseDepth/2,lift+1.5]:null;
+  const track=straightTrack(m,length,y,baseHeight);
+  const exit=p.wire?[0,baseDepth/2,lift?lift/2:1.5]:null;
   const led=lineRoute(length,y,deck-1.2,exit,'вдоль плоского канала в основании');
   // A through port lets the cable pass below all panel seats. The
   // underside groove has a self-supporting pitched roof.
@@ -214,15 +214,34 @@ export function silhouetteLamp(m,p){
     const run=baseDepth/2-y;
     const port=m.move(m.cylinder(2.25,8,-.5),[0,y,0]);
     const roof=m.profile([[-2,-.2],[2,-.2],[2,3],[0,5],[-2,3]],run+1);
-    cuts.push(port,m.move(m.rotate(roof,[0,0,90]),[0,y+run/2,0]));
-    led.cable=[[0,y,deck-1.2],[0,y,lift+1.5],exit];
+    cuts.push(port);
+    if(!lift)cuts.push(m.move(m.rotate(roof,[0,0,90]),[0,y+run/2,0]));
+    led.cable=[[0,y,deck-1.2],[0,y,lift?lift/2:1.5],exit];
   }
-  const plinth=m.clipped(m.slice(base,7),cuts);
+  // Recess the unused rear field from above, leaving the panel seat,
+  // a perimeter flange and a 1.2 mm floor. Keep the cable spine intact.
+  if(!folded){
+    const start=p.architecture==='bamboo'?depth*.18+4:6;
+    const span=baseDepth/2-start-1.5;
+    for(const side of [-1,1]){
+      cuts.push(m.slice(m.round(w/2-2,span,1,side*(w/4+5),start+span/2),baseHeight,1.2));
+    }
+  }
+  if(folded){
+    // Leave the hexagonal seat and the LED channel on full-height lands.
+    const inset=depth*.30+5;
+    for(const side of [-1,1]){
+      const span=baseDepth/2-inset-1.5;
+      cuts.push(m.slice(m.round(w-4,span,1,0,side*(inset+span/2)),baseHeight,1.2));
+      cuts.push(m.slice(m.round(w*.20,2*inset-2,1,side*w*.4,0),baseHeight,1.2));
+    }
+  }
+  const plinth=m.clipped(m.slice(base,baseHeight),cuts);
   part(plinth,'Основание',p.body,solid=>m.move(solid,[0,0,lift]));
   groups.at(-1)[0].seamOffset=-12;
   groups.unshift(groups.pop());
   if(needsJoint(plinth)){
-    panel(m.round(18,7,.6,-10,-3.5),1.2,'Накладка стыка основания',p.body,-baseDepth/2-1.2);
+    panel(m.round(18,baseHeight,.6,-10,-baseHeight/2),1.2,'Накладка стыка основания',p.body,-baseDepth/2-1.2);
   }
   if(lift)for(const side of [-1,1]){
     part(m.slice(m.round(10,Math.min(depth*.77,baseDepth-3),1.8),lift),'Опора основания',p.body,

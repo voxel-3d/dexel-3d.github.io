@@ -23,7 +23,7 @@ function facade(m,points,angle,depth,thickness){
 // Facades print on their backs, including all tracery and the splayed corner joints.
 function panel(m,p,r,faceIndex=0){
   const slope=Math.tan(Math.PI/p.sides);
-  const a=r*slope-.12,h=p.height,t=3.1;
+  const a=r*slope-.12,h=p.height,t=1.2;
   const rail=Math.min(a*.28,p.architecture==='cyber'?10:p.architecture==='gothic'?7:5.5);
   const w=a-rail;
   const blank=m.loft(m.section(rect(2*a,h,0,h/2)),t,[(a+t*slope*.96)/a,1]);
@@ -72,7 +72,7 @@ function panel(m,p,r,faceIndex=0){
   const solids=mode==='frame'?[frame,...tracery]:[frame];
   for(const s of [-1,1]){
     const x=s*(w+rail*.5);
-    solids.push(m.slice(m.round(rail*.84,h-8,.05,x,h/2),p.architecture==='gothic'?5:2,t-.1));
+    solids.push(m.slice(m.round(rail*.84,h-8,.05,x,h/2),1.3,t-.1));
     if(!p.trim)continue;
     for(let i=0;i<=tiers;i++){
       const length=Math.min(h/tiers*.36,p.architecture==='cyber'?32:15);
@@ -89,7 +89,7 @@ function panel(m,p,r,faceIndex=0){
     }
   }
   const parts=single(m.combine(solids),'Переплёт',p.body);
-  if(plates.length)parts.push(...single(m.slice(m.sectionUnion(plates),1.3,t+(p.architecture==='gothic'?4.9:1.9)),'Щитки',titanium));
+  if(plates.length)parts.push(...single(m.slice(m.sectionUnion(plates),1.1,t+1.2),'Щитки',titanium));
   const wall=manual&&m.intersect(manual,m.offset(voids,-.28));
   return {parts,tracery,mode,lightArea:Math.max(0,voids.area()-(wall?wall.area():covered)),wall:wall&&!wall.isEmpty()?m.slice(wall,Math.min(p.grilleDepth??2,2)):null};
 }
@@ -102,7 +102,7 @@ export function petalOffset(p,z){
 
 function organic(m,p,r){
   const n=p.sides,h=p.height;
-  const band=m.subtract(m.disk(r+2),m.disk(r));
+  const band=m.subtract(m.disk(r+1.2),m.disk(r));
   const hoop=m.slice(band,2);
   const turn=Math.min(85,24*h/r);
   const sectors=[];
@@ -134,7 +134,7 @@ export function crown(m,wasm,p,r){
   const pagoda=kind==='pagoda',spire=kind==='spire';
   if(!p.customRoof&&p.architecture==='bio'&&kind==='flat'){
     const ring=m.subtract(m.disk(r+2),m.disk(r+.25));
-    const top=m.combine([m.cylinder(r+2,1.8),m.cylinder(r+2,2,1.8,r-.1)]);
+    const top=m.combine([m.cylinder(r+2,1.2),m.slice(m.subtract(m.disk(r+2),m.disk(r+.8)),1.4,1.18)]);
     return {roof:single(m.slice(ring,3.8),'Корона',p.body),top,z:3.8};
   }
   const rim=r+3;
@@ -157,21 +157,21 @@ export function crown(m,wasm,p,r){
       for(let j=1;j<=10;j++){
         const f=j/10;
         const span=b-run*f;
-        rows.push([z+run*(f+.48*f*f),span,span-3]);
+        rows.push([z+run*(f+.48*f*f),span,span-1.6]);
       }
       z+=run*1.48;
       b-=run;
     }else{
       z+=run*(spire?1.85:1.16);
       b-=run;
-      rows.push([z,b,Math.max(1,b-3)]);
+      rows.push([z,b,Math.max(1,b-1.6)]);
     }
     z+=pagoda?7:4;
-    rows.push([z,b,Math.max(1,b-3)]);
+    rows.push([z,b,Math.max(1,b-1.6)]);
     if(pagoda&&i===0){
       b+=5;
       z+=6;
-      rows.push([z,b,b-3]);
+      rows.push([z,b,b-1.6]);
     }
   }
   const slots=[],fins=[];
@@ -214,7 +214,7 @@ export function crown(m,wasm,p,r){
 
 export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const n=p.sides,h=p.height,bio=p.architecture==='bio';
-  const r=clearance+(bio?2.35:3.1);
+  const r=clearance+(bio?2.35:1.2);
   const lift=p.feet?6:0;
   const groups=[],view=[],exploded=[];
   let lightArea=bio?null:0;
@@ -240,18 +240,18 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
     add(organic(m,p,clearance),raise(bottom),[-r*1.4,0,26]);
   }else{
     const shared=panel(m,p,clearance);
-    const pane=m.box(2*(clearance-2.1)*Math.tan(Math.PI/n)-.4,h-.4,2,0,h/2);
+    const pane=m.box(2*(clearance-p.wall-.1)*Math.tan(Math.PI/n)-.4,h-.4,p.wall,0,h/2);
     for(let i=0;i<n;i++){
       const {parts:face,tracery,mode,wall,lightArea:area}=i&&p.manualWall&&!p.manualWall.symmetric?panel(m,p,clearance,i):shared;
       lightArea+=area;
       const angle=i*360/n;
       const place=s=>m.rotate(m.move(m.rotate(s,[90,0,90]),[clearance,0,bottom]),[0,0,angle]);
-      const insert=s=>place(m.move(s,[0,0,-2]));
+      const insert=s=>place(m.move(s,[0,0,-p.wall]));
       const diffuser=mode==='relief'&&tracery.length
-        ? m.combine([pane,...tracery.map(s=>m.move(s,[0,0,2]))])
+        ? m.combine([pane,...tracery.map(s=>m.move(s,[0,0,p.wall]))])
         : pane;
       const layers=[{solid:diffuser,name:'Матовая панель',color:p.accent,glow:true}];
-      if(wall)layers.push(...single(m.move(wall,[0,0,2]),'Ручной рисунок стены',p.body));
+      if(wall)layers.push(...single(m.move(wall,[0,0,p.wall]),'Ручной рисунок стены',p.body));
       add(layers,insert,
         [r*.37*Math.cos(i*tau/n),r*.37*Math.sin(i*tau/n),18]);
       add(face,place,[r*.78*Math.cos(i*tau/n),r*.78*Math.sin(i*tau/n),24]);
@@ -271,7 +271,7 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const topBounds=top.boundingBox();
   const anchors={
     bottom,cap,roofRadius:r+3,roofTop:cap+z+topBounds.max[2],roofX:(topBounds.min[0]+topBounds.max[0])/2,
-    baseTop:bottom,baseRadius:r+(p.trim?5:3),face:bio?r:clearance+3.1+(p.lattice&&!p.manualWall&&p.screen!=='clean'?Math.max(0,(p.grilleDepth??2)-3.1):0)
+    baseTop:bottom,baseRadius:r+(p.trim?5:3),face:bio?r:clearance+1.2+(p.lattice&&!p.manualWall&&p.screen!=='clean'?Math.max(0,(p.grilleDepth??2)-1.2):0)
   };
   const surfaces=view.slice();
   for(const item of p.accessories||[]){

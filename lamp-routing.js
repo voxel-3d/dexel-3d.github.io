@@ -7,8 +7,3 @@ export function straightTrack(m,length,y,top){
 export function lineRoute(length,y,z,exit,location){
   return {points:[[-length/2,y,z],[length/2,y,z]],exit,location};
 }
-
-export function squareRoute(radius,z,exit){
-  const points=[[-radius,radius],[-radius,-radius],[radius,-radius],[radius,radius],[-radius,radius]];
-  return {points:points.map(([x,y])=>[x,y,z]),exit,location:'по четырём сторонам посадочной плиты, соедините отрезки на углах проводами'};
-}

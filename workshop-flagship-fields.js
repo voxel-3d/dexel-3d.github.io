@@ -17,8 +17,8 @@ const grilleFields=[
   {...select('screen','Узор окна',grilleOptions,hasWindow),groups:grilleCatalog},
   select('grilleMode','Исполнение решётки',{frame:'Единая деталь с рамкой',overlay:'Отдельная накладка',relief:'Рельеф на рассеивателе'},hasGrille),
   number('grilleDensity','Плотность / повторы',4,2,8,1,hasGrille),
-  number('grilleBar','Толщина перемычек, мм',1.6,1.2,4,.1,hasGrille),
-  number('grilleDepth','Высота рельефа, мм',2,.6,4,.1,hasGrille),
+  number('grilleBar','Толщина перемычек, мм',1.2,1.2,4,.1,hasGrille),
+  number('grilleDepth','Высота рельефа, мм',1.2,.6,4,.1,hasGrille),
   number('grilleCorner','Радиус скругления, мм',.25,0,.6,.05,hasGrille),
   {id:'grilleColor',type:'color',label:'Цвет накладки',value:'#d4af37',when:p=>hasGrille(p)&&p.grilleMode==='overlay'}
 ];
@@ -26,25 +26,25 @@ const grilleFields=[
 export const lampSocketSizes={strip:36,usb:50,e27:42,e14:31,candle:38};
 
 const pagodaSpec={architecture:'pagoda',basicPagoda:true,roof:'pagoda',plinth:'facets',profile:'polygon',
-  pattern:'smooth',bottom:100,waist:100,top:100,sides:4,wall:2,socket:'strip',mount:36,
-  trim:true,feet:true,wire:true,lattice:true,body:'#242933',accent:'#fff2d6',grilleBar:1.8,grilleDepth:1.8,
-  grilleMode:'overlay',grilleColor:'#242933',grilleDensity:5,brightness:72};
+  pattern:'smooth',bottom:84,waist:100,top:100,sides:4,wall:1.4,socket:'strip',mount:36,
+  trim:true,feet:true,wire:true,lattice:true,body:'#242933',accent:'#fff2d6',grilleBar:1.2,grilleDepth:1.2,
+  grilleMode:'frame',grilleColor:'#242933',grilleDensity:5,brightness:78,height:119,tiers:3,screen:'auto'};
 export const pagodaPresets=[
-  ['Пагода · градиент',{...pagodaSpec,height:175,tiers:2,screen:'pagoda-grid',glowMode:'rgb'}],
-  ['Пагода · янтарь',{...pagodaSpec,height:140,tiers:1,screen:'pagoda-waves',glowMode:'amber'}],
-  ['Пагода · бирюза',{...pagodaSpec,height:140,tiers:1,screen:'pagoda-kumiko',glowMode:'turquoise'}]
+  ['Пагода · градиент',{...pagodaSpec,glowMode:'rgb'}],
+  ['Пагода · янтарь',{...pagodaSpec,body:'#282629',glowMode:'amber'}],
+  ['Пагода · бирюза',{...pagodaSpec,glowMode:'turquoise'}]
 ];
 
 export const lampStyles={
   pagoda:pagodaPresets[1][1],
   modular:{socket:'strip',mount:36,tiers:2,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
-  deco:{architecture:'deco',height:125,bottom:196,brightness:82,glowMode:'amber',wall:2,body:'#22252a',accent:'#ffe6bd'},
-  shoji:{architecture:'shoji',height:105,bottom:191,wall:2},
-  noren:{architecture:'noren',height:137,bottom:157,wall:2,body:'#512728'},
-  fuji:{architecture:'fuji',height:80,bottom:360,wall:2,body:'#28272a',accent:'#ffe6bd',glowMode:'amber',brightness:82},
-  origami:{architecture:'origami',height:111,bottom:177,wall:2},
-  bamboo:{architecture:'bamboo',height:185,bottom:106,wall:2,body:'#3d4c32'},
-  tsuki:{architecture:'tsuki',bottom:153,wall:2},
+  deco:{architecture:'deco',height:125,bottom:196,brightness:82,glowMode:'amber',wall:1.4,body:'#22252a',accent:'#ffe6bd'},
+  shoji:{architecture:'shoji',height:105,bottom:191,wall:1.4},
+  noren:{architecture:'noren',height:137,bottom:157,wall:1.4,body:'#512728'},
+  fuji:{architecture:'fuji',height:80,bottom:360,wall:1.4,body:'#28272a',accent:'#ffe6bd',glowMode:'amber',brightness:82},
+  origami:{architecture:'origami',height:111,bottom:177,wall:1.4},
+  bamboo:{architecture:'bamboo',height:185,bottom:106,wall:1.4,body:'#3d4c32'},
+  tsuki:{architecture:'tsuki',bottom:153,wall:1.4},
   gothic:{architecture:'gothic',roof:'spire',plinth:'facets',profile:'barrel',pattern:'gothic',height:164,bottom:82,waist:86,top:78,frequency:8,relief:6,socket:'e14',mount:31},
   bio:{architecture:'bio',roof:'flat',plinth:'round',profile:'cylinder',pattern:'twist',tiers:2,height:152,bottom:78,waist:78,top:78,frequency:30,relief:1.3},
   cyber:{socket:'strip',mount:36,tiers:2,architecture:'cyber',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:174,bottom:78,waist:78,top:80,sides:4,frequency:16,relief:6,seed:1931}
@@ -94,8 +94,8 @@ export const flagshipTools={
       ['Волна',{architecture:'bio',profile:'tulip',pattern:'wave',socket:'usb',mount:50,height:116}]],
     fields:lampFields([
       select('architecture','Архитектура корпуса',{...silhouetteNames,pagoda:'Пагода',modular:'Модульная башня',gothic:'Готика',bio:'Биоморф',cyber:'Киберпанк'}),
-      check('basicPagoda','Точные узлы BASIC v5',false,p=>p.architecture==='pagoda'&&p.sides===4),
-      select('roof','Форма крышки',{terrace:'Ступенчатая',spire:'Скатная',pagoda:'Двухъярусная пагода',flat:'Плоский козырёк'}),
+      check('basicPagoda','Квадратная пагода',false,p=>p.architecture==='pagoda'&&p.sides===4),
+      select('roof','Форма крышки',{terrace:'Ступенчатая',spire:'Скатная',pagoda:'Ярусная пагода',flat:'Плоский козырёк'}),
       check('stepped','Ступенчатая крышка',true,p=>!p.customRoof),
       check('customRoof','Настроить геометрию крыши вручную'),
       number('roofLevels','Ярусы крыши',2,1,5,1,p=>p.customRoof),
@@ -110,11 +110,11 @@ export const flagshipTools={
       check('feet','Ножки с нижней подсветкой',true),
       select('glowMode','Режим свечения',{amber:'Тёплый янтарь',sunset:'Мягкий закат / градиент',neutral:'Тёплый белый 3000K',rgb:'Градиент RGB',turquoise:'Бирюза',off:'Выключено (дневной свет)'}),
       {...number('brightness','Яркость свечения, %',72,0,100,1,p=>p.glowMode!=='off'),type:'range'},
-      select('socket','Посадка под источник света',{strip:'LED-лента по периметру',usb:'Плоский USB-модуль',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
+      select('socket','Посадка под источник света',{strip:'LED-лента в основании',usb:'Плоский USB-модуль',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
       number('mount','Диаметр посадки, мм',50,10,105,.5,p=>p.socket!=='strip'),
       check('wire','Вырез под провод',true),profile(),surface(),number('height','Высота корпуса, мм',146,45,230,1,p=>p.architecture!=='tsuki'),
       number('bottom','Ширина корпуса, мм',90,48,210),number('waist','Диаметр талии, мм',105,35,215),
-      number('top','Диаметр верха, мм',92,36,220),number('wall','Стенка рассеивателя, мм',1.6,.8,2.8,.1),
+      number('top','Диаметр верха, мм',92,36,220),number('wall','Стенка рассеивателя, мм',1.4,.8,2.8,.1),
       number('sides','Грани каркаса, шт.',6,4,8,2),
       number('frequency','Повторы узора',14,4,36,1,p=>p.pattern!=='smooth'),
       number('relief','Глубина узора, мм',2.4,0,7,.1,p=>p.pattern!=='smooth'),

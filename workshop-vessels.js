@@ -1,7 +1,8 @@
+import {tieredPagoda} from './lamp-tiered.js';
 import {lineRoute,straightTrack} from './lamp-routing.js';
 import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js';
 import {basicPagoda} from './lamp-basic-pagoda.js';
-import {crown,lampArchitecture,lampFootprint,lampRegister,lampVentCuts,petalOffset} from './lamp-architecture.js';
+import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset} from './lamp-architecture.js';
 import {single,tau} from './workshop-solid.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -158,7 +159,11 @@ export function vasePlanter(m,p,art,wasm){
 
 export function lamp(m,p,art,wasm){
   if(isSilhouette(p))return silhouetteLamp(m,p);
-  if(p.basicPagoda&&p.architecture==='pagoda'&&p.sides===4)return basicPagoda(m,p,wasm,crown);
+  if(p.basicPagoda&&p.architecture==='pagoda'&&p.sides===4){
+    if(p.socket==='strip'&&p.roof==='pagoda'&&!p.customRoof&&!p.manualWall&&
+      !p.accessories?.some(item=>item.enabled)&&p.grilleMode==='frame')return tieredPagoda(m,p);
+    return basicPagoda(m,p,wasm,crown);
+  }
   const ratio=p.profile==='polygon'?Math.cos(Math.PI/p.sides):1;
   const bottom=Math.max(p.bottom,p.socket==='strip'?54:p.mount+60,(p.mount+2*(p.wall+6))/ratio);
   const params={...p,bottom,floor:0,flatCollar:6,roundDock:true};
@@ -169,11 +174,11 @@ export function lamp(m,p,art,wasm){
   const shell=lampShade(m,wasm,params,shadeRings);
   const r=rings.radii[0][0],fit=.25;
   const socketRadius=p.mount/2;
-  const floor=9.5, collar=5.8, keyDepth=1.35, keyHeight=1.55;
+  const floor=p.feet?3.2:9.5, collar=5.8, keyDepth=1.35, keyHeight=1.55;
   const inner=r-p.wall-fit;
   const maxShade=Math.max(...rings.radii.map(ring=>Math.max(...ring)));
   const clearance=Math.max(maxShade+1.1,r+3.1)+(p.architecture==='bio'?0:2.3);
-  const outerRadius=clearance+(p.architecture==='bio'?2.35:3.1);
+  const outerRadius=clearance+(p.architecture==='bio'?2.35:1.2);
   const plinth=outerRadius+(p.trim?5:3);
   const lower=lampFootprint(m,p,plinth+2.4);
   const upper=lampFootprint(m,p,plinth);
@@ -183,10 +188,9 @@ export function lamp(m,p,art,wasm){
   const receiver=m.subtract(m.disk(inner),m.disk(inner-3.1));
   const socketLand=m.subtract(m.disk(socketRadius+2.35),m.disk(socketRadius+.25));
   const insideGuide=p.socket==='strip'?receiver:m.sectionUnion([receiver,socketLand]);
-  const deck=m.combine([m.slice(lower,1.82),m.loft(lower,2.55,Array(2).fill(plinth/(plinth+2.4)),1.8),
-    m.slice(upper,floor-4.3,4.3),register,
+  const deck=m.combine([m.slice(lower,1.22),m.slice(upper,floor-1.2,1.2),register,
     m.slice(outerGuide,collar+.05,floor-.05),m.slice(insideGuide,collar+.05,floor-.05)]);
-  const feet=p.feet?lampVentCuts(m,p,(plinth+3)/Math.cos(Math.PI/p.sides),r+3):[];
+
   const through=['e27','e14'].includes(p.socket);
   const trackY=Math.max(inner-13,p.socket==='strip'?0:socketRadius+9);
   const length=2*Math.sqrt((inner-3.5)**2-(trackY+5.25)**2);
@@ -215,12 +219,12 @@ export function lamp(m,p,art,wasm){
   const notch=m.profile([[-2,-.14],[2,-.14],[2,3],[0,5],[-2,3]],run);
   const outlet=p.wire?m.move(m.rotate(notch,[0,0,90]),[0,trackY+run/2,0]):null;
   const cablePort=p.wire?m.move(m.cylinder(2.25,floor+.15,-.1),[0,trackY,0]):null;
-  const base=m.clipped(deck,[recess,...(cablePort?[cablePort]:[]),...slots,...feet,...(outlet?[outlet]:[])]);
+  const base=m.clipped(deck,[recess,...(cablePort?[cablePort]:[]),...slots,...(outlet&&!p.feet?[outlet]:[])]);
   const lifted=m.move(m.rotate(shade,[0,0,21]),[0,0,floor]);
   const result=lampArchitecture(m,wasm,p,clearance,shade,lifted,base,floor);
   const lift=p.feet?6:0;
-  const led=lineRoute(length,trackY,lift+floor-1.2,p.wire?[0,rear,lift+1.5]:null,'внутри основания вдоль хорды');
-  if(p.wire)led.cable=[[0,trackY,lift+floor-1.2],[0,trackY,lift+1.5],led.exit];
+  const led=lineRoute(length,trackY,lift+floor-1.2,p.wire?[0,rear,lift?lift/2:1.5]:null,'внутри основания вдоль хорды');
+  if(p.wire)led.cable=[[0,trackY,lift+floor-1.2],[0,trackY,lift?lift/2:1.5],led.exit];
   return {...result,led};
 }
 

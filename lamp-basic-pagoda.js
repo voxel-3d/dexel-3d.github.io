@@ -1,4 +1,4 @@
-import {squareRoute,trackWidth} from './lamp-routing.js';
+import {lineRoute,trackWidth} from './lamp-routing.js';
 import {rect,single} from './workshop-solid.js';
 import {basicRoof} from './lamp-basic-roof.js';
 import {wallDesign} from './lamp-wall-editor.js';
@@ -35,10 +35,9 @@ function baseParts(m,p,k,d,add){
   const deck=m.slice(shoulder,3);
   const recess=m.cylinder(p.mount*.5+.3,3.2,-.1);
   const radius=Math.max(6,49.5*k-13);
-  const ledTrack=m.subtract(m.section(rect(2*radius+trackWidth,2*radius+trackWidth)),
-    m.section(rect(2*radius-trackWidth,2*radius-trackWidth)));
+  const ledTrack=m.section(rect(2*radius,trackWidth,0,radius));
   const ledSeat=m.slice(ledTrack,1.1,2);
-  const wireCuts=p.wire?[m.move(m.cylinder(2.25,3.2,-.1),[0,radius,0])]:[];
+  const wireCuts=p.wire?[m.move(m.cylinder(2.25,3.2,-.1),[-radius-3,radius,0])]:[];
   for(let side=0;side<4;side++){
     for(const i of [-1,1]){
       const oval=m.round(25*k,2.4,.8,i*17*k,51*k);
@@ -149,8 +148,8 @@ export function basicPagoda(m,p,wasm,customCrown){
   }
   baseParts(m,p,k,foot,add);
   const radius=Math.max(6,49.5*k-13);
-  const led=squareRoute(radius,base-1,p.wire?[0,61*k,foot+1.5]:null);
-  if(p.wire)led.cable=[[0,radius,base-1],[0,radius,foot+1.5],led.exit];
+  const led=lineRoute(2*radius,radius,base-1,p.wire?[0,61*k,foot+1.5]:null,'по прямой без пайки и разрезов');
+  if(p.wire)led.cable=[led.points[0],[-radius-3,radius,base-1],[-radius-3,radius,foot+1.5],led.exit];
   const lightArea=walls(m,p,k,base,add);
   let topHeight,topX=0;
   if(p.customRoof||p.roof!=='pagoda'){

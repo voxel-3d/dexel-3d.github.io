@@ -344,10 +344,13 @@ function resize(){
 
 function setView(side){
   const printing=$('workshop-view')?.value==='print';
+  camera.fov=model?.params.architecture==='pagoda'?25:42;
+  camera.updateProjectionMatrix();
   const fan=id==='lamp'&&model?.params.architecture==='deco';
   let direction=id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
   if(fan)direction=$('workshop-view').value==='exploded'?[1.1,-1,.7]:[.63,-1.85,.32];
   if(model?.params.architecture==='fuji')direction=$('workshop-view').value==='exploded'?[.68,-1,.78]:[.32,-1.7,.26];
+  if(model?.params.architecture==='pagoda')direction=$('workshop-view').value==='exploded'?[1,-1.45,.85]:[.86,-1.75,.15];
   if(plateControls){
     controls.enabled=!printing;
     plateControls.enabled=printing;
@@ -670,6 +673,7 @@ function renderModel(){
   const lampBrightness=id==='lamp'&&view!=='print'&&view!=='led'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
   const fan=id==='lamp'&&model.params.architecture==='deco';
   const fuji=model.params.architecture==='fuji';
+  const pagoda=model.params.architecture==='pagoda';
   const glowColor=luminousColors[model.params.glowMode]??'#ffaf51';
   clearMeshes();
   for(const part of parts){
@@ -695,7 +699,20 @@ function renderModel(){
     if(diffuser&&lampBrightness){
       mesh.material.color.multiplyScalar(.045);
       const gradient={rgb:rainbowTexture,amber:amberTexture,turquoise:cyanTexture}[model.params.glowMode];
-      if(fuji&&model.params.glowMode==='amber'){
+      if(pagoda&&model.params.glowMode==='amber'){
+        geometry.computeBoundingBox();
+        const {min,max}=geometry.boundingBox;
+        const pos=geometry.attributes.position,uv=new Float32Array(pos.count*2);
+        const axis=max.x-min.x>max.y-min.y?'x':'y';
+        for(let i=0;i<pos.count;i++){
+          uv[2*i]=((axis==='x'?pos.getX(i):pos.getY(i))-min[axis])/(max[axis]-min[axis]);
+          uv[2*i+1]=(pos.getZ(i)-min.z)/(max.z-min.z);
+        }
+        geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+        mesh.material.emissiveMap=creamMap;
+        mesh.material.emissive.set('#ffca87');
+        mesh.material.emissiveIntensity=lampBrightness*1.35;
+      }else if(fuji&&model.params.glowMode==='amber'){
         mesh.material.emissive.set('#ffce89');
         mesh.material.emissiveIntensity=lampBrightness*1.01;
         mesh.material.roughness=.92;
@@ -724,11 +741,11 @@ function renderModel(){
     rimLight.intensity=lampLight.intensity*.78;
     spillLight.color.set(glowColor);
     spillLight.intensity=lampBrightness*(feet?1500:700);
-    floorGlow.visible=(fan||(fuji&&feet))&&lampBrightness>0&&view==='assembly';
-    if(fan||fuji){
+    floorGlow.visible=(fan||((fuji||pagoda)&&feet))&&lampBrightness>0&&view==='assembly';
+    if(fan||fuji||pagoda){
       lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
-      floorGlow.scale.set(bottom*(fuji?1.24:1.55),fuji?Math.max(145,bottom*.54):bottom*.76,1);
-      floorGlow.position.set(0,fuji?-30:-bottom*.097,-.14);
+      floorGlow.scale.set(bottom*(pagoda?2.45:fuji?1.24:1.55),pagoda?bottom*2.35:fuji?Math.max(145,bottom*.54):bottom*.76,1);
+      floorGlow.position.set(0,pagoda?-bottom*.2:fuji?-30:-bottom*.097,-.14);
       floorGlow.material.opacity=Math.min(1,lampBrightness*(fuji?.84:.92));
       floorGlow.material.color.set(model.params.glowMode==='amber'?(fuji?'#ffdaac':'#ffffff'):glowColor);
     }

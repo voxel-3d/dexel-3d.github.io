@@ -36,7 +36,7 @@ export function fujiRelief(layer,x){
 
 export function fujiLamp(m,p){
   const w=p.bottom,h=p.height,foot=p.feet?5.5:0;
-  const thickness=8.6,deck=foot+thickness,halfDepth=23;
+  const thickness=6.4,deck=foot+thickness,halfDepth=23;
   const groups=[],view=[],exploded=[];
   const X=t=>w*(t-.5);
   const contour=f=>m.section([[-w/2,-5],...stations.map(t=>[X(t),h*f(t)]),[w/2,-5]]);
@@ -93,13 +93,13 @@ export function fujiLamp(m,p){
   const cuts=[m.box(length,channel,recess+.2,0,0,floor)];
   // Stack the masks directly against the opal sheet. Only the closed
   // cavity behind that sheet communicates with the strip.
-  const face=-10,back=12,skin=2;
-  for(const [y,width] of [[-19,9+p.wall],[back,skin]]){
+  const face=-10,back=12,skin=1.2;
+  for(const [y,width] of [[face-3*skin,3*skin+p.wall],[back,skin]]){
     cuts.push(m.box(w+.4,width+.4,5.4,0,y+width/2,thickness-5.2));
   }
   const stand=y=>s=>m.move(m.rotate(s,[90,0,0]),[0,y,deck]);
   const panel=(shape,y,name,shift,appearance={})=>{
-    split(m.slice(shape,3),name,p.body,stand(y+3),shift,false,appearance);
+    split(m.slice(shape,skin),name,p.body,stand(y+skin),shift,false,appearance);
   };
   // Follow each foreground ridge with a narrow illuminated slit. Leave
   // solid webs at the three module boundaries so no islands detach.
@@ -121,20 +121,20 @@ export function fujiLamp(m,p){
     }));
   }
   const hills=contour(distant);
-  const divided=needsJoint(m.slice(body,3));
+  const divided=needsJoint(m.slice(body,skin));
   const low=m.intersect(slit(near,divided),m.inner(hills,1.3));
   const high=slit(distant,divided);
   const apertures=m.intersect(m.sectionUnion([low,high]),m.inner(body,2.4));
-  panel(contour(near),-19,'Ближние холмы',[-45,14]);
-  panel(m.subtract(hills,low),-16,
+  panel(contour(near),face-3*skin,'Ближние холмы',[-45,14]);
+  panel(m.subtract(hills,low),face-2*skin,
     'Дальние холмы',[-23,35],{ridge:'middle',deck});
-  panel(m.subtract(body,m.sectionUnion([window,apertures])),-13,
+  panel(m.subtract(body,m.sectionUnion([window,apertures])),face-skin,
     'Склон Фудзи',[0,55],{ridge:'summit',deck});
 
   // Print the opaque back flat, with the continuous top and side return
   // growing upwards. The diffuser nests under the return with 0.2 mm play.
   const above=m.round(w+2,h+2,0,0,h/2+1);
-  const rim=m.intersect(above,m.subtract(body,m.inner(body,1.6)));
+  const rim=m.intersect(above,m.subtract(body,m.inner(body,1.2)));
   const cover=m.combine([m.slice(body,skin),m.slice(rim,back-face+.1,skin-.1)]);
   const glass=m.subtract(body,m.offset(rim,.2));
   split(m.slice(glass,p.wall),'Матовый рассеиватель',p.accent,stand(face+p.wall),
@@ -161,7 +161,7 @@ export function fujiLamp(m,p){
     exploded.push({solid:m.move(lid,[-36,0,deck+18]),name,color:p.body});
   }
 
-  for(const z of [3.1,5.6]){
+  for(const z of [2,4.4]){
     cuts.push(m.profile([[-halfDepth-.2,z-.85],[-halfDepth+.65,z],[-halfDepth-.2,z+.85]],w-13));
   }
   if(foot){

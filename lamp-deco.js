@@ -40,7 +40,7 @@ export function decoLamp(m,p){
   const groups=[],view=[],exploded=[];
   const w=p.bottom,h=p.height,depth=Math.max(44,w*.19);
   const rise=p.feet?Math.max(11,w*.076):6;
-  const deck=rise+4,groove=p.wall+.3,front=groove/2+4;
+  const deck=rise+4,groove=p.wall+.3,front=groove/2+1.2;
   const rim=Math.max(2.05,w*.0115);
   const {outline,cells,radius,postX,postHeight,crown}=fanSections(m,w,h);
 
@@ -62,18 +62,18 @@ export function decoLamp(m,p){
   const rebate=m.sectionUnion([tab,m.subtract(outline,holes(1.25))]);
   const shell=m.subtract(outline,m.inner(outline,1.2));
   const spacer=m.combine([m.slice(rebate,groove),m.slice(shell,12.05,groove-.05)]);
-  add(m.slice(frame,4),'Лицевая решётка',p.body,stand(-groove/2),[0,-32,23]);
+  add(m.slice(frame,1.2),'Лицевая решётка',p.body,stand(-groove/2),[0,-32,23]);
   const rear=groove/2+12;
-  // A single straight run crosses the cover joints. A recessed bed and
+  // A single straight run crosses the cover joints. A flat backing and
   // two raised lips provide a 12 x 5 mm passage, open towards the glass.
-  const trackZ=8.6,channel=12,depthCut=1.4;
+  const trackZ=8.6,channel=12;
   const trackLength=w-10,length=trackLength-6,cableX=trackLength/2-3;
   const ledStart=-trackLength/2;
-  const coverCuts=[m.box(trackLength,channel,depthCut+.2,0,trackZ,3-depthCut)];
+  const coverCuts=[];
   if(p.wire)coverCuts.push(m.move(m.cylinder(2.25,4,-.5),[cableX,trackZ,0]));
-  const lips=[-1,1].map(side=>m.box(trackLength,1.15,3.7,0,trackZ+side*(channel+1.15)/2,2.9));
-  const cover=m.clipped(m.combine([m.slice(outline,3),...lips]),coverCuts);
-  add(cover,'Задняя крышка с каналом LED',p.body,stand(rear+3),[0,55,23]);
+  const lips=[-1,1].map(side=>m.box(trackLength,1.15,5.1,0,trackZ+side*(channel+1.15)/2,1.1));
+  const cover=m.clipped(m.combine([m.slice(outline,1.2),...lips]),coverCuts);
+  add(cover,'Задняя крышка с каналом LED',p.body,stand(rear+1.2),[0,55,23]);
   add(spacer,'Дистанционная рамка с пазами',p.body,
     solid=>m.move(m.rotate(m.rotate(solid,[90,0,0]),[0,0,180]),[0,-groove/2,deck]),[0,24,23]);
   cells.forEach((cell,i)=>{
@@ -108,9 +108,15 @@ export function decoLamp(m,p){
   const top=m.round(width,depth,3);
   const slot=m.section(rect(w+.45,front*2+.45));
   const cuts=[m.slice(slot,2.2,1.95)];
-  if(p.wire)cuts.push(m.box(4.6,depth/2,3.2,cableX,depth/4+rear+3,1));
+  if(p.wire)cuts.push(m.box(4.6,depth/2,3.2,cableX,depth/4+rear+1.2,1));
   for(const side of [-1,1]){
     cuts.push(m.slice(m.round(w*.7,2.8,1.3,0,side*(front+3)),4.4,-.2));
+  }
+  // Preserve the channel, socket and edge flange; thin the unused ledges.
+  const inset=front+5;
+  for(const side of [-1,1]){
+    const span=depth/2-inset-1.6;
+    cuts.push(m.slice(m.round(w-24,span,1,0,side*(inset+span/2)),3,1.2));
   }
   add(m.clipped(m.slice(top,4),cuts),'Верхняя плита с пазом',p.body,raise(rise),[0,0,0]);
   const belt=m.subtract(m.round(width+3,depth+3,4.5),m.offset(top,.12));
@@ -149,21 +155,21 @@ export function decoLamp(m,p){
   const fascia=m.sectionUnion([upper,lower,arch,...braces(Math.max(1.9,Math.min(3.2,w*.016)))]);
   for(const side of [-1,1]){
     const y=side*(depth/2-2.5);
-    add(m.slice(fascia,2.5),'Арочный фасад цоколя',p.body,stand(y+1.25,2),[0,side*21,-14]);
+    add(m.slice(fascia,1.2),'Арочный фасад цоколя',p.body,stand(y+.6,2),[0,side*21,-14]);
   }
-  add(m.slice(trim,1),'Бронзовые распорки',brass,stand(-depth/2+1.25,2),[0,-38,-14]);
+  add(m.slice(trim,1),'Бронзовые распорки',brass,stand(-depth/2+1.9,2),[0,-38,-14]);
   groups.at(-1)[0].seamOffset=-10;
   if(needsJoint(beltSolid)){
     const clasp=m.round(20,2.5,.35,0,rise+2.75);
     add(m.slice(clasp,1),'Накладка стыка пояса',brass,stand(-depth/2-1.5,0),[0,-45,-6]);
   }
-  const led=lineRoute(length,rear+depthCut,deck+trackZ,p.wire?[cableX,depth/2+1.5,deck-1.5]:null,
+  const led=lineRoute(length,rear,deck+trackZ,p.wire?[cableX,depth/2+1.5,deck-1.5]:null,
     'на задней крышке одним куском до '+length+' мм без резки и пайки. Начните справа у выхода провода');
-  led.points=[[ledStart+length,rear+depthCut,deck+trackZ],[ledStart,rear+depthCut,deck+trackZ]];
+  led.points=[[ledStart+length,rear,deck+trackZ],[ledStart,rear,deck+trackZ]];
   led.vertical=true;
   led.width=channel;
   led.depth=5;
-  if(p.wire)led.cable=[led.points[0],[cableX,rear+depthCut,deck+trackZ],
+  if(p.wire)led.cable=[led.points[0],[cableX,rear,deck+trackZ],
     [cableX,rear+5,deck+trackZ],[cableX,rear+5,deck-1.5],led.exit];
   return {groups,view,exploded,led,note:'Печатайте рамки и вставки плашмя. Уложите семь рассеивателей в пазовую рамку, закройте её с двух сторон. Приклейте кант, стойки и солнце. Установите веер в паз плиты.'};
 }
