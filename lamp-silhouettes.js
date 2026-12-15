@@ -1,3 +1,4 @@
+import {decoLamp} from './lamp-deco.js';
 import {single} from './workshop-solid.js';
 
 export const silhouetteNames={
@@ -11,25 +12,6 @@ function bar(m,a,b,width){
   const length=Math.hypot(u-x,v-z);
   const dx=(v-z)*width/(2*length),dz=(x-u)*width/(2*length);
   return m.section([[x+dx,z+dz],[u+dx,v+dz],[u-dx,v-dz],[x-dx,z-dz]]);
-}
-
-function fan(s){
-  const {m,w,h}=s;
-  const crowns=[.47,.69,.87,1,.87,.69,.47];
-  const half=w/14;
-  const points=[[-w/2,-3],[w/2,-3]];
-  for(let i=crowns.length-1;i>=0;i--){
-    const crown=crowns[i]*h,rise=Math.min(.13*h,1.35*half);
-    const center=(i-3)*half*2;
-    for(let step=0;step<=12;step++){
-      const angle=Math.PI*step/12;
-      points.push([center+half*Math.cos(angle),crown-rise+rise*Math.sin(angle)]);
-    }
-  }
-  const outline=m.section(points);
-  const hub=m.disk(w*.112,0,-1);
-  const ribs=crowns.slice(0,-1).map((_,i)=>bar(m,[0,-6],[(i-2.5)*half*2,h*1.1],s.rail*.62));
-  s.screen(outline,'Веер',0,m.sectionUnion([hub,...ribs]),true);
 }
 
 function shoji(s){
@@ -176,7 +158,7 @@ function origami(s){
     solid=>m.move(solid,[0,0,s.deck+h]),false,[0,0,35]);
 }
 
-const builders={deco:fan,shoji,noren,fuji,origami,bamboo,tsuki};
+const builders={shoji,noren,fuji,origami,bamboo,tsuki};
 const assemblyNotes={
   noren:'Приклейте боковины к основанию и перекладине. Приклейте верхние кромки полотен под перекладиной.',
   origami:'Соедините грани по рёбрам изнутри и приклейте нижние грани к основанию. Верхняя крышка закрывает сборку.',
@@ -184,10 +166,10 @@ const assemblyNotes={
   fuji:'Вклейте слои в пазы от высокого заднего контура к низкому переднему хребту.',
   tsuki:'Вклейте дугу в паз, приложите диск с тыльной стороны и закрепите его ободом.',
   bamboo:'Приклейте рассеиватели за световыми щелями и установите пластины в пазы.',
-  deco:'Приклейте матовый рассеиватель за веерной решёткой и вклейте сборку в паз.'
 };
 
 export function silhouetteLamp(m,p){
+  if(p.architecture==='deco')return decoLamp(m,p);
   const groups=[],view=[],exploded=[],slots=[];
   const w=p.bottom,h=p.height,wall=p.wall;
   const depth=p.architecture==='origami'?Math.max(45,w*.66):Math.min(68,Math.max(30,w*.31));

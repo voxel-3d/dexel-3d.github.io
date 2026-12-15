@@ -302,7 +302,7 @@ function fieldValue(field){
 }
 
 function drawScene(){
-  if(studio&&lampLight.intensity>0) studio.render();
+  if(studio&&(lampLight.intensity>0||floorGlow.visible)) studio.render();
   else if(renderer) renderer.render(scene,camera);
 }
 const requestDraw=renderWhileVisible(drawScene);
@@ -328,9 +328,18 @@ function resize(){
 
 function setView(side){
   const printing=$('workshop-view')?.value==='print';
-  const direction=side==='back'?[0,-.05,-1]:side==='front'?[0,-.05,1]:
-    printing?[.42,-.50,1.43]:id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
+  const fan=id==='lamp'&&model?.params.architecture==='deco';
+  let direction=id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
+  if(fan)direction=$('workshop-view').value==='exploded'?[1.1,-1,.7]:[.52,-1.7,.35];
+  if(printing)direction=fan?(camera.aspect>1.3?[1,0,4]:[0,-1,4]):[.42,-.50,1.43];
+  if(side==='back')direction=[0,-.05,-1];
+  if(side==='front')direction=[0,-.05,1];
   fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,id==='lamp'?.78:.6);
+  if(fan){
+    // Separate the warm reflection and the tabletop on low-precision depth buffers.
+    camera.near=2;
+    camera.updateProjectionMatrix();
+  }
   requestDraw();
 }
 
@@ -438,6 +447,41 @@ const luminousColors={amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoi
 const lampLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
 const rimLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
 const spillLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
+function radialMap(stops){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  const gradient=ctx.createRadialGradient(128,128,0,128,128,128);
+  for(const [offset,color] of stops)gradient.addColorStop(offset,color);
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,256,256);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  return texture;
+}
+
+const creamMap=id==='lamp'?radialMap([[0,'#ffe6bd'],[.32,'#ffe6bd'],[1,'#f5b96b']]):null;
+const floorGlow=id==='lamp'?new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+  new THREE.MeshBasicMaterial({
+    map:radialMap([[0,'#ffd899'],[.46,'#ffb96499'],[1,'#ff9b4200']]),
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
+  })):null;
+
+function lightFan(geometry,material,origin,params){
+  const points=geometry.attributes.position;
+  const uv=new Float32Array(points.count*2);
+  for(let i=0;i<points.count;i++){
+    uv[2*i]=.5+points.getX(i)/(params.bottom*1.12);
+    uv[2*i+1]=.5+(points.getZ(i)-origin)/(params.height*2.15);
+  }
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  material.emissive.set(0xffffff);
+  material.emissiveMap=creamMap;
+  material.roughness=.85;
+  material.emissiveIntensity*=.89;
+}
+
 function woodGrain(){
   const size=128,bytes=new Uint8Array(size*size*4);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -460,7 +504,8 @@ if(lampLight){
   bed.receiveShadow=true;
   bed.position.z=-.22;
   scene.fog=new THREE.FogExp2(0x121419,.00058);
-  scene.add(bed,lampLight,rimLight,spillLight);
+  floorGlow.visible=false;
+  scene.add(bed,lampLight,rimLight,spillLight,floorGlow);
 }
 const amberTexture=id==='lamp'?new THREE.DataTexture(new Uint8Array([
   255,184,77,255,255,140,26,255,255,140,26,255,255,184,77,255
@@ -519,6 +564,7 @@ function renderModel(){
   const parts=printPart?[centerPrintPart(printPart)]:(view==='exploded'?model.exploded:
     view==='assembly'?model.view:null)||model.parts;
   const lampBrightness=id==='lamp'&&view!=='print'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
+  const fan=id==='lamp'&&model.params.architecture==='deco';
   const glowColor=luminousColors[model.params.glowMode]??'#ffaf51';
   clearMeshes();
   for(const part of parts){
@@ -534,10 +580,15 @@ function renderModel(){
       depthWrite:!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
       emissive:emission|| (part.glow?glowColor:'#000000'),emissiveIntensity:emission?lampBrightness*1.7:part.glow?(id==='lamp'?lampBrightness*1.35:.42):0
     }));
+    if(fan&&['#b88b4a','#c99b56'].includes(part.color)){
+      mesh.material.metalness=.65;
+      mesh.material.roughness=.35;
+    }
     if(diffuser&&lampBrightness){
       mesh.material.color.multiplyScalar(.045);
       const gradient={rgb:rainbowTexture,amber:amberTexture,turquoise:cyanTexture}[model.params.glowMode];
-      if(gradient)applyDiffuserGradient(geometry,mesh.material,gradient);
+      if(fan&&model.params.glowMode==='amber')lightFan(geometry,mesh.material,part.glowOrigin,model.params);
+      else if(gradient)applyDiffuserGradient(geometry,mesh.material,gradient);
     }
     mesh.name=part.name??'';
     mesh.userData.travel=part.travel??0;
@@ -560,6 +611,14 @@ function renderModel(){
     rimLight.intensity=lampLight.intensity*.78;
     spillLight.color.set(glowColor);
     spillLight.intensity=lampBrightness*(feet?1500:700);
+    floorGlow.visible=fan&&lampBrightness>0&&view==='assembly';
+    if(fan){
+      lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
+      floorGlow.scale.set(bottom*1.45,bottom*.72,1);
+      floorGlow.position.set(0,-bottom*.065,-.14);
+      floorGlow.material.opacity=lampBrightness*.72;
+      floorGlow.material.color.set(model.params.glowMode==='amber'?'#ffffff':glowColor);
+    }
     lampPartPicker.closest('label').hidden=view!=='print';
     $('workshop-stl').textContent=printPart?'Скачать STL детали':'Скачать STL';
   }
