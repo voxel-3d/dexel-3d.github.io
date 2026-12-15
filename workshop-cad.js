@@ -477,7 +477,7 @@ async function build(params,version){
       id==='lamp'&&next.oversized.length?'Отдельные детали крупнее 260 мм. Уменьшите модель или вынос крыши: '+[...new Set(next.oversized)].join(', ')+'.':'',
       next.tooLarge?'Раскладка выходит за пределы стола 260 мм. Разнесите детали по отдельным столам.':'',
       next.split?'Стыкуйте секции А и Б до установки накладок. Зазор замка 0,2 мм.':'',
-      next.led?'Лента 8–10 мм в канале 10,5 мм '+next.led.location+'. '+(next.led.exit?'Жёлтым показана лента, голубым — провод и выход сзади.':'Вырез под провод отключён.'):'',
+      next.led?'Лента 8–10 мм в канале '+(next.led.width?next.led.width+' × '+next.led.depth:'10,5')+' мм '+next.led.location+'. '+(next.led.exit?'Жёлтым показана лента, голубым — провод и выход сзади.':'Вырез под провод отключён.'):'',
       next.note
     ].filter(Boolean).join(' ');
     readouts.forEach(button=>button.disabled=false);
@@ -640,14 +640,14 @@ function lightSlope(geometry,material,part,params,brightness,color){
   material.metalness=.05;
 }
 
-function showRoute({points,runs=[points],vertical,cable,exit}){
+function showRoute({points,vertical,cable,exit}){
   function mark(geometry,color,name){
     const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,depthTest:false}));
     mesh.name=name;
     mesh.renderOrder=10;
     group.add(mesh);
   }
-  for(const points of runs)for(let i=1;i<points.length;i++){
+  for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i];
     const dims=b.map((v,j)=>v!==a[j]?Math.abs(v-a[j])+(points.length>2?10:0):(j===(vertical?1:2)?1:10));
     mark(new THREE.BoxGeometry(...dims).translate(...b.map((v,j)=>(v+a[j])/2)),'#ffcf47','LED');
