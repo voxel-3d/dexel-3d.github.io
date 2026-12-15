@@ -34,7 +34,13 @@ const materials=id==='lamp'?commonFields.map(field=>{
 const fields=[...tool.fields,...materials];
 let studio;
 const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
+const platePicker=$('lamp-plate');
 const lampPartPicker=$('lamp-print-part');
+const onPlate=part=>part.plate===Number(platePicker.value);
+function listPlateParts(){
+  lampPartPicker.replaceChildren(new Option('Все детали стола',''),
+    ...model.stl.filter(onPlate).map(({name,groupIndex:i})=>new Option((i+1)+' · '+name,i)));
+}
 const lampStyleButtons=[...form.querySelectorAll('[data-lamp-style]')];
 const density={PETG:1.27,PLA:1.24,ABS:1.04};
 const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
@@ -42,6 +48,8 @@ const fitStand=['headphone-stand','universal-stand'].includes(id);
 let fitRequested=false;
 let svg=null, model=null, fitted=false, revision=0, pending=0, buildNeeded=true, wasm, renderer, controls;
 const scene=new THREE.Scene(), group=new THREE.Group(), bounds=new THREE.Box3();
+const plateCamera=platePicker?new THREE.OrthographicCamera():null;
+let plateControls;
 const camera=new THREE.PerspectiveCamera(42,1,.1,2500);
 camera.up.set(0,0,1);
 camera.position.set(170,-215,175);
@@ -62,10 +70,21 @@ for(const [color,intensity,position] of [
   }
   scene.add(lamp);
 }
-const grid=new THREE.GridHelper(260,26,0x8d7344,0x39404a);
+const grid=new THREE.GridHelper(260,26,0x8d7344,platePicker?0x75818c:0x39404a);
 grid.rotation.x=Math.PI/2;
 grid.position.z=-.03;
 scene.add(grid);
+if(id==='lamp'){
+  for(const r of [125,130]){
+    const corners=[[-r,-r],[r,-r],[r,r],[-r,r]].map(([x,y])=>new THREE.Vector3(x,.01,y));
+    grid.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corners),
+      new THREE.LineBasicMaterial({color:r===130?0xffb450:0x9ca5aa})));
+  }
+  const plate=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshBasicMaterial({color:0x909ca8}));
+  plate.rotation.x=-Math.PI/2;
+  plate.position.y=-.07;
+  grid.add(plate);
+}
 
 function fieldset(title,items){
   const block=document.createElement('fieldset');
@@ -296,14 +315,14 @@ function fieldValue(field){
   if(field.type==='number'||field.type==='range'){
     if(!Number.isFinite(input.valueAsNumber)) return field.value;
     const steps=Math.round((input.valueAsNumber-field.min)/field.step);
-    return +Math.max(field.min,Math.min(field.max,field.min+steps*field.step)).toFixed(4);
+    return +Math.max(Number(input.min||field.min),Math.min(Number(input.max||field.max),field.min+steps*field.step)).toFixed(4);
   }
   return input.value;
 }
 
 function drawScene(){
   if(studio&&(lampLight.intensity>0||floorGlow.visible)) studio.render();
-  else if(renderer) renderer.render(scene,camera);
+  else if(renderer) renderer.render(scene,plateControls?.enabled?plateCamera:camera);
 }
 const requestDraw=renderWhileVisible(drawScene);
 
@@ -331,7 +350,22 @@ function setView(side){
   const fan=id==='lamp'&&model?.params.architecture==='deco';
   let direction=id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
   if(fan)direction=$('workshop-view').value==='exploded'?[1.1,-1,.7]:[.52,-1.7,.35];
-  if(printing)direction=fan?(camera.aspect>1.3?[1,0,4]:[0,-1,4]):[.42,-.50,1.43];
+  if(plateControls){
+    controls.enabled=!printing;
+    plateControls.enabled=printing;
+    if(printing){
+      const half=145/Math.min(1,camera.aspect);
+      Object.assign(plateCamera,{left:-half*camera.aspect,right:half*camera.aspect,top:half,bottom:-half,zoom:1});
+      plateControls.target.set(0,0,0);
+      plateCamera.position.set(0,0,400);
+      plateCamera.updateProjectionMatrix();
+      plateControls.update();
+      requestDraw();
+      return;
+    }
+  }
+  if(printing)direction=[.42,-.50,1.43];
+  if($('workshop-view')?.value==='led')direction=fan?[.3,-1,.3]:[.25,1,1.9];
   if(side==='back')direction=[0,-.05,-1];
   if(side==='front')direction=[0,-.05,1];
   fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,id==='lamp'?.78:.6);
@@ -360,8 +394,10 @@ function updateMeasurements(printPart){
   model.dimensions=bounds.getSize(new THREE.Vector3()).toArray();
   const lightArea=$('wall-light-area');
   if(lightArea)lightArea.textContent=model.lightArea==null?'':'Открытая площадь окон: '+format.format(model.lightArea/100)+' см²';
-  const plastics=[...new Set((printPart?[printPart]:model.stl).map(part=>part.material||model.params.material))];
-  const weight=printPart?Math.abs(printPart.volume)*density[plastics[0]]/1000:model.weight;
+  const plate=platePicker&&$('workshop-view').value==='print';
+  const printed=printPart?[printPart]:plate?model.stl.filter(onPlate):model.stl;
+  const plastics=[...new Set(printed.map(part=>part.material||model.params.material))];
+  const weight=plate?printed.reduce((sum,p)=>sum+Math.abs(p.volume)*density[p.material||model.params.material]/1000,0):model.weight;
   status.textContent=model.dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(weight)+' г ('+
     plastics.join(' + ')+(model.massVolume?' · спиральная стенка':'')+')';
 }
@@ -380,6 +416,13 @@ function showError(message){
 function requestBuild(){
   buildNeeded=true;
   readouts.forEach(button=>button.disabled=true);
+  if(id==='lamp'){
+    const wide=['deco','fuji','shoji','noren'].includes($('architecture').value);
+    $('bottom').max=wide?400:210;
+    const minHeight=$('architecture').value==='deco'?Math.max(45,Math.ceil(Math.min(400,$('bottom').value)*.29)):45;
+    $('height').min=minHeight;
+    if($('height').valueAsNumber<minHeight&&document.activeElement!==$('height'))$('height').value=minHeight;
+  }
   const params=Object.fromEntries(fields.map(field=>[field.id,fieldValue(field)]));
   if(id==='lamp')params.basicPagoda=params.basicPagoda&&params.architecture==='pagoda'&&params.sides===4;
   if(id==='lamp'&&params.socket==='strip')params.mount=lampSocketSizes.strip;
@@ -415,15 +458,13 @@ async function build(params,version){
     const badgeChanged=id==='badge-table'&&params.style==='badge'&&modeChanged;
     model={...next,params,weight};
     if(lampPartPicker){
-      const previous=params.architecture===lampPartPicker.dataset.architecture?lampPartPicker.value:'';
-      lampPartPicker.replaceChildren(new Option('Все детали',''),
-        ...next.stl.map(({name},index)=>new Option((index+1)+' · '+name,index)));
-      if([...lampPartPicker.options].some(option=>option.value===previous))lampPartPicker.value=previous;
-      lampPartPicker.dataset.architecture=params.architecture;
+      platePicker.replaceChildren(...Array.from({length:next.plateCount},(_,i)=>
+        new Option('Стол '+(i+1)+' из '+next.plateCount,i)));
+      listPlateParts();
     }
     if($('workshop-sides')) $('workshop-sides').hidden=params.style!=='badge';
     renderModel();
-    if(first||badgeChanged||fitRequested||(fitStand&&modeChanged)){
+    if((platePicker&&$('workshop-view').value==='print')||first||badgeChanged||fitRequested||(fitStand&&modeChanged)){
       fitted=true;
       fitRequested=false;
       setView(params.style==='badge'?'front':undefined);
@@ -433,6 +474,8 @@ async function build(params,version){
       next.supportFree?'Поддержки: не требуются (0%)':'Поддержки: проверьте свесы в слайсере.',
       id==='lamp'&&next.oversized.length?'Отдельные детали крупнее 260 мм. Уменьшите модель или вынос крыши: '+[...new Set(next.oversized)].join(', ')+'.':'',
       next.tooLarge?'Раскладка выходит за пределы стола 260 мм. Разнесите детали по отдельным столам.':'',
+      next.split?'Стыкуйте секции А и Б до установки накладок. Зазор замка 0,2 мм.':'',
+      next.led?'Лента 8–10 мм в канале 10,5 мм '+next.led.location+'. '+(next.led.exit?'Жёлтым показана лента, голубым — провод и выход сзади.':'Вырез под провод отключён.'):'',
       next.note
     ].filter(Boolean).join(' ');
     readouts.forEach(button=>button.disabled=false);
@@ -556,14 +599,36 @@ function applyDiffuserGradient(geometry,material,texture){
   material.emissiveMap=texture;
 }
 
+function showRoute({points,vertical,cable,exit}){
+  function mark(geometry,color,name){
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,depthTest:false}));
+    mesh.name=name;
+    mesh.renderOrder=10;
+    group.add(mesh);
+  }
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i];
+    const dims=b.map((v,j)=>v!==a[j]?Math.abs(v-a[j])+(points.length>2?10:0):(j===(vertical?1:2)?1:10));
+    mark(new THREE.BoxGeometry(...dims).translate(...b.map((v,j)=>(v+a[j])/2)),'#ffcf47','LED');
+  }
+  if(exit){
+    const route=new THREE.CurvePath();
+    for(let i=1;i<cable.length;i++)route.add(new THREE.LineCurve3(
+      new THREE.Vector3(...cable[i-1]),new THREE.Vector3(...cable[i])));
+    mark(new THREE.TubeGeometry(route,48,1.45,8,false),'#28ddff','Провод');
+    mark(new THREE.SphereGeometry(3).translate(...exit),'#28ddff','Выход');
+  }
+}
+
 function renderModel(){
   if(!model) return;
   const view=$('workshop-view')?.value??'assembly';
   const selected=lampPartPicker?.value;
   const printPart=view==='print'&&selected?model.stl[Number(selected)]:null;
-  const parts=printPart?[centerPrintPart(printPart)]:(view==='exploded'?model.exploded:
-    view==='assembly'?model.view:null)||model.parts;
-  const lampBrightness=id==='lamp'&&view!=='print'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
+  const parts=view==='led'?model.view.filter(p=>/^(Основание|Опора|Задняя крышка|Верхняя плита|Арочный фасад|Торцевая|Нижняя обвязка)/.test(p.name)):
+    printPart?[centerPrintPart(printPart)]:(view==='exploded'?model.exploded:
+    view==='assembly'?model.view:null)||(platePicker?model.parts.filter(onPlate):model.parts);
+  const lampBrightness=id==='lamp'&&view!=='print'&&view!=='led'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
   const fan=id==='lamp'&&model.params.architecture==='deco';
   const glowColor=luminousColors[model.params.glowMode]??'#ffaf51';
   clearMeshes();
@@ -606,6 +671,7 @@ function renderModel(){
     spillLight.position.set(0,-bottom*.18,feet?7:4);
     lampLight.color.set(glowColor);
     grid.visible=view==='print';
+    if(view==='led')showRoute(model.led);
     lampLight.intensity=lampBrightness*bottom**2*1.6;
     rimLight.color.set(model.params.glowMode==='rgb'?'#ff8b38':glowColor);
     rimLight.intensity=lampLight.intensity*.78;
@@ -614,11 +680,12 @@ function renderModel(){
     floorGlow.visible=fan&&lampBrightness>0&&view==='assembly';
     if(fan){
       lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
-      floorGlow.scale.set(bottom*1.45,bottom*.72,1);
+      floorGlow.scale.set(bottom*1.55,bottom*.85,1);
       floorGlow.position.set(0,-bottom*.065,-.14);
-      floorGlow.material.opacity=lampBrightness*.72;
+      floorGlow.material.opacity=Math.min(1,lampBrightness*1.13);
       floorGlow.material.color.set(model.params.glowMode==='amber'?'#ffffff':glowColor);
     }
+    platePicker.closest('label').hidden=view!=='print';
     lampPartPicker.closest('label').hidden=view!=='print';
     $('workshop-stl').textContent=printPart?'Скачать STL детали':'Скачать STL';
   }
@@ -653,6 +720,12 @@ function setTravel(){
   requestDraw();
 }
 $('workshop-travel')?.addEventListener('input',setTravel);
+platePicker?.addEventListener('change',()=>{
+  if(!model)return;
+  listPlateParts();
+  renderModel();
+  setView();
+});
 lampPartPicker?.addEventListener('change',()=>{
   renderModel();
   if(model)setView();
@@ -691,17 +764,32 @@ function description(current){
     dimensions.map(format.format).join(' × ')+' мм',
     'Оценка массы: '+format.format(current.weight)+' г ('+current.params.material+')'].join('\n');
 }
+// Outside print mode retain a single kit file, keeping plate origins distinct.
+function kitOffset(part,columns){
+  if(!part.plate)return part;
+  const positions=part.positions.slice();
+  for(let i=0;i<positions.length;i+=3){
+    positions[i]+=280*(part.plate%columns);
+    positions[i+1]+=280*Math.floor(part.plate/columns);
+  }
+  return {...part,positions};
+}
 async function exportModel(type){
   if(!model) return;
   const current=model;
   feedback.textContent='';
   try{
     const stl=type==='stl'||(type==='order'&&id==='lamp');
-    const selected=type==='stl'&&$('workshop-view')?.value==='print'?lampPartPicker?.value:'';
-    const part=selected?centerPrintPart(current.stl[Number(selected)]):null;
-    const blob=stl?binarySTL(part?[part]:current.stl):await color3MF(current.parts,current.exportGroups);
+    const plate=platePicker&&type!=='order'&&$('workshop-view').value==='print';
+    const selected=plate&&lampPartPicker.value;
+    const include=p=>selected?p.groupIndex===Number(selected):!plate||onPlate(p);
+    const groups=current.stl.filter(include);
+    const parts=(stl?groups:current.parts.filter(include)).map(p=>
+      plate?p:kitOffset(p,Math.ceil(Math.sqrt(current.plateCount))));
+    const blob=stl?binarySTL(selected?[centerPrintPart(groups[0])]:parts):
+      await color3MF(parts,groups.map(p=>current.exportGroups[p.groupIndex]));
     const name=(id==='lamp'?id+'-'+current.params.architecture:id)+
-      (part?'-part-'+(Number(selected)+1):'')+'.'+(stl?'stl':'3mf');
+      (selected?'-part-'+(Number(selected)+1):plate?'-plate-'+(groups[0].plate+1):'')+'.'+(stl?'stl':'3mf');
     if(type==='order'){
       await sendCADOrder(description(current),current.params.material,new File([blob],name,{type:blob.type}),1,undefined,id==='lamp'?'Интерьерный светильник':undefined);
     }else download(blob,name);
@@ -735,6 +823,12 @@ try{
     }
     renderer.domElement.setAttribute('aria-label','Предпросмотр модели в 3D');
     sceneElement.append(renderer.domElement);
+    if(plateCamera){
+      plateControls=new OrbitControls(plateCamera,renderer.domElement);
+      plateControls.enabled=false;
+      plateControls.enableRotate=false;
+      plateControls.addEventListener('change',requestDraw);
+    }
     controls=new OrbitControls(camera,renderer.domElement);
     controls.addEventListener('change',requestDraw);
     new ResizeObserver(resize).observe(sceneElement);

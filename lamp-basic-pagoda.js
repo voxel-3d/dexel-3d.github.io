@@ -1,3 +1,4 @@
+import {squareRoute,trackWidth} from './lamp-routing.js';
 import {rect,single} from './workshop-solid.js';
 import {basicRoof} from './lamp-basic-roof.js';
 import {wallDesign} from './lamp-wall-editor.js';
@@ -23,7 +24,7 @@ function baseParts(m,p,k,d,add){
     const x=i*4.4*k,b=.9;
     cuts.push(onFace(m,m.slice(m.section([[x-b,2],[x+b,2],[x+b,7.99],[x,8.95],[x-b,7.99]]),8*k),55*k,0,side));
   }
-  if(p.wire)cuts.push(onFace(m,m.slice(m.section([[-2,-.1],[2,-.1],[2,2],[0,4],[-2,2]]),14*k),51*k,0,2));
+  if(p.wire)cuts.push(onFace(m,m.slice(m.section([[-2,-.1],[2,-.1],[2,3],[0,5],[-2,3]]),14*k),51*k,0,1));
   add(single(m.clipped(skirt,cuts),'Основание · нижняя ступень',p.body),[0,0,d],[0,0,-10]);
   const shoulder=chamfer(m,110*k,3*k);
   const ledge=m.subtract(chamfer(m,117.9*k,3.8*k),chamfer(m,109*k,2*k));
@@ -33,9 +34,11 @@ function baseParts(m,p,k,d,add){
 
   const deck=m.slice(shoulder,3);
   const recess=m.cylinder(p.mount*.5+.3,3.2,-.1);
-  const ledTrack=m.subtract(chamfer(m,94*k,4*k),chamfer(m,94*k-16,3*k));
+  const radius=Math.max(6,49.5*k-13);
+  const ledTrack=m.subtract(m.section(rect(2*radius+trackWidth,2*radius+trackWidth)),
+    m.section(rect(2*radius-trackWidth,2*radius-trackWidth)));
   const ledSeat=m.slice(ledTrack,1.1,2);
-  const wireCuts=p.wire?[m.box(8.5,12.5,3.2,0,0,-.1)]:[];
+  const wireCuts=p.wire?[m.move(m.cylinder(2.25,3.2,-.1),[0,radius,0])]:[];
   for(let side=0;side<4;side++){
     for(const i of [-1,1]){
       const oval=m.round(25*k,2.4,.8,i*17*k,51*k);
@@ -44,7 +47,7 @@ function baseParts(m,p,k,d,add){
     const socket=chamfer(m,7.5*k+.26,.85*k,50*k,50*k);
     wireCuts.push(m.rotate(m.slice(socket,1,2.1),[0,0,90*side]));
   }
-  add(single(m.clipped(deck,[p.socket==='strip'?ledSeat:recess,...wireCuts]),'Основание · посадочная плита',p.body),
+  add(single(m.clipped(deck,[ledSeat,...(p.socket==='strip'?[]:[recess]),...wireCuts]),'Основание · посадочная плита',p.body),
     [0,0,d+18],[0,0,7]);
   for(let i=0;i<4;i++){
     const a=90*i;
@@ -145,6 +148,9 @@ export function basicPagoda(m,p,wasm,customCrown){
     }
   }
   baseParts(m,p,k,foot,add);
+  const radius=Math.max(6,49.5*k-13);
+  const led=squareRoute(radius,base-1,p.wire?[0,61*k,foot+1.5]:null);
+  if(p.wire)led.cable=[[0,radius,base-1],[0,radius,foot+1.5],led.exit];
   const lightArea=walls(m,p,k,base,add);
   let topHeight,topX=0;
   if(p.customRoof||p.roof!=='pagoda'){
@@ -171,5 +177,5 @@ export function basicPagoda(m,p,wasm,customCrown){
     const {place,explode}=mountAccessory(m,item,p,anchors,parts,surfaces);
     add(parts,place,explode);
   }
-  return {groups,view,exploded,lightArea,note:'Печатайте окна и накладки плашмя. Вставьте матовые панели в пазы, закрепите стойки и примеряйте крышу без клея на стыке с корпусом. Соберите секции самой крыши отдельно. LED-ленту уложите на площадку вдоль основания.'};
+  return {groups,view,exploded,lightArea,led,note:'Печатайте окна и накладки плашмя. Вставьте матовые панели в пазы, закрепите стойки и примеряйте крышу без клея на стыке с корпусом. Соберите секции самой крыши отдельно. LED-ленту уложите на площадку вдоль основания.'};
 }

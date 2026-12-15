@@ -1,3 +1,5 @@
+import {needsJoint} from './lamp-plates.js';
+import {lineRoute,straightTrack} from './lamp-routing.js';
 import {decoLamp} from './lamp-deco.js';
 import {single} from './workshop-solid.js';
 
@@ -49,6 +51,9 @@ function noren(s){
   const roofDepth=depth*.89;
   s.part(m.box(w+6,roofDepth,beam),'Верхняя перекладина',s.p.body,
     solid=>m.move(solid,[0,depth*.14,s.deck+h]),false,[0,0,38]);
+  if(needsJoint(m,m.box(w+6,roofDepth,beam))){
+    s.panel(m.round(18,beam,.5,0,h+beam/2),1.2,'Накладка балки',s.p.body,depth*.14-roofDepth/2-1.2);
+  }
   const width=(w-2*leg)/3;
   [.52,.68,.52].forEach((ratio,i)=>{
     const center=(i-1)*width;
@@ -72,8 +77,15 @@ function fuji(s){
     .map(([x,z])=>[x*w,z*h]));
   s.screen(peak,'Горный контур',s.depth*.19,snow,true);
   s.screen(middle,'Дальний хребет',0,null,true);
-  s.panel(low,s.frameDepth,'Передний хребет',s.p.body,-s.depth*.26);
-  s.slot(w,0,-s.depth*.26,s.frameDepth);
+  s.panel(low,s.frameDepth,'Передний хребет',s.p.body,-21);
+  s.slot(w,0,-21,s.frameDepth);
+  // Hide the centre joints of the stacked landscapes with narrow mullions.
+  for(const [shape,y,name] of [[peak,s.depth*.19,'Вершина'],[middle,0,'Дальний план'],[low,-21,'Передний план']]){
+    if(needsJoint(m,m.slice(shape,1))){
+      const strip=m.intersect(shape,m.round(13,h,0,1.5,h/2));
+      s.panel(strip,1.2,'Стыковая планка · '+name,s.p.body,y-1.2);
+    }
+  }
 }
 
 function bamboo(s){
@@ -172,7 +184,7 @@ export function silhouetteLamp(m,p){
   if(p.architecture==='deco')return decoLamp(m,p);
   const groups=[],view=[],exploded=[],slots=[];
   const w=p.bottom,h=p.height,wall=p.wall;
-  const depth=p.architecture==='origami'?Math.max(45,w*.66):Math.min(68,Math.max(30,w*.31));
+  const depth=p.architecture==='origami'?Math.max(45,w*.66):Math.min(72,Math.max(44,w*.31));
   const lift=p.feet?5:0,deck=lift+7;
   const frameDepth=3,rail=Math.max(1.45,w*.024);
   function part(solid,name,color,place,glow=false,offset=[0,0,0]){
@@ -204,17 +216,34 @@ export function silhouetteLamp(m,p){
   }
   builders[p.architecture]({m,p,w,h,wall,depth,deck,frameDepth,rail,part,panel,slot,slotShape,screen});
 
-  const base=m.round(w+12,depth+8,Math.min(4,depth*.11));
-  // Cable travels through a groove open to the top and the rear edge.
-  const outlet=p.wire?[m.box(Math.min(7,w*.12),depth*.44+7,2.4,0,depth*.33,4.7)]:[];
-  const plinth=m.clipped(m.slice(base,7),[...slots,...outlet]);
+  const landscape=p.architecture==='fuji',folded=p.architecture==='origami';
+  const baseDepth=depth+(landscape?14:8);
+  const base=m.round(w+12,baseDepth,3);
+  const y=folded?Math.max(0,depth*.30-13):landscape?-9.5:-11;
+  const length=folded?w*.34:p.architecture==='noren'?w*.68:w-8;
+  const track=straightTrack(m,length,y,7);
+  const exit=p.wire?[0,baseDepth/2,lift+1.5]:null;
+  const led=lineRoute(length,y,deck-1.2,exit,'вдоль плоского канала в основании');
+  // A through port lets the cable pass below all panel seats. The
+  // underside groove has a self-supporting pitched roof.
+  const cuts=[...slots,track];
+  if(exit){
+    const run=baseDepth/2-y;
+    const port=m.move(m.cylinder(2.25,8,-.5),[0,y,0]);
+    const roof=m.profile([[-2,-.2],[2,-.2],[2,3],[0,5],[-2,3]],run+1);
+    cuts.push(port,m.move(m.rotate(roof,[0,0,90]),[0,y+run/2,0]));
+    led.cable=[[0,y,deck-1.2],[0,y,lift+1.5],exit];
+  }
+  const plinth=m.clipped(m.slice(base,7),cuts);
   part(plinth,'Основание',p.body,solid=>m.move(solid,[0,0,lift]));
+  groups.at(-1)[0].seamOffset=-12;
   groups.unshift(groups.pop());
+  if(needsJoint(m,plinth)){
+    panel(m.round(18,7,.6,-10,-3.5),1.2,'Накладка стыка основания',p.body,-baseDepth/2-1.2);
+  }
   if(lift)for(const side of [-1,1]){
     part(m.slice(m.round(10,depth*.77,1.8),lift),'Опора основания',p.body,
       solid=>m.move(solid,[side*w*.4,0,0]),false,[side*13,0,-11]);
   }
-  return {groups,view,exploded,note:assemblyNotes[p.architecture]+
-    ' Печатайте панели плашмя. LED-ленту крепите к основанию вдоль панелей'+
-    (p.architecture==='noren'?' или под верхней перекладиной.':'.')};
+  return {groups,view,exploded,led,note:assemblyNotes[p.architecture]+' Печатайте панели плашмя.'};
 }

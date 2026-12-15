@@ -1,3 +1,4 @@
+import {packLamp} from './lamp-plates.js';
 import {overhangArea} from './cad-print-check.js';
 import {context,readMesh} from './mesh-solid.js';
 import {vectorText} from './vector-text.js';
@@ -51,14 +52,15 @@ export const single=(solid,name,color)=>[{solid,name,color}];
 export function layout(wasm,builder,p,svg){
   const m=helpers(wasm);
   try{
-    const {groups,note='',view,exploded,massVolume,lightArea,spacing=6}=builder(m,p,svg,wasm);
-    const entries=groups.filter(group=>group.length).map(group=>{
+    const {groups,note='',view,exploded,massVolume,lightArea,spacing=6,led}=builder(m,p,svg,wasm);
+    let entries=groups.filter(group=>group.length).map(group=>{
       const solid=m.keep((group.printSolid??m.combine(group.map(part=>part.solid))).simplify(.0015));
       if(solid.isEmpty()||solid.status()!=='NoError') throw new Error('Проверьте размеры: не удалось построить замкнутую деталь.');
       return {group,solid,bounds:solid.boundingBox()};
     });
     let cursorX=0,cursorY=0,rowHeight=0,extentX=0;
-    for(const entry of entries){
+    if(p.architecture)entries=packLamp(m,entries);
+    else for(const entry of entries){
       const [w,h]=sizeOf(entry.bounds);
       if(cursorX&&cursorX+w>250){cursorX=0;cursorY+=rowHeight+spacing;rowHeight=0;}
       entry.origin=[cursorX,cursorY];
@@ -67,8 +69,11 @@ export function layout(wasm,builder,p,svg){
       extentX=Math.max(extentX,cursorX-spacing);
     }
     const parts=[], stl=[], exportGroups=[];
-    const extentY=cursorY+rowHeight;
-    for(const {group,solid,bounds,origin} of entries){
+    const extentY=p.architecture?250:cursorY+rowHeight;
+    if(p.architecture)extentX=250;
+    const plateCount=(entries.at(-1)?.plate??0)+1;
+    const split=entries.length>groups.length;
+    for(const {group,solid,bounds,origin,plate=0} of entries){
       const delta=[origin[0]-extentX/2-bounds.min[0],origin[1]-extentY/2-bounds.min[1],-bounds.min[2]];
       const read=(part,color,name)=>{
         const mesh=readMesh(m.move(part,delta),color), pos=mesh.positions;
@@ -84,16 +89,16 @@ export function layout(wasm,builder,p,svg){
           length+=9;
         }
         if(!length) throw new Error('Деталь слишком мала для экспорта.');
-        return {...mesh,positions:pos.subarray(0,length),name};
+        return {...mesh,positions:pos.subarray(0,length),name,plate,groupIndex:exportGroups.length};
       };
-      stl.push({...read(solid,p.body,group[0].name),material:group[0].material});
-      exportGroups.push(group.length);
+      stl.push({...read(solid,p.architecture?group[0].color:p.body,group[0].name),material:group[0].material});
       for(const {solid,color,name} of group) parts.push(read(solid,color,name));
+      exportGroups.push(group.length);
     }
     const steep=overhangArea(stl);
     const display=items=>items?.map(({solid,...appearance})=>({...readMesh(solid,appearance.color),...appearance}));
     const oversized=entries.filter(({bounds})=>sizeOf(bounds).some(size=>size>260)).map(({group})=>group[0].name);
-    return {parts,stl,exportGroups,note,massVolume,lightArea,oversized,view:display(view),exploded:display(exploded),
+    return {parts,stl,exportGroups,plateCount,split,led,note,massVolume,lightArea,oversized,view:display(view),exploded:display(exploded),
       supportFree:steep<.12,tooLarge:Math.max(extentX,extentY)>260};
   }finally{m.dispose();}
 }

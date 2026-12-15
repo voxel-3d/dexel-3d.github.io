@@ -68,3 +68,5 @@
 #wall-light-area { display: block; color: #ffda9d; margin-block: .5rem; }
 .lamp-wall-hint { color: #e4d3bc; }
 .lamp-custom-grid [data-brush][aria-pressed="true"] { border-color: #ffbc57; background: #62401e; }
+
+#lamp-print-part { max-width: min(250px, 60vw); }

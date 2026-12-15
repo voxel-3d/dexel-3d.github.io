@@ -9,13 +9,13 @@
   <link rel="icon" href="assets/dexel-icon.png">
   <link rel="stylesheet" href="cad-suite.css">
   <link rel="stylesheet" href="tool-shell.css?v=pagoda-glass-1">
-  <link rel="stylesheet" href="workshop-cad.css?v=basic-pagoda-1">
+  <link rel="stylesheet" href="workshop-cad.css?v=lamp-plates-1">
   <link rel="stylesheet" href="lamp-style-cards.css?v=deco-fan-2">
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=deco-fan-2"></script>
+  <script type="module" src="workshop-cad.js?v=lamp-plates-1"></script>
 </head>
 <body class="cad-suite workshop-cad" data-workshop="lamp">
   <header class="tool-header">
@@ -134,7 +134,7 @@
           <summary>Печать на Anycubic Kobra и других FDM-принтерах</summary>
           <ul>
             <li>В режиме «На столе печати» можно выбрать деталь и скачать её STL в печатной ориентации.</li>
-            <li>В 3MF детали сохранены отдельными объектами. При большой раскладке распределите их по столам в слайсере.</li>
+            <li>Стол 260 × 260 мм, поля 5 мм, зазор 4 мм. Выберите стол для экспорта в STL или 3MF. В других видах скачивается весь комплект.</li>
             <li>Рамы, решётки и рассеиватели панельных моделей печатайте плашмя. Перед запуском проверьте свесы в слайсере.</li>
           </ul>
         </details>
@@ -145,8 +145,10 @@
         <label>Вид <select id="workshop-view">
           <option value="assembly">В сборе</option>
           <option value="exploded">Разнесённые узлы</option>
+          <option value="led">Каркас и намотка LED</option>
           <option value="print">На столе печати</option>
         </select></label>
+        <label hidden>Раскладка <select id="lamp-plate"></select></label>
         <label hidden>Деталь <select id="lamp-print-part"><option value="">Все детали</option></select></label>
         <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
       </div>

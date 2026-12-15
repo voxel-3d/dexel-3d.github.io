@@ -1,3 +1,4 @@
+import {lineRoute,straightTrack} from './lamp-routing.js';
 import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js';
 import {basicPagoda} from './lamp-basic-pagoda.js';
 import {crown,lampArchitecture,lampFootprint,lampRegister,lampVentCuts,petalOffset} from './lamp-architecture.js';
@@ -159,7 +160,7 @@ export function lamp(m,p,art,wasm){
   if(isSilhouette(p))return silhouetteLamp(m,p);
   if(p.basicPagoda&&p.architecture==='pagoda'&&p.sides===4)return basicPagoda(m,p,wasm,crown);
   const ratio=p.profile==='polygon'?Math.cos(Math.PI/p.sides):1;
-  const bottom=Math.max(p.bottom,(p.mount+2*(p.wall+6))/ratio);
+  const bottom=Math.max(p.bottom,p.socket==='strip'?54:p.mount+60,(p.mount+2*(p.wall+6))/ratio);
   const params={...p,bottom,floor:0,flatCollar:6,roundDock:true};
   const rings=vesselRings({...params,floor:.25});
   const shadeRings=p.architecture==='bio'?{
@@ -187,10 +188,11 @@ export function lamp(m,p,art,wasm){
     m.slice(outerGuide,collar+.05,floor-.05),m.slice(insideGuide,collar+.05,floor-.05)]);
   const feet=p.feet?lampVentCuts(m,p,(plinth+3)/Math.cos(Math.PI/p.sides),r+3):[];
   const through=['e27','e14'].includes(p.socket);
-  const ledRadius=inner-4.1;
-  const recess=p.socket==='strip'?
-    m.slice(m.subtract(m.disk(ledRadius),m.disk(ledRadius-8)),2,floor-1.25):
-    m.cylinder(socketRadius+.25,floor+collar+.5,through?-.2:floor-.95);
+  const trackY=Math.max(inner-13,p.socket==='strip'?0:socketRadius+9);
+  const length=2*Math.sqrt((inner-3.5)**2-(trackY+5.25)**2);
+  const track=straightTrack(m,length,trackY,floor);
+  const recess=p.socket==='strip'?track:
+    m.combine([track,m.cylinder(socketRadius+.25,floor+collar+.5,through?-.2:floor-.95)]);
 
   const keys=[],slots=[];
   const angular=(outline,start,sweep)=>m.rotate(m.revolve(outline,sweep),[0,0,start]);
@@ -208,13 +210,18 @@ export function lamp(m,p,art,wasm){
   }
   const shade=m.combine([shell,...keys]);
   // The outlet is open at the outer edge. Its roof rises at 45°.
-  const notch=p.wire?m.rotate(m.profile([[-3.4,-.14],[3.4,-.14],[.04,3.8]],(plinth+4)/Math.cos(Math.PI/p.sides)),[0,0,90]):null;
-  const outlet=notch?m.move(notch,[0,-(plinth+4)/(2*Math.cos(Math.PI/p.sides)),0]):null;
-  const cableY=p.socket==='strip'?4-ledRadius:-5.5;
-  const cablePort=p.wire&&!through?m.move(m.cylinder(3.2,floor+.15,-.1),[0,cableY,0]):null;
+  const rear=lower.bounds().max[1];
+  const run=rear-trackY+1;
+  const notch=m.profile([[-2,-.14],[2,-.14],[2,3],[0,5],[-2,3]],run);
+  const outlet=p.wire?m.move(m.rotate(notch,[0,0,90]),[0,trackY+run/2,0]):null;
+  const cablePort=p.wire?m.move(m.cylinder(2.25,floor+.15,-.1),[0,trackY,0]):null;
   const base=m.clipped(deck,[recess,...(cablePort?[cablePort]:[]),...slots,...feet,...(outlet?[outlet]:[])]);
   const lifted=m.move(m.rotate(shade,[0,0,21]),[0,0,floor]);
-  return lampArchitecture(m,wasm,p,clearance,shade,lifted,base,floor);
+  const result=lampArchitecture(m,wasm,p,clearance,shade,lifted,base,floor);
+  const lift=p.feet?6:0;
+  const led=lineRoute(length,trackY,lift+floor-1.2,p.wire?[0,rear,lift+1.5]:null,'внутри основания вдоль хорды');
+  if(p.wire)led.cable=[[0,trackY,lift+floor-1.2],[0,trackY,lift+1.5],led.exit];
+  return {...result,led};
 }
 
 function lampShade(m,wasm,p,{radii,heights,count}){
