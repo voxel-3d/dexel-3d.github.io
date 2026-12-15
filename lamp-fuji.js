@@ -45,11 +45,11 @@ export function fujiLamp(m,p){
     [.666,.79],[.643,.563],[.681,.724],[.715,.586],[.696,.788],[.749,.546],
     [.72,.774],[.789,.648],[.754,.862]];
   const cap=m.section([...snowLine.map(([x,z])=>[X(x),h*z]),[X(.754),h+2],[X(.513),h+2]]);
-  const window=m.intersect(cap,m.inner(body,Math.min(2.8,w*.017,h*.041)));
+  const window=m.intersect(cap,m.inner(body,2.8));
 
   // In print space the panel tenons sit entirely within the buried 5 mm
   // edge. The two deck keys flank the light well and leave its floor flat.
-  function keys(base){
+  function keys(base,sealed=false){
     return [.29,.80].map(t=>{
       const x=X(t),edge=w+20;
       const path=[[-edge,-50],[x,-50]];
@@ -58,10 +58,14 @@ export function fujiLamp(m,p){
         path.push([x,y-r],[x+d,y-r-.55],[x+d,y+r+.55],[x,y+r]);
       }
       const left=m.section([...path,[x,h+50],[-edge,h+50]]);
-      return [left,m.offset(left,.2)].map(s=>m.slice(s,17,-1));
+      // Keep clearance on the buried tenon, butt the optical surfaces flush.
+      const clearance=m.offset(left,.2);
+      const socket=sealed?m.sectionUnion([left,m.intersect(clearance,m.section([
+        [-edge,-10],[edge,-10],[edge,-.5],[-edge,-.5]]))]):clearance;
+      return [left,socket].map(s=>m.slice(s,34,-1));
     });
   }
-  const plinthKeys=keys(true),panelKeys=keys(false);
+  const plinthKeys=keys(true),panelKeys=keys(false,true);
   function split(solid,name,color,pose,shift,base=false,appearance={}){
     const [[a,b],[c,d]]=base?plinthKeys:panelKeys;
     const thirds=[m.intersect(solid,a),m.intersect(m.subtract(solid,b),c),m.subtract(solid,d)];
@@ -78,37 +82,43 @@ export function fujiLamp(m,p){
   // edges therefore share the same 12 x 5 mm unobstructed cross-section.
   const length=w-10,channel=12,recess=5,floor=thickness-recess;
   const cuts=[m.box(length,channel,recess+.2,0,0,floor)];
-  const seats=[[-19,3],[-10,3],[7,3+p.wall]];
-  for(const [y,width] of seats){
+  // Stack the masks directly against the opal sheet. Only the closed
+  // cavity behind that sheet communicates with the strip.
+  const face=-10,back=12,skin=2;
+  for(const [y,width] of [[-19,9+p.wall],[back,skin]]){
     cuts.push(m.box(w+.4,width+.4,5.4,0,y+width/2,thickness-5.2));
   }
-
-  // Open the sides of the well under both silhouettes. Retain solid
-  // locating tabs at each joint and add intermediate tabs on long spans.
-  const windows=[];
-  const ends=[0,.29,.80,1];
-  for(let i=1;i<ends.length;i++){
-    const span=w*(ends[i]-ends[i-1]);
-    const count=Math.ceil(span/72);
-    for(let j=0;j<count;j++){
-      const left=X(ends[i-1])+j*span/count+(j?3:6);
-      const right=X(ends[i-1])+(j+1)*span/count-(j+1===count?5:3);
-      if(right-left<4)continue;
-      const x=(left+right)/2;
-      windows.push(m.round(right-left,5.4,.4,x,-2.8));
-      cuts.push(m.box(right-left,21,recess+.2,x,0,floor));
-    }
-  }
-  const openings=windows.length?m.sectionUnion(windows):null;
-  const vent=shape=>openings?m.subtract(shape,openings):shape;
-  const panel=(shape,y,thickness,name,shift,appearance={})=>{
-    split(m.slice(shape,thickness),name,appearance.glow?p.accent:p.body,
-      s=>m.move(m.rotate(s,[90,0,0]),[0,y+thickness,deck]),shift,false,appearance);
+  const stand=y=>s=>m.move(m.rotate(s,[90,0,0]),[0,y,deck]);
+  const panel=(shape,y,name,shift,appearance={})=>{
+    split(m.slice(shape,3),name,p.body,stand(y+3),shift,false,appearance);
   };
-  panel(contour(near),seats[0][0],3,'Ближние холмы',[-39,14]);
-  panel(vent(contour(distant)),seats[1][0],3,'Дальние холмы',[-12,35],{ridge:'middle',deck});
-  panel(vent(m.subtract(body,window)),seats[2][0],3,'Склон Фудзи',[17,55],{ridge:'summit',deck});
-  panel(m.inner(body,Math.min(.6,w*.006)),seats[2][0]+3,p.wall,'Рассеиватель Фудзи',[50,72],{glow:true});
+  // Follow each foreground ridge with a narrow illuminated slit. Leave
+  // solid webs at the three module boundaries so no islands detach.
+  const spans=[[0,.29],[.29,.80],[.80,1]];
+  function slit(f){
+    const band=m.section([...stations.map(t=>[X(t),h*f(t)]),
+      ...stations.map(t=>[X(t),h*f(t)+Math.min(3,h*.032)]).reverse()]);
+    return m.intersect(band,m.sectionUnion(spans.map(([a,b])=>
+      m.round(w*(b-a)-4,h+4,0,X((a+b)/2),h/2))));
+  }
+  const hills=contour(distant);
+  const low=m.intersect(slit(near),m.inner(hills,1.3)),high=slit(distant);
+  const apertures=m.intersect(m.sectionUnion([low,high]),m.inner(body,2.4));
+  panel(contour(near),-19,'Ближние холмы',[-45,14]);
+  panel(m.subtract(hills,low),-16,
+    'Дальние холмы',[-23,35],{ridge:'middle',deck});
+  panel(m.subtract(body,m.sectionUnion([window,apertures])),-13,
+    'Склон Фудзи',[0,55],{ridge:'summit',deck});
+
+  // Print the opaque back flat, with the continuous top and side return
+  // growing upwards. The diffuser nests under the return with 0.2 mm play.
+  const above=m.round(w+2,h+2,0,0,h/2+1);
+  const rim=m.intersect(above,m.subtract(body,m.inner(body,1.6)));
+  const cover=m.combine([m.slice(body,skin),m.slice(rim,back-face+.1,skin-.1)]);
+  const glass=m.subtract(body,m.offset(rim,.2));
+  split(m.slice(glass,p.wall),'Матовый рассеиватель',p.accent,stand(face+p.wall),
+    [25,72],false,{glow:true});
+  split(cover,'Светозащитный кожух',p.body,stand(back+skin),[62,88]);
 
   // Keep the cable alongside the left end of the panels. Only the supply
   // lead changes direction; the adhesive LED strip stays straight.
@@ -122,6 +132,12 @@ export function fujiLamp(m,p){
     cuts.push(m.box(10,4.6,recess+.2,portX+3,0,floor),
       m.box(4.6,halfDepth+3,recess+.2,portX,halfDepth/2-1,floor));
     led.cable=[led.points[0],[portX,0,exit[2]],exit];
+    // Close the only remaining upward opening outside the hood after wiring.
+    const lid=m.slice(m.round(6,halfDepth+4,.6,portX,(halfDepth-4)/2),1.2);
+    const name='Крышка кабельного канала';
+    groups.push(single(lid,name,p.body));
+    view.push({solid:m.move(lid,[0,0,deck]),name,color:p.body});
+    exploded.push({solid:m.move(lid,[-36,0,deck+18]),name,color:p.body});
   }
 
   for(const z of [3.1,5.6]){
@@ -142,5 +158,5 @@ export function fujiLamp(m,p){
     view.push({solid,name,color:p.body});
     exploded.push({solid:m.move(solid,[side*25,0,-23]),name,color:p.body});
   }
-  return {groups,view,exploded,led,note:'Печатайте панели плашмя. Состыкуйте три секции моста и каждого хребта по шипам с зазором 0,2 мм. После укладки ленты вставьте рассеиватель, склон и оба ряда холмов.'};
+  return {groups,view,exploded,led,note:'Печатайте панели плашмя. Состыкуйте три секции моста и каждого хребта по шипам с зазором 0,2 мм. Проклейте швы кожуха изнутри и оклейте заднюю стенку белой матовой светоотражающей плёнкой до вершины. Уложите ленту, вставьте кожух, матовый рассеиватель под кромку, склон и оба ряда холмов.'+(exit?' Выведите провод назад и приклейте крышку канала.':'')};
 }

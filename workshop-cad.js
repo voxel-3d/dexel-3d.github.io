@@ -630,7 +630,8 @@ function lightSlope(geometry,material,part,params,brightness,color){
   const uv=new Float32Array(pos.count*2);
   for(let i=0;i<pos.count;i++){
     uv[i*2]=pos.getX(i)/params.bottom+.5;
-    uv[i*2+1]=(pos.getZ(i)-part.deck)/params.height;
+    // Only the front of a ridge catches the wash from the slit below.
+    uv[i*2+1]=geometry.attributes.normal.getY(i)<-.99?(pos.getZ(i)-part.deck)/params.height:1;
   }
   geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   material.emissiveMap=slopeMaps[part.ridge]??=reliefMap(part.ridge);
@@ -698,8 +699,9 @@ function renderModel(){
       mesh.material.color.multiplyScalar(.045);
       const gradient={rgb:rainbowTexture,amber:amberTexture,turquoise:cyanTexture}[model.params.glowMode];
       if(fuji&&model.params.glowMode==='amber'){
-        mesh.material.emissive.set('#ffce80');
-        mesh.material.emissiveIntensity=lampBrightness*1.58;
+        mesh.material.emissive.set('#ffdfa6');
+        mesh.material.emissiveIntensity=lampBrightness*1.34;
+        mesh.material.roughness=.92;
       }else if(fan&&model.params.glowMode==='amber')lightFan(geometry,mesh.material,part.glowOrigin,model.params);
       else if(gradient)applyDiffuserGradient(geometry,mesh.material,gradient);
     }
