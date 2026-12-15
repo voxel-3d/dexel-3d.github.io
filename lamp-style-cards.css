@@ -126,3 +126,5 @@
   .lighting-card { transition: none; }
   .lighting-card:hover { transform: none; }
 }
+
+#lamp-print-part { max-width: 100%; }

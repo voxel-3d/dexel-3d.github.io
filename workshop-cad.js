@@ -1,6 +1,6 @@
 import {setupLampCustomEditor} from './lamp-custom-editor.js';
 import {grillePreview} from './lamp-grilles.js';
-import {showWinding} from './lamp-lighting.js';
+import {isSilhouette} from './lamp-silhouettes.js';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -34,6 +34,7 @@ const materials=id==='lamp'?commonFields.map(field=>{
 const fields=[...tool.fields,...materials];
 let studio;
 const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
+const lampPartPicker=$('lamp-print-part');
 const lampStyleButtons=[...form.querySelectorAll('[data-lamp-style]')];
 const density={PETG:1.27,PLA:1.24,ABS:1.04};
 const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1});
@@ -120,8 +121,7 @@ function fieldset(title,items){
         if(!input.checked&&$('roof').value==='terrace') $('roof').value='flat';
       }
       if(id==='lamp'&&field.id==='architecture'){
-        const style=input.value;
-        applyPreset({tiers:1,sides:6,winding:'base',socket:'usb',mount:50,...lampStyles[style]},style);
+        applyLampStyle(input.value);
         return;
       }
       if(id==='lamp'&&model&&!buildNeeded&&['brightness','glowMode'].includes(field.id)){
@@ -139,6 +139,7 @@ function fieldset(title,items){
     if(field.groups)block.append(grilleGallery(field,input));
   }
   form.append(block);
+  return block;
 }
 function grilleGallery(field,input){
   const details=document.createElement('details');
@@ -188,15 +189,18 @@ function markLampStyle(style){
   }
 }
 
-function applyPreset(params,style){
+function applyLampStyle(style,overrides={}){
+  const defaults=Object.fromEntries(fields.map(field=>[field.id,field.value]));
+  applyPreset({...defaults,...lampStyles[style],...overrides},style);
+}
+
+function applyPreset(params,style=params.architecture){
   markLampStyle(style);
   if(id==='lamp'&&params.architecture&&params.architecture!=='pagoda')$('basicPagoda').checked=false;
   if(fitStand||id==='lamp') fitRequested=true;
   for(const [key,value] of Object.entries(params)){
     const input=$(key);
     if(!input) continue;
-    // Keep an independent socket selection for switching back from the LED carrier.
-    if(params.socket==='strip'&&(key==='socket'||key==='mount')) continue;
     if(input.type==='checkbox') input.checked=value;
     else input.value=value;
   }
@@ -212,8 +216,11 @@ function presetsSection(){
   const kinds=tool.fields.find(item=>item.id==='style'||item.id==='format');
   const presets=tool.presets??(kinds?Object.entries(kinds.options).slice(0,5).map(([value,label])=>[label,{[kinds.id]:value}]):[]);
   const defaults=Object.fromEntries(tool.fields.filter(f=>f.type!=='file').map(f=>[f.id,f.value]));
-  choices.append(quickButton('По умолчанию',()=>applyPreset(defaults)),
-    ...presets.map(([label,params])=>quickButton(label,()=>applyPreset({...defaults,...params}))));
+  choices.append(quickButton('По умолчанию',()=>id==='lamp'?applyLampStyle('deco'):applyPreset(defaults)),
+    ...presets.map(([label,params])=>quickButton(label,()=>{
+      if(id==='lamp')applyLampStyle(params.architecture,params);
+      else applyPreset({...defaults,...params});
+    })));
   container.append(legend,choices);
   form.append(container);
 }
@@ -231,13 +238,13 @@ function promptSection(){
   label.append(prompt);
   const generate=quickButton('Сгенерировать форму',()=>{
     const preset=lampFromPrompt(prompt.value);
-    if(preset) applyPreset(preset);
+    if(preset) applyLampStyle(preset.architecture,preset);
     else prompt.focus();
   });
   generate.id='lamp-generate';
   const examples=document.createElement('div');
   examples.className='suite-actions lamp-examples';
-  for(const [i,name] of ['Спираль','Киберпанк','Тюльпан','Готика','Арт-деко','Конус'].entries()){
+  for(const [i,name] of ['Спираль','Киберпанк','Тюльпан','Готика','Арт-деко','Оригами','Сёдзи'].entries()){
     const example=quickButton(name,()=>{
       prompt.value=lampExamples[i];
       generate.click();
@@ -250,11 +257,9 @@ function promptSection(){
 }
 if(id==='lamp'){
   promptSection();
-  const defaults=Object.fromEntries(tool.fields.map(field=>[field.id,field.value]));
   for(const button of lampStyleButtons){
     button.addEventListener('click',()=>{
-      const style=button.dataset.lampStyle;
-      applyPreset({...defaults,...lampStyles[style]},style);
+      applyLampStyle(button.dataset.lampStyle);
     });
   }
 }
@@ -262,9 +267,9 @@ presetsSection();
 const windowFields=id==='lamp'?tool.fields.slice(tool.fields.findIndex(field=>field.id==='lattice')):[];
 const roofFields=id==='lamp'?tool.fields.filter(field=>field.id.startsWith('roof')||['customRoof','stepped'].includes(field.id)):[];
 fieldset('Конструкция',tool.fields.filter(field=>!windowFields.includes(field)&&!roofFields.includes(field)));
-if(roofFields.length)fieldset('Крыша',roofFields);
+const roofSection=roofFields.length?fieldset('Крыша',roofFields):null;
 const readLampCustom=id==='lamp'?setupLampCustomEditor(form,requestBuild):null;
-if(windowFields.length)fieldset('Готовые узоры окон',windowFields);
+const windowSection=windowFields.length?fieldset('Готовые узоры окон',windowFields):null;
 fieldset('Материал и цвет',materials);
 form.addEventListener('submit',event=>event.preventDefault());
 $('svg')?.addEventListener('change',async event=>{
@@ -338,7 +343,7 @@ function clearMeshes(){
   bounds.makeEmpty();
 }
 
-function updateMeasurements(){
+function updateMeasurements(printPart){
   if(!model) return;
   bounds.makeEmpty();
   group.updateMatrixWorld(true);
@@ -346,8 +351,9 @@ function updateMeasurements(){
   model.dimensions=bounds.getSize(new THREE.Vector3()).toArray();
   const lightArea=$('wall-light-area');
   if(lightArea)lightArea.textContent=model.lightArea==null?'':'Открытая площадь окон: '+format.format(model.lightArea/100)+' см²';
-  const plastics=[...new Set(model.stl.map(part=>part.material||model.params.material))];
-  status.textContent=model.dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(model.weight)+' г ('+
+  const plastics=[...new Set((printPart?[printPart]:model.stl).map(part=>part.material||model.params.material))];
+  const weight=printPart?Math.abs(printPart.volume)*density[plastics[0]]/1000:model.weight;
+  status.textContent=model.dimensions.map(format.format).join(' × ')+' мм · ≈ '+format.format(weight)+' г ('+
     plastics.join(' + ')+(model.massVolume?' · спиральная стенка':'')+')';
 }
 
@@ -367,15 +373,14 @@ function requestBuild(){
   readouts.forEach(button=>button.disabled=true);
   const params=Object.fromEntries(fields.map(field=>[field.id,fieldValue(field)]));
   if(id==='lamp')params.basicPagoda=params.basicPagoda&&params.architecture==='pagoda'&&params.sides===4;
-  if(id==='lamp'&&params.winding!=='base'){
-    params.socket='strip';
-    params.mount=lampSocketSizes.strip;
-  }
+  if(id==='lamp'&&params.socket==='strip')params.mount=lampSocketSizes.strip;
   if(readLampCustom)Object.assign(params,readLampCustom(params));
   for(const field of tool.fields){
     if(field.when) $(field.id).closest('label').hidden=!field.when(params);
     if(field.type==='range') $(field.id).closest('label').firstElementChild.textContent=field.label+' · '+params[field.id];
   }
+  if(roofSection)roofSection.hidden=isSilhouette(params);
+  if(windowSection)windowSection.hidden=isSilhouette(params);
   clearTimeout(pending);
   const version=++revision;
   if(id==='lamp'){
@@ -400,6 +405,13 @@ async function build(params,version){
     const modeChanged=params.style!==model?.params.style;
     const badgeChanged=id==='badge-table'&&params.style==='badge'&&modeChanged;
     model={...next,params,weight};
+    if(lampPartPicker){
+      const previous=params.architecture===lampPartPicker.dataset.architecture?lampPartPicker.value:'';
+      lampPartPicker.replaceChildren(new Option('Все детали',''),
+        ...next.stl.map(({name},index)=>new Option((index+1)+' · '+name,index)));
+      if([...lampPartPicker.options].some(option=>option.value===previous))lampPartPicker.value=previous;
+      lampPartPicker.dataset.architecture=params.architecture;
+    }
     if($('workshop-sides')) $('workshop-sides').hidden=params.style!=='badge';
     renderModel();
     if(first||badgeChanged||fitRequested||(fitStand&&modeChanged)){
@@ -424,7 +436,8 @@ async function build(params,version){
 }
 const luminousColors={amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#12d6e8',rgb:'#38bfff'};
 const lampLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
-const rimLight=id==='lamp'?new THREE.PointLight('#f75b52',0):null;
+const rimLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
+const spillLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
 function woodGrain(){
   const size=128,bytes=new Uint8Array(size*size*4);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -443,11 +456,11 @@ function woodGrain(){
   return map;
 }
 if(lampLight){
-  const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#442e20',roughness:.68,metalness:.05,map:woodGrain()}));
+  const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#442e20',roughness:.83,metalness:.03,map:woodGrain()}));
   bed.receiveShadow=true;
   bed.position.z=-.22;
   scene.fog=new THREE.FogExp2(0x121419,.00058);
-  scene.add(bed,lampLight,rimLight);
+  scene.add(bed,lampLight,rimLight,spillLight);
 }
 const amberTexture=id==='lamp'?new THREE.DataTexture(new Uint8Array([
   255,184,77,255,255,140,26,255,255,140,26,255,255,184,77,255
@@ -501,12 +514,14 @@ function applyDiffuserGradient(geometry,material,texture){
 function renderModel(){
   if(!model) return;
   const view=$('workshop-view')?.value??'assembly';
-  const parts=(view==='exploded'?model.exploded:view==='assembly'||view==='led'?model.view:null)||model.parts;
+  const selected=lampPartPicker?.value;
+  const printPart=view==='print'&&selected?model.stl[Number(selected)]:null;
+  const parts=printPart?[centerPrintPart(printPart)]:(view==='exploded'?model.exploded:
+    view==='assembly'?model.view:null)||model.parts;
   const lampBrightness=id==='lamp'&&view!=='print'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
   const glowColor=luminousColors[model.params.glowMode]??'#ffaf51';
   clearMeshes();
   for(const part of parts){
-    if(view==='led'&&!/^(Опора|Основание|Кольцо LED|Стойка LED)/.test(part.name))continue;
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
     geometry.computeVertexNormals();
@@ -533,20 +548,40 @@ function renderModel(){
     group.add(mesh);
   }
   if(lampLight){
-    if(view!=='print')showWinding(group,model.params,view,glowColor,lampBrightness);
-    lampLight.position.set(0,0,30);
-    rimLight.position.set(0,0,model.params.height*.7);
+    const {bottom,feet}=model.params;
+    const spread=bottom*(isSilhouette(model.params)?.28:.19);
+    lampLight.position.set(-spread,8,feet?22:14);
+    rimLight.position.set(spread,8,feet?22:14);
+    spillLight.position.set(0,-bottom*.18,feet?7:4);
     lampLight.color.set(glowColor);
     grid.visible=view==='print';
-    lampLight.intensity=lampBrightness*model.params.bottom**2*12;
-    const rgb=model.params.glowMode==='rgb';
-    rimLight.color.set(rgb?'#ff7b32':'#f75b52');
-    rimLight.intensity=rgb||model.params.glowMode==='sunset'?lampBrightness*12500:0;
+    lampLight.intensity=lampBrightness*bottom**2*1.6;
+    rimLight.color.set(model.params.glowMode==='rgb'?'#ff8b38':glowColor);
+    rimLight.intensity=lampLight.intensity*.78;
+    spillLight.color.set(glowColor);
+    spillLight.intensity=lampBrightness*(feet?1500:700);
+    lampPartPicker.closest('label').hidden=view!=='print';
+    $('workshop-stl').textContent=printPart?'Скачать STL детали':'Скачать STL';
   }
   setTravel();
-  updateMeasurements();
+  updateMeasurements(printPart);
   requestDraw();
 }
+function centerPrintPart(part){
+  const positions=part.positions.slice();
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(let i=0;i<positions.length;i+=3){
+    minX=Math.min(minX,positions[i]); maxX=Math.max(maxX,positions[i]);
+    minY=Math.min(minY,positions[i+1]); maxY=Math.max(maxY,positions[i+1]);
+  }
+  const x=(minX+maxX)/2,y=(minY+maxY)/2;
+  for(let i=0;i<positions.length;i+=3){
+    positions[i]-=x;
+    positions[i+1]-=y;
+  }
+  return {...part,positions};
+}
+
 function setTravel(){
   const slider=$('workshop-travel');
   if(!slider) return;
@@ -559,6 +594,10 @@ function setTravel(){
   requestDraw();
 }
 $('workshop-travel')?.addEventListener('input',setTravel);
+lampPartPicker?.addEventListener('change',()=>{
+  renderModel();
+  if(model)setView();
+});
 $('workshop-view')?.addEventListener('change',()=>{
   renderModel();
   if(model) setView();
@@ -581,8 +620,16 @@ function description(current){
   const accessories=current.params.accessories?.filter(item=>item.enabled);
   if(accessories?.length)values.push('Навесные элементы · '+accessories.length);
   if(id==='lamp')values.push('Корпус — '+current.params.body,'Рассеиватель — '+current.params.accent);
+  let dimensions=current.dimensions;
+  if(id==='lamp'&&current.view){
+    const box=new THREE.Box3(),point=new THREE.Vector3();
+    for(const {positions} of current.view)for(let i=0;i<positions.length;i+=3){
+      box.expandByPoint(point.fromArray(positions,i));
+    }
+    dimensions=box.getSize(point).toArray();
+  }
   return [tool.title,...values,
-    current.dimensions.map(format.format).join(' × ')+' мм',
+    dimensions.map(format.format).join(' × ')+' мм',
     'Оценка массы: '+format.format(current.weight)+' г ('+current.params.material+')'].join('\n');
 }
 async function exportModel(type){
@@ -591,8 +638,11 @@ async function exportModel(type){
   feedback.textContent='';
   try{
     const stl=type==='stl'||(type==='order'&&id==='lamp');
-    const blob=stl?binarySTL(current.stl):await color3MF(current.parts,current.exportGroups);
-    const name=id+'.'+(stl?'stl':'3mf');
+    const selected=type==='stl'&&$('workshop-view')?.value==='print'?lampPartPicker?.value:'';
+    const part=selected?centerPrintPart(current.stl[Number(selected)]):null;
+    const blob=stl?binarySTL(part?[part]:current.stl):await color3MF(current.parts,current.exportGroups);
+    const name=(id==='lamp'?id+'-'+current.params.architecture:id)+
+      (part?'-part-'+(Number(selected)+1):'')+'.'+(stl?'stl':'3mf');
     if(type==='order'){
       await sendCADOrder(description(current),current.params.material,new File([blob],name,{type:blob.type}),1,undefined,id==='lamp'?'Интерьерный светильник':undefined);
     }else download(blob,name);
@@ -636,8 +686,8 @@ try{
     });
     const style=query.get('style');
     if(id==='lamp'){
-      const selected=Object.hasOwn(lampStyles,style)?style:'modular';
-      applyPreset({tiers:1,sides:6,winding:'base',socket:'usb',mount:50,...lampStyles[selected]},selected);
+      const selected=Object.hasOwn(lampStyles,style)?style:'deco';
+      applyLampStyle(selected);
     }
     else requestBuild();
     wasm=await engine;

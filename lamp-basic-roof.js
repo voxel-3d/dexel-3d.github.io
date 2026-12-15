@@ -63,6 +63,10 @@ export function basicRoof(m,wasm,p,k,color,silver){
     slots.push(m.rotate(m.move(m.rotate(m.slice(point,7*k),[90,0,90]),[39*k,0,0]),[0,0,90*a]));
   }
   const neck=single(m.clipped(m.slice(ring,8),slots),'Вентиляционная шейка',color);
-  const peak=m.combine([m.box(48*k,48*k,2.4),m.loft(m.section(rect(44*k,44*k)),4.65,[.58,.58],2.35)]);
-  return {lower,neck,upper,peak:single(peak,'Навершие',p.trim?silver:color)};
+  const peak=m.combine([
+    m.box(48*k,48*k,2.4),m.loft(m.section(rect(44*k,44*k)),4.65,[.58,.58],2.35),
+    m.cylinder(8*k,3,6.98,7*k),m.cylinder(7*k,5,9.96,4*k),
+    m.cylinder(4*k,8,14.93,1.15*k)
+  ]);
+  return {lower,neck,upper,peak:single(peak,'Навершие со шпилем',p.trim?silver:color)};
 }

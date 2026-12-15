@@ -33,7 +33,8 @@ function baseParts(m,p,k,d,add){
 
   const deck=m.slice(shoulder,3);
   const recess=m.cylinder(p.mount*.5+.3,3.2,-.1);
-  const ledSeat=m.slice(m.round(34.6,34.6,4.3),2.1,1);
+  const ledTrack=m.subtract(chamfer(m,94*k,4*k),chamfer(m,94*k-16,3*k));
+  const ledSeat=m.slice(ledTrack,1.1,2);
   const wireCuts=p.wire?[m.box(8.5,12.5,3.2,0,0,-.1)]:[];
   for(let side=0;side<4;side++){
     for(const i of [-1,1]){
@@ -43,7 +44,7 @@ function baseParts(m,p,k,d,add){
     const socket=chamfer(m,7.5*k+.26,.85*k,50*k,50*k);
     wireCuts.push(m.rotate(m.slice(socket,1,2.1),[0,0,90*side]));
   }
-  add(single(m.clipped(deck,[p.winding==='base'?recess:ledSeat,...wireCuts]),'Основание · посадочная плита',p.body),
+  add(single(m.clipped(deck,[p.socket==='strip'?ledSeat:recess,...wireCuts]),'Основание · посадочная плита',p.body),
     [0,0,d+18],[0,0,7]);
   for(let i=0;i<4;i++){
     const a=90*i;
@@ -58,25 +59,6 @@ function baseParts(m,p,k,d,add){
       add(single(m.combine([armor,...ribs]),'Угловая накладка основания',silver),
         s=>onFace(m,m.move(s,[44*k,0,0]),61*k,d,i),[Math.cos(a*Math.PI/180)*18,Math.sin(a*Math.PI/180)*18,-6]);
     }
-  }
-}
-
-function ledCore(m,p,base,add){
-  if(p.winding==='base')return;
-  const h=p.height-2;
-  const outer=m.round(34,34,4);
-  const ring=m.subtract(outer,m.inner(outer,2.4));
-  add(single(m.slice(ring,5),'Кольцо LED · нижнее',p.body),[0,0,base-2],[0,0,10]);
-  add(single(m.slice(ring,5),'Кольцо LED · верхнее',p.body),[0,0,base+h-5],[0,0,18]);
-  for(let i=0;i<4;i++){
-    const post=m.slice(m.round(4.4,4.4,.7,14,14),h-8);
-    const teeth=[];
-    if(p.winding==='spiral')for(let z=8+i*3.55;z<h-9.8;z+=14.2){
-      const wedge=m.profile([[0,z-2.2],[2,z],[2,z+1.6],[0,z+1.6]],4);
-      teeth.push(m.move(wedge,[14,15.2,0]));
-    }
-    add(single(m.rotate(m.combine([post,...teeth]),[0,0,90*i]),'Стойка LED · '+(i+1),p.body),
-      [0,0,base+3],[0,0,14]);
   }
 }
 
@@ -163,9 +145,8 @@ export function basicPagoda(m,p,wasm,customCrown){
     }
   }
   baseParts(m,p,k,foot,add);
-  ledCore(m,p,base,add);
   const lightArea=walls(m,p,k,base,add);
-  let topHeight=cap+62,topX=0;
+  let topHeight,topX=0;
   if(p.customRoof||p.roof!=='pagoda'){
     const {roof,tiers=[],top,z}=customCrown(m,wasm,p,54.25*k);
     add(roof,[0,0,cap],[0,0,33]);
@@ -180,6 +161,7 @@ export function basicPagoda(m,p,wasm,customCrown){
     add(neck,[0,0,cap+26],[0,0,46]);
     add(upper,[0,0,cap+34],[0,0,59]);
     add(peak,[0,0,cap+55],[0,0,68]);
+    topHeight=cap+55+peak[0].solid.boundingBox().max[2];
   }
   const surfaces=view.slice();
   const anchors={bottom:base,cap,roofRadius:56*k,roofTop:topHeight,roofX:topX,baseTop:base,baseRadius:61*k,face:54.25*k};
@@ -189,5 +171,5 @@ export function basicPagoda(m,p,wasm,customCrown){
     const {place,explode}=mountAccessory(m,item,p,anchors,parts,surfaces);
     add(parts,place,explode);
   }
-  return {groups,view,exploded,lightArea,note:'BASIC v5. Печатайте окна и накладки плашмя. Вставьте матовые панели в пазы, закрепите стойки и примеряйте крышу без клея на стыке с корпусом. Соберите секции самой крыши отдельно.'};
+  return {groups,view,exploded,lightArea,note:'Печатайте окна и накладки плашмя. Вставьте матовые панели в пазы, закрепите стойки и примеряйте крышу без клея на стыке с корпусом. Соберите секции самой крыши отдельно. LED-ленту уложите на площадку вдоль основания.'};
 }

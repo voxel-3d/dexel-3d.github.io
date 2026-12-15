@@ -1,3 +1,4 @@
+import {isSilhouette} from './lamp-silhouettes.js';
 import {accessoryKinds} from './lamp-accessories.js';
 import {resolveGrille} from './lamp-grilles.js';
 import {wallCells,wallTemplateImage} from './lamp-wall-editor.js';
@@ -318,7 +319,7 @@ function wallEditor(form,onUpdate){
   return p=>{
     const before=params;
     params=p;
-    const usable=p.architecture!=='bio';
+    const usable=p.architecture!=='bio'&&!isSilhouette(p);
     panel.hidden=!usable;
     controls.hidden=mode.value==='preset';
     if(available!==p.sides){
@@ -434,6 +435,8 @@ function accessoryEditor(form,onUpdate){
   form.append(panel);
   draw();
   return p=>{
+    panel.hidden=isSilhouette(p);
+    if(panel.hidden)return [];
     if(faces!==p.sides||tiers!==p.tiers){faces=p.sides;tiers=p.tiers;draw();}
     return items.map(item=>({...item}));
   };

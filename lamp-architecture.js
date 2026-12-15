@@ -2,7 +2,6 @@ import {crownMesh,customRoofRows} from './lamp-custom-roof.js';
 import {accessoryParts,mountAccessory} from './lamp-accessories.js';
 import {wallDesign} from './lamp-wall-editor.js';
 import {grilleSection,resolveGrille} from './lamp-grilles.js';
-import {carrier} from './lamp-led.js';
 import {single,tau,rect} from './workshop-solid.js';
 
 const titanium='#9aa2b1';
@@ -237,16 +236,6 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   }
   add(single(base,'Основание',p.body),raise(lift),[0,0,0]);
   const bottom=lift+seat;
-  if(p.winding&&p.winding!=='base'){
-    const [ring,...posts]=carrier(m,p);
-    const floor=bottom-.95;
-    add(ring,raise(floor),[0,0,9]);
-    posts.forEach((post,i)=>{
-      const angle=i*tau/4;
-      const place=s=>m.rotate(m.move(s,[12,0,floor+2]),[0,0,90*i]);
-      add(post,place,[5*Math.cos(angle),5*Math.sin(angle),14]);
-    });
-  }
   if(bio){
     add(organic(m,p,clearance),raise(bottom),[-r*1.4,0,26]);
   }else{
@@ -302,7 +291,7 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const customNote=(p.manualWall?'Ручной рисунок печатайте вместе с матовой панелью, гладкой стороной вниз. ':'')+
     (p.customRoof?'Ярусы разложены отдельно. Шаг увеличивается автоматически при крутом скате, повороте или сдвиге. Соберите ярусы снизу вверх и склейте по плоским торцам. ':'')+
     (p.accessories?.some(item=>item.enabled)?'Обвес печатается отдельно. Примерьте детали в выбранных точках и приклейте плоскими площадками. ':'');
-  return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+(p.winding!=='base'?'Вклейте четыре стойки на кольцо LED. Для спирали используйте ленту шириной 8 мм с шагом 12 мм. ':'')+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'};
+  return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной. Для LED-ленты используйте площадку у основания или периметр корпуса.'};
 }
 export function lampFootprint(m,p,apothem){
   return p.plinth==='round'?m.disk(apothem/Math.cos(Math.PI/p.sides)):polygon(m,apothem,p.sides);

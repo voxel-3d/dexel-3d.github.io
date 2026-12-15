@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Лампы и ночники 3D — DEXEL 3D</title>
-  <meta name="description" content="Редактор плафонов, основания и рассеивателя. Экспорт STL и 3MF.">
+  <meta name="description" content="Генератор сборных светильников с мягкой подсветкой. Предпросмотр, разнесённый вид и экспорт STL и 3MF.">
   <link rel="canonical" href="https://dexel3d.ru/lamp-generator.html">
   <link rel="icon" href="assets/dexel-icon.png">
   <link rel="stylesheet" href="cad-suite.css">
   <link rel="stylesheet" href="tool-shell.css?v=pagoda-glass-1">
   <link rel="stylesheet" href="workshop-cad.css?v=basic-pagoda-1">
-  <link rel="stylesheet" href="lamp-style-cards.css">
+  <link rel="stylesheet" href="lamp-style-cards.css?v=lamp-silhouettes-1">
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=basic-pagoda-1"></script>
+  <script type="module" src="workshop-cad.js?v=lamp-silhouettes-1"></script>
 </head>
 <body class="cad-suite workshop-cad" data-workshop="lamp">
   <header class="tool-header">
@@ -26,15 +26,71 @@
   <main class="suite-layout">
     <form class="suite-settings" id="settings" aria-label="Параметры модели">
       <details class="lamp-style-picker" id="lamp-style-picker" open>
-        <summary>Выберите характер света</summary>
-        <p class="lighting-note">Выберите референс, чтобы применить базовые параметры стиля. Вес макета указан под 3D-превью. Время печати зависит от профиля слайсера.</p>
+        <summary>Выберите форму лампы</summary>
+        <p class="lighting-note">Выберите форму и настройте размер, цвет и свечение. На карточках показаны референсы.</p>
         <div class="lighting-grid">
-          <article class="lighting-card glass-panel">
-            <div class="lighting-card-media"><img src="assets/img/hero-pagoda-lamps.jpg" width="1152" height="864" loading="lazy" decoding="async" alt="Визуализация серии Пагода с тремя вариантами подсветки"></div>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/artdeco-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Арт-деко · веер»"></div>
             <div class="lighting-card-body">
-              <h3>Серия Пагода</h3>
-              <p>Гранёный каркас, двухъярусная крыша и сменный рассеиватель.</p>
-              <button type="button" class="lighting-card-action glass-btn" data-lamp-style="pagoda" aria-label="Применить стиль «Пагода»" aria-pressed="false">Применить стиль</button>
+              <h3>Арт-деко · веер</h3>
+              <p>Ступенчатые арки и лучевая решётка.</p>
+              <button type="button" class="lighting-card-action" data-lamp-style="deco" aria-label="Применить стиль «Арт-деко · веер»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/shoji-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Ширма Сёдзи»"></div>
+            <div class="lighting-card-body">
+              <h3>Ширма Сёдзи</h3>
+              <p>Три экрана с переплётом и просветом над основанием.</p>
+              <button type="button" class="lighting-card-action" data-lamp-style="shoji" aria-label="Применить стиль «Ширма Сёдзи»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/noren-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Норен»"></div>
+            <div class="lighting-card-body">
+              <h3>Норен</h3>
+              <p>Три подвесных световых полотна под перекладиной.</p>
+              <button type="button" class="lighting-card-action" data-lamp-style="noren" aria-label="Применить стиль «Норен»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/fuji-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Фудзи»"></div>
+            <div class="lighting-card-body">
+              <h3>Фудзи</h3>
+              <p>Горный контур и слои подсвеченных хребтов.</p>
+              <button type="button" class="lighting-card-action" data-lamp-style="fuji" aria-label="Применить стиль «Фудзи»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/origami-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Оригами»"></div>
+            <div class="lighting-card-body">
+              <h3>Оригами</h3>
+              <p>Объёмный плафон из плоских треугольных граней.</p>
+              <button type="button" class="lighting-card-action" data-lamp-style="origami" aria-label="Применить стиль «Оригами»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/pagoda-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Пагода»"></div>
+            <div class="lighting-card-body">
+              <h3>Пагода</h3>
+              <p>Ярусная крыша со шпилем и сменные матовые окна.</p>
+              <button type="button" class="lighting-card-action" data-lamp-style="pagoda" aria-label="Применить стиль «Пагода»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/bamboo-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Бамбук»"></div>
+            <div class="lighting-card-body">
+              <h3>Бамбук</h3>
+              <p>Разновысокие пластины с узкими световыми щелями.</p>
+              <button type="button" class="lighting-card-action" data-lamp-style="bamboo" aria-label="Применить стиль «Бамбук»" aria-pressed="false">Применить стиль</button>
+            </div>
+          </article>
+          <article class="lighting-card amber-glass">
+            <div class="lighting-card-media"><img src="assets/lighting/tsuki-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Цуки · луна»"></div>
+            <div class="lighting-card-body">
+              <h3>Цуки · луна</h3>
+              <p>Круглый рассеиватель в дуге полумесяца.</p>
+              <button type="button" class="lighting-card-action" data-lamp-style="tsuki" aria-label="Применить стиль «Цуки · луна»" aria-pressed="false">Применить стиль</button>
             </div>
           </article>
           <article class="lighting-card amber-glass">
@@ -44,15 +100,6 @@
               <p>Сборная конструкция из секций. Геометрический каркас, мягкие рассеиватели.</p>
               <ul class="lighting-tags"><li>Высота до 600 мм</li><li>1–4 яруса</li><li>Печать без поддержек</li></ul>
               <button type="button" class="lighting-card-action" data-lamp-style="modular" aria-label="Применить стиль «Модульная башня»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/art-deco.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Арт-деко»"></div>
-            <div class="lighting-card-body">
-              <h3>Арт-деко</h3>
-              <p>Ступенчатый силуэт, веерные орнаменты и строгая архитектурная симметрия.</p>
-              <ul class="lighting-tags"><li>Печать за один заход</li><li>E14 / LED</li><li>Высота до 245 мм</li></ul>
-              <button type="button" class="lighting-card-action" data-lamp-style="deco" aria-label="Применить стиль «Арт-деко»" aria-pressed="false">Применить стиль</button>
             </div>
           </article>
           <article class="lighting-card amber-glass">
@@ -86,10 +133,9 @@
         <details class="lighting-fdm amber-glass">
           <summary>Печать на Anycubic Kobra и других FDM-принтерах</summary>
           <ul>
-            <li>Крупные проекты делим на модули. Высоту секции подбираем под рабочую область принтера, обычно до 220–250 мм.</li>
-            <li>Для печати без поддержек проектируем наклонные поверхности с углом до 45° от вертикали. Фактические свесы проверяйте после нарезки.</li>
-            <li>Для совместимых рассеивателей в Vase Mode ориентир по ширине линии составляет 0,6–0,8 мм. Значение зависит от сопла и профиля.</li>
-            <li>В генераторе есть кабельный канал и посадочные места под E14, E27 или LED. Размеры задайте по замерам комплектующих.</li>
+            <li>В режиме «На столе печати» можно выбрать деталь и скачать её STL в печатной ориентации.</li>
+            <li>В 3MF детали сохранены отдельными объектами. При большой раскладке распределите их по столам в слайсере.</li>
+            <li>Рамы, решётки и рассеиватели панельных моделей печатайте плашмя. Перед запуском проверьте свесы в слайсере.</li>
           </ul>
         </details>
       </details>
@@ -99,9 +145,9 @@
         <label>Вид <select id="workshop-view">
           <option value="assembly">В сборе</option>
           <option value="exploded">Разнесённые узлы</option>
-          <option value="led">Каркас и намотка LED</option>
           <option value="print">На столе печати</option>
         </select></label>
+        <label hidden>Деталь <select id="lamp-print-part"><option value="">Все детали</option></select></label>
         <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
       </div>
       <div id="scene" class="suite-scene"></div>

@@ -1,3 +1,4 @@
+import {isSilhouette,silhouetteNames} from './lamp-silhouettes.js';
 import {grilleCatalog} from './lamp-grilles.js';
 
 const number=(id,label,value,min,max,step=1,when)=>({id,label,value,min,max,step,when,type:'number'});
@@ -22,25 +23,31 @@ const grilleFields=[
   {id:'grilleColor',type:'color',label:'Цвет накладки',value:'#d4af37',when:p=>hasGrille(p)&&p.grilleMode==='overlay'}
 ];
 
-export const lampSocketSizes={usb:50,rod:16,strip:36,e27:42,e14:31,candle:38};
+export const lampSocketSizes={strip:36,usb:50,e27:42,e14:31,candle:38};
 
 const pagodaSpec={architecture:'pagoda',basicPagoda:true,roof:'pagoda',plinth:'facets',profile:'polygon',
-  pattern:'smooth',bottom:100,waist:100,top:100,sides:4,wall:2,socket:'strip',mount:36,winding:'spiral',
+  pattern:'smooth',bottom:100,waist:100,top:100,sides:4,wall:2,socket:'strip',mount:36,
   trim:true,feet:true,wire:true,lattice:true,body:'#242933',accent:'#fff2d6',grilleBar:1.8,grilleDepth:1.8,
   grilleMode:'overlay',grilleColor:'#242933',grilleDensity:5,brightness:72};
 export const pagodaPresets=[
-  ['Пагода · 263 мм · градиент',{...pagodaSpec,height:175,tiers:2,screen:'pagoda-grid',glowMode:'rgb'}],
-  ['Пагода · 228 мм · янтарь',{...pagodaSpec,height:140,tiers:1,screen:'pagoda-waves',glowMode:'amber'}],
-  ['Пагода · 228 мм · бирюза',{...pagodaSpec,height:140,tiers:1,screen:'pagoda-kumiko',glowMode:'turquoise'}]
+  ['Пагода · градиент',{...pagodaSpec,height:175,tiers:2,screen:'pagoda-grid',glowMode:'rgb'}],
+  ['Пагода · янтарь',{...pagodaSpec,height:140,tiers:1,screen:'pagoda-waves',glowMode:'amber'}],
+  ['Пагода · бирюза',{...pagodaSpec,height:140,tiers:1,screen:'pagoda-kumiko',glowMode:'turquoise'}]
 ];
 
 export const lampStyles={
   pagoda:pagodaPresets[1][1],
-  modular:{winding:'spiral',socket:'strip',mount:36,tiers:2,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
-  deco:{architecture:'deco',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'step',height:170,bottom:78,waist:78,top:76,sides:4,relief:3,frequency:16},
+  modular:{socket:'strip',mount:36,tiers:2,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
+  deco:{architecture:'deco',height:131,bottom:175,wall:2},
+  shoji:{architecture:'shoji',height:105,bottom:191,wall:2},
+  noren:{architecture:'noren',height:137,bottom:157,wall:2,body:'#512728'},
+  fuji:{architecture:'fuji',height:90,bottom:204,wall:2},
+  origami:{architecture:'origami',height:111,bottom:177,wall:2},
+  bamboo:{architecture:'bamboo',height:185,bottom:106,wall:2,body:'#3d4c32'},
+  tsuki:{architecture:'tsuki',bottom:153,wall:2},
   gothic:{architecture:'gothic',roof:'spire',plinth:'facets',profile:'barrel',pattern:'gothic',height:164,bottom:82,waist:86,top:78,frequency:8,relief:6,socket:'e14',mount:31},
   bio:{architecture:'bio',roof:'flat',plinth:'round',profile:'cylinder',pattern:'twist',tiers:2,height:152,bottom:78,waist:78,top:78,frequency:30,relief:1.3},
-  cyber:{winding:'vertical',socket:'strip',mount:36,tiers:2,architecture:'cyber',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:174,bottom:78,waist:78,top:80,sides:4,frequency:16,relief:6,seed:1931}
+  cyber:{socket:'strip',mount:36,tiers:2,architecture:'cyber',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:174,bottom:78,waist:78,top:80,sides:4,frequency:16,relief:6,seed:1931}
 };
 
 export const lampExamples=[
@@ -48,10 +55,17 @@ export const lampExamples=[
   'Низкий модульный киберпанк-ночник с 8 гранями под USB',
   'Волнообразный плафон-тюльпан под LED-ленту',
   'Готическая башня со стрельчатыми арками под E14',
-  'Арт-деко со ступенчатым рельефом и 8 гранями',
-  'Фонарик оригами с 6 гранями и поворотом 30° под LED-свечу',
-  'Высокий гладкий конический рассеиватель под USB'
+  'Арт-деко с веерной решёткой, ширина 180 мм',
+  'Гранёный светильник оригами с матовыми панелями',
+  'Ширма Сёдзи с тёплым белым светом'
 ];
+
+function lampFields(fields){
+  const silhouetteFields=new Set(['architecture','height','bottom','wall','glowMode','brightness','feet','wire']);
+  return fields.map(field=>silhouetteFields.has(field.id)?field:{
+    ...field,when:p=>!isSilhouette(p)&&(!field.when||field.when(p))
+  });
+}
 
 export const flagshipTools={
   'vase-planter':{
@@ -75,11 +89,11 @@ export const flagshipTools={
   },
   lamp:{
     title:'Лампы и ночники 3D',category:'home',
-    presets:[...pagodaPresets,['Спираль E27',{profile:'amphora',pattern:'twist',socket:'e27',mount:42,height:142,waist:78}],
-      ['Панели USB',{profile:'polygon',pattern:'modular',socket:'usb',mount:50,height:76,sides:8}],
-      ['Волна',{profile:'tulip',pattern:'wave',socket:'usb',mount:50,height:116}]],
-    fields:[
-      select('architecture','Архитектура корпуса',{modular:'Модульная башня',deco:'Арт-деко',pagoda:'Пагода',gothic:'Готика',bio:'Биоморф',cyber:'Киберпанк'}),
+    presets:[...pagodaPresets,['Спираль E27',{architecture:'bio',profile:'amphora',pattern:'twist',socket:'e27',mount:42,height:142,waist:78}],
+      ['Панели USB',{architecture:'modular',profile:'polygon',pattern:'modular',socket:'usb',mount:50,height:76,sides:8}],
+      ['Волна',{architecture:'bio',profile:'tulip',pattern:'wave',socket:'usb',mount:50,height:116}]],
+    fields:lampFields([
+      select('architecture','Архитектура корпуса',{...silhouetteNames,pagoda:'Пагода',modular:'Модульная башня',gothic:'Готика',bio:'Биоморф',cyber:'Киберпанк'}),
       check('basicPagoda','Точные узлы BASIC v5',false,p=>p.architecture==='pagoda'&&p.sides===4),
       select('roof','Форма крышки',{terrace:'Ступенчатая',spire:'Скатная',pagoda:'Двухъярусная пагода',flat:'Плоский козырёк'}),
       check('stepped','Ступенчатая крышка',true,p=>!p.customRoof),
@@ -96,18 +110,17 @@ export const flagshipTools={
       check('feet','Ножки с нижней подсветкой',true),
       select('glowMode','Режим свечения',{amber:'Тёплый янтарь',sunset:'Мягкий закат / градиент',neutral:'Тёплый белый 3000K',rgb:'Градиент RGB',turquoise:'Бирюза',off:'Выключено (дневной свет)'}),
       {...number('brightness','Яркость свечения, %',72,0,100,1,p=>p.glowMode!=='off'),type:'range'},
-      select('winding','Размещение LED',{base:'Нижняя шайба / патрон',spiral:'Спираль по каркасу',vertical:'Вертикальные линейки'}),
-      select('socket','Основание под',{usb:'USB-шайба',rod:'LED-стержень',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'},p=>p.winding==='base'),
-      number('mount','Посадка вставки (по замеру), мм',50,10,105,.5,p=>p.winding==='base'),
-      check('wire','Вырез под провод',true),profile(),surface(),number('height','Высота корпуса, мм',146,45,230),
-      number('bottom','Ширина у основания, мм',90,48,210),number('waist','Диаметр талии, мм',105,35,215),
+      select('socket','Посадка под источник света',{strip:'LED-лента по периметру',usb:'Плоский USB-модуль',e27:'Патрон E27',e14:'Патрон E14',candle:'LED-свеча'}),
+      number('mount','Диаметр посадки, мм',50,10,105,.5,p=>p.socket!=='strip'),
+      check('wire','Вырез под провод',true),profile(),surface(),number('height','Высота корпуса, мм',146,45,230,1,p=>p.architecture!=='tsuki'),
+      number('bottom','Ширина корпуса, мм',90,48,210),number('waist','Диаметр талии, мм',105,35,215),
       number('top','Диаметр верха, мм',92,36,220),number('wall','Стенка рассеивателя, мм',1.6,.8,2.8,.1),
       number('sides','Грани каркаса, шт.',6,4,8,2),
       number('frequency','Повторы узора',14,4,36,1,p=>p.pattern!=='smooth'),
       number('relief','Глубина узора, мм',2.4,0,7,.1,p=>p.pattern!=='smooth'),
       number('twist','Скручивание, °',66,-180,180,1,p=>p.pattern==='twist'||p.profile==='polygon'),
       number('seed','Seed формы',1,1,2147483647),...grilleFields
-    ]
+    ])
   },
   'drawer-cabinet':{
     title:'Тумбочки и модульные ящики',category:'workshop',
@@ -184,14 +197,24 @@ export function lampFromPrompt(source){
     const value=Number(match[1].replace(',','.'))*(match[2]==='см'?10:1);
     return Math.max(min,Math.min(max,Math.round(value)));
   };
-  const height=length(text.match(/высот[аой]*\s*(\d+(?:[.,]\d+)?)\s*(мм|см)/u),45,230,(high?150:low?61:104)+seed%21);
-  const bottom=length(text.match(/(?:диаметр[аом]*|ширин[аой]*)\s*(\d+(?:[.,]\d+)?)\s*(мм|см)/u),48,210,(low?82:92)+seed%11);
-  const architecture=test(/пагод/)?'pagoda':test(/кибер|индустриал/)?'cyber':pattern==='gothic'?'gothic':
-    test(/арт.деко/)?'deco':test(/биоморф|волно|тюльпан|органич/)?'bio':'modular';
+  const heightInput=text.match(/высот[аой]*\s*(\d+(?:[.,]\d+)?)\s*(мм|см)/u);
+  const widthInput=text.match(/(?:диаметр[аом]*|ширин[аой]*)\s*(\d+(?:[.,]\d+)?)\s*(мм|см)/u);
+  const height=length(heightInput,45,230,(high?150:low?61:104)+seed%21);
+  const bottom=length(widthInput,48,210,(low?82:92)+seed%11);
+  const architecture=[
+    [/пагод/,'pagoda'],[/арт?.деко|веер/,'deco'],[/сёдзи|седзи|сёджи|ширм/,'shoji'],[/норен|подвесн.*полотн/,'noren'],
+    [/фудзи|горн.*контур/,'fuji'],[/оригами/,'origami'],[/бамбук/,'bamboo'],[/цуки|лун|полумесяц/,'tsuki'],
+    [/кибер|индустриал/,'cyber'],[/готик|стрельчат/,'gothic'],[/биоморф|волно|тюльпан|органич/,'bio']
+  ].find(([rule])=>test(rule))?.[1]??'modular';
+  if(isSilhouette({architecture})||architecture==='pagoda'){
+    const style=lampStyles[architecture];
+    return {...style,
+      height:length(heightInput,45,230,style.height??146),
+      bottom:length(widthInput,48,210,style.bottom),
+      glowMode:lampGlowMode(test)};
+  }
   const roof=test(/плоск|козыр/)?'flat':test(/скат|шпил|остроконеч/)?'spire':lampStyles[architecture].roof;
-  const glowMode=test(/выключ|дневн|без свеч/)?'off':test(/rgb|ргб/)?'rgb':test(/бирюз/)?'turquoise':test(/закат|градиент/)?'sunset':
-    test(/нейтрал|белый свет/)?'neutral':'amber';
-  return {seed,pattern,profile,winding:socket==='strip'?'spiral':'base',socket,mount:lampSocketSizes[socket],architecture,roof,glowMode,
+  return {seed,pattern,profile,socket,mount:lampSocketSizes[socket],architecture,roof,glowMode:lampGlowMode(test),
     plinth:test(/кругл.*основан/)?'round':lampStyles[architecture].plinth,
     trim:!test(/без наклад/),feet:!test(/без ножек/),
     height,bottom,waist:narrow?Math.round(bottom*.73):bottom+7+seed%9,
@@ -199,4 +222,12 @@ export function lampFromPrompt(source){
     frequency:test(/част|мелк/)?22+seed%9:9+seed%10,
     sides:face?Math.min(8,Math.max(4,2*Math.round(+face[1]/2))):4+2*(seed%3),
     twist:twist?Math.min(180,Math.max(-180,+twist[1])):50+seed%75,relief:1.6+seed%15*.15};
+}
+
+function lampGlowMode(test){
+  if(test(/выключ|дневн|без свеч/))return 'off';
+  if(test(/rgb|ргб/))return 'rgb';
+  if(test(/бирюз/))return 'turquoise';
+  if(test(/закат|градиент/))return 'sunset';
+  return test(/нейтрал|белым светом|белый свет/)?'neutral':'amber';
 }

@@ -1,3 +1,4 @@
+import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js';
 import {basicPagoda} from './lamp-basic-pagoda.js';
 import {crown,lampArchitecture,lampFootprint,lampRegister,lampVentCuts,petalOffset} from './lamp-architecture.js';
 import {single,tau} from './workshop-solid.js';
@@ -155,14 +156,12 @@ export function vasePlanter(m,p,art,wasm){
 }
 
 export function lamp(m,p,art,wasm){
+  if(isSilhouette(p))return silhouetteLamp(m,p);
   if(p.basicPagoda&&p.architecture==='pagoda'&&p.sides===4)return basicPagoda(m,p,wasm,crown);
   const ratio=p.profile==='polygon'?Math.cos(Math.PI/p.sides):1;
   const bottom=Math.max(p.bottom,(p.mount+2*(p.wall+6))/ratio);
   const params={...p,bottom,floor:0,flatCollar:6,roundDock:true};
   const rings=vesselRings({...params,floor:.25});
-  if(p.winding!=='base'){
-    for(const ring of rings.radii)for(let i=0;i<ring.length;i++)ring[i]=Math.max(ring[i],21+p.wall);
-  }
   const shadeRings=p.architecture==='bio'?{
     ...rings,radii:rings.radii.map((ring,i)=>ring.map(value=>value+petalOffset(p,rings.heights[i])))
   }:rings;
@@ -182,13 +181,16 @@ export function lamp(m,p,art,wasm){
   const outerGuide=m.subtract(shelf,m.disk(r+fit));
   const receiver=m.subtract(m.disk(inner),m.disk(inner-3.1));
   const socketLand=m.subtract(m.disk(socketRadius+2.35),m.disk(socketRadius+.25));
-  const insideGuide=m.sectionUnion([receiver,socketLand]);
+  const insideGuide=p.socket==='strip'?receiver:m.sectionUnion([receiver,socketLand]);
   const deck=m.combine([m.slice(lower,1.82),m.loft(lower,2.55,Array(2).fill(plinth/(plinth+2.4)),1.8),
     m.slice(upper,floor-4.3,4.3),register,
     m.slice(outerGuide,collar+.05,floor-.05),m.slice(insideGuide,collar+.05,floor-.05)]);
   const feet=p.feet?lampVentCuts(m,p,(plinth+3)/Math.cos(Math.PI/p.sides),r+3):[];
   const through=['e27','e14'].includes(p.socket);
-  const recess=m.cylinder(socketRadius+.25,floor+collar+.5,through?-.2:floor-.95);
+  const ledRadius=inner-4.1;
+  const recess=p.socket==='strip'?
+    m.slice(m.subtract(m.disk(ledRadius),m.disk(ledRadius-8)),2,floor-1.25):
+    m.cylinder(socketRadius+.25,floor+collar+.5,through?-.2:floor-.95);
 
   const keys=[],slots=[];
   const angular=(outline,start,sweep)=>m.rotate(m.revolve(outline,sweep),[0,0,start]);
@@ -208,7 +210,8 @@ export function lamp(m,p,art,wasm){
   // The outlet is open at the outer edge. Its roof rises at 45°.
   const notch=p.wire?m.rotate(m.profile([[-3.4,-.14],[3.4,-.14],[.04,3.8]],(plinth+4)/Math.cos(Math.PI/p.sides)),[0,0,90]):null;
   const outlet=notch?m.move(notch,[0,-(plinth+4)/(2*Math.cos(Math.PI/p.sides)),0]):null;
-  const cablePort=p.wire&&!through?m.move(m.cylinder(3.2,floor+.15,-.1),[0,-5.5,0]):null;
+  const cableY=p.socket==='strip'?4-ledRadius:-5.5;
+  const cablePort=p.wire&&!through?m.move(m.cylinder(3.2,floor+.15,-.1),[0,cableY,0]):null;
   const base=m.clipped(deck,[recess,...(cablePort?[cablePort]:[]),...slots,...feet,...(outlet?[outlet]:[])]);
   const lifted=m.move(m.rotate(shade,[0,0,21]),[0,0,floor]);
   return lampArchitecture(m,wasm,p,clearance,shade,lifted,base,floor);
