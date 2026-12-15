@@ -151,7 +151,6 @@ function fieldset(title,items){
         renderModel();
         return;
       }
-      if(id==='lamp'&&tool.fields.includes(field)) markLampStyle();
       if(id==='lamp'&&field.id==='socket') $('mount').value=lampSocketSizes[input.value];
       if(field.type!=='file') requestBuild();
     });
@@ -201,11 +200,6 @@ function markLampStyle(style){
   for(const button of lampStyleButtons){
     const selected=button.dataset.lampStyle===style;
     button.setAttribute('aria-pressed',String(selected));
-    if(selected){
-      const card=button.closest('.lighting-card');
-      const list=card.closest('.lighting-grid');
-      list.scrollLeft+=card.getBoundingClientRect().left-list.getBoundingClientRect().left;
-    }
   }
 }
 
@@ -228,8 +222,9 @@ function applyPreset(params,style=params.architecture){
   requestBuild();
 }
 function presetsSection(){
-  const container=document.createElement('fieldset');
-  const legend=document.createElement('legend');
+  const container=document.createElement(id==='lamp'?'details':'fieldset');
+  if(id==='lamp') container.className='lamp-extra';
+  const legend=document.createElement(id==='lamp'?'summary':'legend');
   legend.textContent='Быстрые пресеты';
   const choices=document.createElement('div');
   choices.className='suite-actions';
@@ -245,8 +240,9 @@ function presetsSection(){
   form.append(container);
 }
 function promptSection(){
-  const section=document.createElement('fieldset');
-  const legend=document.createElement('legend');
+  const section=document.createElement('details');
+  section.className='lamp-extra';
+  const legend=document.createElement('summary');
   legend.textContent='Генерация формы по промпту';
   const label=document.createElement('label');
   label.textContent='Опишите плафон';

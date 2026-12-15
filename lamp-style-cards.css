@@ -109,18 +109,76 @@
 .lighting-fdm ul { margin: .75rem 0 0; padding-inline-start: 1.15rem; color: #e0d5c7; }
 .lighting-fdm li + li { margin-top: .5em; }
 
-.lamp-style-picker { margin-bottom: 1rem; }
-.lamp-style-picker .lighting-grid {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: min(81%,250px);
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  padding: 4px 3px 10px;
-  scrollbar-color: #a36329 #252528;
+.lamp-style-picker { margin-bottom: .6rem; }
+.lamp-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+  margin: .65rem 0;
 }
-.lamp-style-picker .lighting-card { scroll-snap-align: start; }
-.lamp-style-picker .lighting-fdm { margin-top: 10px; font-size: .86rem; }
+.lamp-choice {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  padding: 0 0 .5rem;
+  border: 1px solid #47454a;
+  border-radius: 10px;
+  background: #22242a;
+  color: #fff3e4;
+  text-align: left;
+  cursor: pointer;
+}
+.lamp-choice img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 9px 9px 0 0;
+}
+.lamp-choice strong, .lamp-choice span {
+  padding-inline: .5rem;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.lamp-choice strong { margin-top: .4rem; font-size: .865rem; }
+.lamp-choice span { margin-top: .12rem; font-size: .765rem; color: #c9c6c1; }
+.lamp-choice:hover { border-color: #df9d4c; }
+.lamp-choice[aria-pressed="true"] {
+  border-color: #ffb34e;
+  box-shadow: 0 0 0 1px #ffb34e;
+  background: #412e1e;
+  color: #ffd18e;
+}
+.lamp-choice[aria-pressed="true"]::after {
+  content: "✓";
+  position: absolute;
+  top: .35rem;
+  right: .35rem;
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  color: #20170d;
+  background: #ffb34e;
+  font-weight: 800;
+  box-shadow: 0 1px 5px #0008;
+}
+.lamp-choice:focus-visible, .lamp-extra summary:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.lamp-style-picker .lighting-fdm, .lamp-extra {
+  margin: 0 0 .55rem;
+  padding: .6rem .7rem;
+  border: 1px solid #484039;
+  border-radius: 8px;
+  font-size: .88rem;
+}
+.lamp-extra summary { color: #ffce90; font-weight: 650; cursor: pointer; }
+.lamp-extra[open] summary { margin-bottom: .55rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .lighting-card { transition: none; }

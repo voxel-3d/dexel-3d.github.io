@@ -10,12 +10,12 @@
   <link rel="stylesheet" href="cad-suite.css">
   <link rel="stylesheet" href="tool-shell.css?v=pagoda-glass-1">
   <link rel="stylesheet" href="workshop-cad.css?v=lamp-all-plates-1">
-  <link rel="stylesheet" href="lamp-style-cards.css?v=deco-fan-2">
+  <link rel="stylesheet" href="lamp-style-cards.css?v=lamp-picker-1">
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=fuji-hood-1"></script>
+  <script type="module" src="workshop-cad.js?v=lamp-picker-1"></script>
 </head>
 <body class="cad-suite workshop-cad" data-workshop="lamp">
   <header class="tool-header">
@@ -27,108 +27,67 @@
     <form class="suite-settings" id="settings" aria-label="Параметры модели">
       <details class="lamp-style-picker" id="lamp-style-picker" open>
         <summary>Выберите форму лампы</summary>
-        <p class="lighting-note">Выберите форму и настройте размер, цвет и свечение. На карточках показаны референсы.</p>
-        <div class="lighting-grid">
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/artdeco-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Арт-деко · веер»"></div>
-            <div class="lighting-card-body">
-              <h3>Арт-деко · веер</h3>
-              <p>Семь арок, латунные лучи и ажурный цоколь.</p>
-              <button type="button" class="lighting-card-action" data-lamp-style="deco" aria-label="Применить стиль «Арт-деко · веер»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/shoji-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Ширма Сёдзи»"></div>
-            <div class="lighting-card-body">
-              <h3>Ширма Сёдзи</h3>
-              <p>Три экрана с переплётом и просветом над основанием.</p>
-              <button type="button" class="lighting-card-action" data-lamp-style="shoji" aria-label="Применить стиль «Ширма Сёдзи»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/noren-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Норен»"></div>
-            <div class="lighting-card-body">
-              <h3>Норен</h3>
-              <p>Три подвесных световых полотна под перекладиной.</p>
-              <button type="button" class="lighting-card-action" data-lamp-style="noren" aria-label="Применить стиль «Норен»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/fuji-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Фудзи»"></div>
-            <div class="lighting-card-body">
-              <h3>Фудзи</h3>
-              <p>Горный контур и слои подсвеченных хребтов.</p>
-              <button type="button" class="lighting-card-action" data-lamp-style="fuji" aria-label="Применить стиль «Фудзи»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/origami-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Оригами»"></div>
-            <div class="lighting-card-body">
-              <h3>Оригами</h3>
-              <p>Объёмный плафон из плоских треугольных граней.</p>
-              <button type="button" class="lighting-card-action" data-lamp-style="origami" aria-label="Применить стиль «Оригами»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/pagoda-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Пагода»"></div>
-            <div class="lighting-card-body">
-              <h3>Пагода</h3>
-              <p>Ярусная крыша со шпилем и сменные матовые окна.</p>
-              <button type="button" class="lighting-card-action" data-lamp-style="pagoda" aria-label="Применить стиль «Пагода»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/bamboo-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Бамбук»"></div>
-            <div class="lighting-card-body">
-              <h3>Бамбук</h3>
-              <p>Разновысокие пластины с узкими световыми щелями.</p>
-              <button type="button" class="lighting-card-action" data-lamp-style="bamboo" aria-label="Применить стиль «Бамбук»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/tsuki-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="Референс формы «Цуки · луна»"></div>
-            <div class="lighting-card-body">
-              <h3>Цуки · луна</h3>
-              <p>Круглый рассеиватель в дуге полумесяца.</p>
-              <button type="button" class="lighting-card-action" data-lamp-style="tsuki" aria-label="Применить стиль «Цуки · луна»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/modular.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Модульная башня»"></div>
-            <div class="lighting-card-body">
-              <h3>Модульная башня</h3>
-              <p>Сборная конструкция из секций. Геометрический каркас, мягкие рассеиватели.</p>
-              <ul class="lighting-tags"><li>Высота до 600 мм</li><li>1–4 яруса</li><li>Печать без поддержек</li></ul>
-              <button type="button" class="lighting-card-action" data-lamp-style="modular" aria-label="Применить стиль «Модульная башня»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/gothic.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Готическая башня»"></div>
-            <div class="lighting-card-body">
-              <h3>Готическая башня</h3>
-              <p>Стрельчатые арки, контрфорсы и резные витражные панели с тёплым светом.</p>
-              <ul class="lighting-tags"><li>Разборный корпус</li><li>Слой до 0,16 мм</li><li>E14 / E27</li></ul>
-              <button type="button" class="lighting-card-action" data-lamp-style="gothic" aria-label="Применить стиль «Готическая башня»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/biomorphic.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Биоморфный свет»"></div>
-            <div class="lighting-card-body">
-              <h3>Биоморфный свет</h3>
-              <p>Плавные природные линии, волны и спиральные текстуры. Идеально для Vase Mode.</p>
-              <ul class="lighting-tags"><li>Спиральная печать ≈ 3 ч</li><li>Сверхлёгкий рассеиватель</li><li>Рассеянный свет</li></ul>
-              <button type="button" class="lighting-card-action" data-lamp-style="bio" aria-label="Применить стиль «Биоморфный свет»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
-          <article class="lighting-card amber-glass">
-            <div class="lighting-card-media"><img src="assets/lighting/cyberpunk.webp" width="1344" height="756" loading="lazy" decoding="async" alt="Визуализация стиля «Киберпанк»"></div>
-            <div class="lighting-card-body">
-              <h3>Киберпанк</h3>
-              <p>Индустриальные рёбра, вентиляционные решётки и сложная многослойная геометрия.</p>
-              <ul class="lighting-tags"><li>Двухцветная сборка</li><li>RGB-подсветка</li><li>Усиленный корпус</li></ul>
-              <button type="button" class="lighting-card-action" data-lamp-style="cyber" aria-label="Применить стиль «Киберпанк»" aria-pressed="false">Применить стиль</button>
-            </div>
-          </article>
+        <div class="lamp-choices">
+          <button type="button" class="lamp-choice" data-lamp-style="deco" aria-pressed="false">
+            <img src="assets/lighting/artdeco-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="">
+            <strong>Арт-деко · веер</strong>
+            <span>Семь арок и лучи</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="shoji" aria-pressed="false">
+            <img src="assets/lighting/shoji-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="">
+            <strong>Ширма Сёдзи</strong>
+            <span>Три экрана</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="noren" aria-pressed="false">
+            <img src="assets/lighting/noren-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="">
+            <strong>Норен</strong>
+            <span>Подвесные панели</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="fuji" aria-pressed="false">
+            <img src="assets/lighting/fuji-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="">
+            <strong>Фудзи</strong>
+            <span>Горные гряды</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="origami" aria-pressed="false">
+            <img src="assets/lighting/origami-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="">
+            <strong>Оригами</strong>
+            <span>Гранёный плафон</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="pagoda" aria-pressed="false">
+            <img src="assets/lighting/pagoda-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="">
+            <strong>Пагода</strong>
+            <span>Ярусная крыша</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="bamboo" aria-pressed="false">
+            <img src="assets/lighting/bamboo-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="">
+            <strong>Бамбук</strong>
+            <span>Световые щели</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="tsuki" aria-pressed="false">
+            <img src="assets/lighting/tsuki-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="">
+            <strong>Цуки · луна</strong>
+            <span>Диск в полумесяце</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="modular" aria-pressed="false">
+            <img src="assets/lighting/modular.webp" width="1344" height="756" loading="lazy" decoding="async" alt="">
+            <strong>Модульная башня</strong>
+            <span>Сборные секции</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="gothic" aria-pressed="false">
+            <img src="assets/lighting/gothic.webp" width="1344" height="756" loading="lazy" decoding="async" alt="">
+            <strong>Готическая башня</strong>
+            <span>Стрельчатые арки</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="bio" aria-pressed="false">
+            <img src="assets/lighting/biomorphic.webp" width="1344" height="756" loading="lazy" decoding="async" alt="">
+            <strong>Биоморфный свет</strong>
+            <span>Плавные спирали</span>
+          </button>
+          <button type="button" class="lamp-choice" data-lamp-style="cyber" aria-pressed="false">
+            <img src="assets/lighting/cyberpunk.webp" width="1344" height="756" loading="lazy" decoding="async" alt="">
+            <strong>Киберпанк</strong>
+            <span>Рёбра и решётки</span>
+          </button>
         </div>
         <details class="lighting-fdm amber-glass">
           <summary>Печать на Anycubic Kobra и других FDM-принтерах</summary>
