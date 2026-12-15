@@ -38,7 +38,7 @@ export const pagodaPresets=[
 export const lampStyles={
   pagoda:pagodaPresets[1][1],
   modular:{socket:'strip',mount:36,tiers:2,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
-  deco:{architecture:'deco',height:112,bottom:190,wall:2,body:'#22252a',accent:'#ffe6bd'},
+  deco:{architecture:'deco',height:125,bottom:196,brightness:82,glowMode:'amber',wall:2,body:'#22252a',accent:'#ffe6bd'},
   shoji:{architecture:'shoji',height:105,bottom:191,wall:2},
   noren:{architecture:'noren',height:137,bottom:157,wall:2,body:'#512728'},
   fuji:{architecture:'fuji',height:80,bottom:360,wall:2,body:'#28272a',accent:'#ffe6bd',glowMode:'amber',brightness:82},

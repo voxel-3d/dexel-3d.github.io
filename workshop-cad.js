@@ -350,7 +350,7 @@ function setView(side){
   const printing=$('workshop-view')?.value==='print';
   const fan=id==='lamp'&&model?.params.architecture==='deco';
   let direction=id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
-  if(fan)direction=$('workshop-view').value==='exploded'?[1.1,-1,.7]:[.52,-1.7,.35];
+  if(fan)direction=$('workshop-view').value==='exploded'?[1.1,-1,.7]:[.63,-1.85,.32];
   if(model?.params.architecture==='fuji')direction=$('workshop-view').value==='exploded'?[.68,-1,.78]:[.32,-1.7,.26];
   if(plateControls){
     controls.enabled=!printing;
@@ -505,7 +505,7 @@ function radialMap(stops){
   return texture;
 }
 
-const creamMap=id==='lamp'?radialMap([[0,'#ffe6bd'],[.32,'#ffe6bd'],[1,'#f5b96b']]):null;
+const creamMap=id==='lamp'?radialMap([[0,'#fff0c8'],[.25,'#ffecb4'],[.56,'#ffcb8a'],[1,'#dca478']]):null;
 const floorGlow=id==='lamp'?new THREE.Mesh(new THREE.PlaneGeometry(1,1),
   new THREE.MeshBasicMaterial({
     map:radialMap([[0,'#ffd899'],[.46,'#ffb96499'],[1,'#ff9b4200']]),
@@ -517,14 +517,14 @@ function lightFan(geometry,material,origin,params){
   const points=geometry.attributes.position;
   const uv=new Float32Array(points.count*2);
   for(let i=0;i<points.count;i++){
-    uv[2*i]=.5+points.getX(i)/(params.bottom*1.12);
-    uv[2*i+1]=.5+(points.getZ(i)-origin)/(params.height*2.15);
+    uv[2*i]=.5+points.getX(i)/(params.bottom*1.16);
+    uv[2*i+1]=.5+(points.getZ(i)-origin)/(params.height*2.06);
   }
   geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   material.emissive.set(0xffffff);
   material.emissiveMap=creamMap;
   material.roughness=.85;
-  material.emissiveIntensity*=.89;
+  material.emissiveIntensity*=.86;
 }
 
 function woodGrain(){
@@ -728,9 +728,9 @@ function renderModel(){
     floorGlow.visible=(fan||(fuji&&feet))&&lampBrightness>0&&view==='assembly';
     if(fan||fuji){
       lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
-      floorGlow.scale.set(bottom*(fuji?1.18:1.55),fuji?Math.max(145,bottom*.46):bottom*.85,1);
-      floorGlow.position.set(0,fuji?-22:-bottom*.065,-.14);
-      floorGlow.material.opacity=Math.min(1,lampBrightness*(fuji?.77:1.13));
+      floorGlow.scale.set(bottom*(fuji?1.18:1.55),fuji?Math.max(145,bottom*.46):bottom*.76,1);
+      floorGlow.position.set(0,fuji?-22:-bottom*.097,-.14);
+      floorGlow.material.opacity=Math.min(1,lampBrightness*(fuji?.77:.92));
       floorGlow.material.color.set(model.params.glowMode==='amber'?'#ffffff':glowColor);
     }
     platePicker.closest('label').hidden=view!=='print';
