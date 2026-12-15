@@ -51,7 +51,7 @@ function noren(s){
   const roofDepth=depth*.89;
   s.part(m.box(w+6,roofDepth,beam),'Верхняя перекладина',s.p.body,
     solid=>m.move(solid,[0,depth*.14,s.deck+h]),false,[0,0,38]);
-  if(needsJoint(m,m.box(w+6,roofDepth,beam))){
+  if(needsJoint(m.box(w+6,roofDepth,beam))){
     s.panel(m.round(18,beam,.5,0,h+beam/2),1.2,'Накладка балки',s.p.body,depth*.14-roofDepth/2-1.2);
   }
   const width=(w-2*leg)/3;
@@ -81,7 +81,7 @@ function fuji(s){
   s.slot(w,0,-21,s.frameDepth);
   // Hide the centre joints of the stacked landscapes with narrow mullions.
   for(const [shape,y,name] of [[peak,s.depth*.19,'Вершина'],[middle,0,'Дальний план'],[low,-21,'Передний план']]){
-    if(needsJoint(m,m.slice(shape,1))){
+    if(needsJoint(m.slice(shape,1))){
       const strip=m.intersect(shape,m.round(13,h,0,1.5,h/2));
       s.panel(strip,1.2,'Стыковая планка · '+name,s.p.body,y-1.2);
     }
@@ -217,7 +217,10 @@ export function silhouetteLamp(m,p){
   builders[p.architecture]({m,p,w,h,wall,depth,deck,frameDepth,rail,part,panel,slot,slotShape,screen});
 
   const landscape=p.architecture==='fuji',folded=p.architecture==='origami';
-  const baseDepth=depth+(landscape?14:8);
+  // Leave the rear cable channel and the front ridge seat inside the
+  // slim plinth on wide screens. The panel positions stay unchanged.
+  const slim=w+12>250&&w+12<=300&&(landscape||p.architecture==='shoji');
+  const baseDepth=slim?52:depth+(landscape?14:8);
   const base=m.round(w+12,baseDepth,3);
   const y=folded?Math.max(0,depth*.30-13):landscape?-9.5:-11;
   const length=folded?w*.34:p.architecture==='noren'?w*.68:w-8;
@@ -238,11 +241,11 @@ export function silhouetteLamp(m,p){
   part(plinth,'Основание',p.body,solid=>m.move(solid,[0,0,lift]));
   groups.at(-1)[0].seamOffset=-12;
   groups.unshift(groups.pop());
-  if(needsJoint(m,plinth)){
+  if(needsJoint(plinth)){
     panel(m.round(18,7,.6,-10,-3.5),1.2,'Накладка стыка основания',p.body,-baseDepth/2-1.2);
   }
   if(lift)for(const side of [-1,1]){
-    part(m.slice(m.round(10,depth*.77,1.8),lift),'Опора основания',p.body,
+    part(m.slice(m.round(10,Math.min(depth*.77,baseDepth-3),1.8),lift),'Опора основания',p.body,
       solid=>m.move(solid,[side*w*.4,0,0]),false,[side*13,0,-11]);
   }
   return {groups,view,exploded,led,note:assemblyNotes[p.architecture]+' Печатайте панели плашмя.'};

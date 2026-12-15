@@ -30,21 +30,47 @@ export function binarySTL(parts) {
 const xmlEscapes={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'};
 const xmlName = name => name ? ' name="'+name.replace(/[&<>"']/g,char=>xmlEscapes[char])+'"' : '';
 
-export async function color3MF(parts, groups=[parts.length]) {
+// Plate instances refer to the printable assemblies, not their colour meshes.
+function plateSettings(assemblies,count){
+  const meta=(key,value)=>`<metadata key="${key}" value="${value}"/>`;
+  const objects=assemblies.map(({id,name,first,size})=>{
+    const parts=Array.from({length:size},(_,i)=>
+      `<part id="${first+i}" subtype="normal_part">${meta('name',name+'_'+(i+1))}</part>`);
+    return `<object id="${id}">${meta('name',name)}${parts.join('')}</object>`;
+  });
+  const plates=Array.from({length:count},(_,index)=>{
+    const instances=assemblies.filter(a=>a.plate===index).map(({id})=>
+      `<model_instance>${meta('object_id',id)}${meta('instance_id',0)}${meta('identify_id',id)}</model_instance>`);
+    return `<plate>${meta('plater_id',index+1)}${meta('plater_name','Стол '+(index+1))}${instances.join('')}</plate>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?><config>${objects.join('')}${plates.join('')}</config>`;
+}
+
+export async function color3MF(parts, groups=[parts.length], {plateCount=0}={}) {
   const JSZip = window.JSZip;
   const colors = [...new Set(parts.map(part=>part.color))];
-  const objects = parts.map(({positions,color,name,indices},i)=>{
+  const names=parts.map(({plate,name},i)=>plateCount
+    ? 'Table_'+String(plate+1).padStart(2,'0')+'_'+(name||'Деталь').replace(/[^а-яёa-z0-9]+/gi,'_')+'_'+(i+1)
+    : name);
+  const objects = parts.map(({positions,color,indices,angle},i)=>{
+    const name=names[i];
     const points = new Map(), vertices = [], faces = [];
     const vertex = (x,y,z)=>`<vertex x="${x}" y="${y}" z="${z}"/>`;
     const triangle = (a,b,c)=>`<triangle v1="${a}" v2="${b}" v3="${c}"/>`;
     const round=n=>Math.round(n*1e6)/1e6;
+    // The preview already contains the rotation. Undo it in local space
+    // so the build item's matrix applies it exactly once.
+    const radians=plateCount&&angle?angle*Math.PI/180:0;
+    const c=Math.cos(radians),s=Math.sin(radians);
+    const point=j=>[round(c*positions[j]+s*positions[j+1]),
+      round(c*positions[j+1]-s*positions[j]),round(positions[j+2])];
     if (indices) {
-      for (let j=0;j<positions.length;j+=3) vertices.push(vertex(round(positions[j]),round(positions[j+1]),round(positions[j+2])));
+      for (let j=0;j<positions.length;j+=3) vertices.push(vertex(...point(j)));
       for (let j=0;j<indices.length;j+=3) faces.push(triangle(indices[j],indices[j+1],indices[j+2]));
     } else {
       let face = [];
       for (let j=0;j<positions.length;j+=3) {
-        const x=round(positions[j]),y=round(positions[j+1]),z=round(positions[j+2]);
+        const [x,y,z]=point(j);
         const key = `${x},${y},${z}`;
         if (!points.has(key)) {
           points.set(key,vertices.length);
@@ -57,20 +83,31 @@ export async function color3MF(parts, groups=[parts.length]) {
         }
       }
     }
-    return `<object id="${i+2}" type="model" pid="1" pindex="${colors.indexOf(color)}"${xmlName(name)}><mesh><vertices>${vertices.join('')}</vertices><triangles>${faces.join('')}</triangles></mesh></object>`;
+    return `<object id="${i+2}" type="model" pid="1" pindex="${colors.indexOf(color)}"${xmlName(plateCount?name+'_Mesh':name)}><mesh><vertices>${vertices.join('')}</vertices><triangles>${faces.join('')}</triangles></mesh></object>`;
   });
   const bases = colors.map((color,i)=>`<base name="Color ${i+1}" displaycolor="${color.toUpperCase()}"/>`).join('');
   let nextComponent=2;
   const assemblies=groups.map((count,i)=>{
     const id=parts.length+2+i;
+    const first=nextComponent,{plate,angle=0}=parts[first-2];
+    const name=plateCount?names[first-2]:null;
     const components=Array.from({length:count},()=>`<component objectid="${nextComponent++}"/>`).join('');
-    return {id,xml:`<object id="${id}" type="model"><components>${components}</components></object>`};
+    return {id,plate,angle,name,first,size:count,xml:`<object id="${id}" type="model"${xmlName(name)}><components>${components}</components></object>`};
   });
-  const items=assemblies.map(({id})=>`<item objectid="${id}"/>`).join('');
+  const items=assemblies.map(({id,plate,angle})=>{
+    // Layout coordinates are centred on each 260 mm bed. Keep mesh
+    // coordinates local to preserve precision on distant beds.
+    const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180);
+    const transform=plateCount?` transform="${c} ${s} 0 ${-s} ${c} 0 0 0 1 ${130+300*plate} 130 0"`:'';
+    return `<item objectid="${id}"${transform}/>`;
+  }).join('');
   const zip = new JSZip();
-  zip.file('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>');
+  const configType=plateCount?'<Default Extension="config" ContentType="application/xml"/>':'';
+  const metadata=plateCount?'<metadata name="Application">DEXEL 3D</metadata><metadata name="OrcaSlicer">2.3.2</metadata>':'';
+  if(plateCount)zip.file('Metadata/model_settings.config',plateSettings(assemblies,plateCount));
+  zip.file('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'+configType+'</Types>');
   zip.file('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>');
-  zip.file('3D/3dmodel.model',`<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="ru" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><basematerials id="1">${bases}</basematerials>${objects.join('')}${assemblies.map(({xml})=>xml).join('')}</resources><build>${items}</build></model>`);
+  zip.file('3D/3dmodel.model',`<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="ru" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">${metadata}<resources><basematerials id="1">${bases}</basematerials>${objects.join('')}${assemblies.map(({xml})=>xml).join('')}</resources><build>${items}</build></model>`);
   return zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'model/3mf'});
 }
 

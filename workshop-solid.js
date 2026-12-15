@@ -73,7 +73,7 @@ export function layout(wasm,builder,p,svg){
     if(p.architecture)extentX=250;
     const plateCount=(entries.at(-1)?.plate??0)+1;
     const split=entries.length>groups.length;
-    for(const {group,solid,bounds,origin,plate=0} of entries){
+    for(const {group,solid,bounds,origin,plate=0,angle=0} of entries){
       const delta=[origin[0]-extentX/2-bounds.min[0],origin[1]-extentY/2-bounds.min[1],-bounds.min[2]];
       const read=(part,color,name)=>{
         const mesh=readMesh(m.move(part,delta),color), pos=mesh.positions;
@@ -89,7 +89,7 @@ export function layout(wasm,builder,p,svg){
           length+=9;
         }
         if(!length) throw new Error('Деталь слишком мала для экспорта.');
-        return {...mesh,positions:pos.subarray(0,length),name,plate,groupIndex:exportGroups.length};
+        return {...mesh,positions:pos.subarray(0,length),name,plate,angle,groupIndex:exportGroups.length};
       };
       stl.push({...read(solid,p.architecture?group[0].color:p.body,group[0].name),material:group[0].material});
       for(const {solid,color,name} of group) parts.push(read(solid,color,name));

@@ -1,4 +1,4 @@
-const limit=248,gap=4,area=250;
+const gap=4,area=250;
 const size=({min,max})=>max.map((v,i)=>v-min[i]);
 
 function transform(entry,operation){
@@ -40,23 +40,30 @@ function joint(m,solid,axis,at){
   return [profile,m.offset(profile,.2)].map(section=>m.slice(section,max[2]-min[2]+2,min[2]-1));
 }
 
-export function needsJoint(m,solid){
-  const longest=s=>Math.max(...size(s.boundingBox()).slice(0,2));
-  return longest(solid)>limit&&[45,-45].every(a=>longest(m.rotate(solid,[0,0,a]))>area);
+// A rectangle has the same square envelope at +45° and -45°.
+// Use the stock dimensions even for parts with chamfered or rounded ends.
+function placement(w,h){
+  if(Math.max(w,h)<=area)return 'straight';
+  return (w+h)/Math.SQRT2<=area?'diagonal':'joint';
+}
+
+export function needsJoint(solid){
+  const [w,h]=size(solid.boundingBox());
+  return placement(w,h)==='joint';
 }
 
 function divide(m,entry,result){
   const [w,h]=size(entry.bounds);
-  if(Math.max(w,h)<=limit){
+  const fit=placement(w,h);
+  if(fit==='straight'){
     result.push(entry);
     return;
   }
-  for(const angle of [45,-45]){
+  if(fit==='diagonal'){
+    const angle=w>=h?45:-45;
     const rotated=transform(entry,s=>m.rotate(s,[0,0,angle]));
-    if(Math.max(...size(rotated.bounds).slice(0,2))<=area){
-      result.push(rotated);
-      return;
-    }
+    result.push({...rotated,angle});
+    return;
   }
   const axis=w>=h?0:1;
   const {min,max}=entry.bounds;
@@ -101,7 +108,7 @@ export function packLamp(m,entries){
     for(let n=0;n<=plates.length;n++){
       if(!plates[n])plates.push([{x:0,y:0,right:area+gap,top:area+gap}]);
       for(const {x,y,right,top} of plates[n]){
-        for(const turn of [false,true]){
+        for(const turn of piece.angle?[false]:[false,true]){
           const [w,h]=turn?[height,width]:[width,height];
           const dx=right-x-w-gap,dy=top-y-h-gap;
           if(Math.min(dx,dy)<0)continue;

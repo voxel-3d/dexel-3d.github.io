@@ -6,7 +6,7 @@ import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js';
-import {binarySTL,color3MF,download} from './cad-export.js';
+import {binarySTL,color3MF,download} from './cad-export.js?v=all-plates-1';
 import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
 import {lampExamples,lampFromPrompt,lampSocketSizes,lampStyles} from './workshop-flagship-fields.js';
@@ -25,7 +25,7 @@ const builders={'vase-planter':vasePlanter,lamp,'drawer-cabinet':cabinet,'headph
 const id=document.body.dataset.workshop;
 const tool=tools[id];
 const $=id=>document.getElementById(id);
-const readouts=['workshop-stl','workshop-3mf','workshop-order'].map($);
+const readouts=['workshop-stl','workshop-3mf','workshop-all-plates','workshop-order'].map($).filter(Boolean);
 const materials=id==='lamp'?commonFields.map(field=>{
   if(field.id==='body')return {...field,value:'#232730'};
   if(field.id==='accent')return {...field,label:'Цвет рассеивателя',value:'#fff2d6'};
@@ -779,6 +779,13 @@ async function exportModel(type){
   const current=model;
   feedback.textContent='';
   try{
+    if(type==='all-plates'){
+      const {parts,exportGroups,plateCount,params}=current;
+      const blob=await color3MF(parts,exportGroups,{plateCount});
+      download(blob,'lamp-'+params.architecture+'-all-'+plateCount+'-plates.3mf');
+      feedback.textContent='Готово. 3MF · 260 × 260 мм · Количество столов — '+plateCount;
+      return;
+    }
     const stl=type==='stl'||(type==='order'&&id==='lamp');
     const plate=platePicker&&type!=='order'&&$('workshop-view').value==='print';
     const selected=plate&&lampPartPicker.value;
@@ -798,6 +805,7 @@ async function exportModel(type){
   }
 }
 $('workshop-stl').onclick=()=>exportModel('stl');
+$('workshop-all-plates')?.addEventListener('click',()=>exportModel('all-plates'));
 $('workshop-3mf').onclick=()=>exportModel('3mf');
 $('workshop-order').onclick=()=>exportModel('order');
 $('camera-reset').onclick=()=>setView(model?.params.style==='badge'?'front':undefined);

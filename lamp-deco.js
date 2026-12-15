@@ -74,7 +74,7 @@ export function decoLamp(m,p){
   const grille=m.subtract(m.subtract(border,windows),sun);
   add(m.slice(grille,1.2),'Канты семи арок и шесть лучей',brass,stand(-front),[0,-62,23]);
   groups.at(-1)[0].seamOffset=-9;
-  if(needsJoint(m,groups.at(-1)[0].solid)){
+  if(needsJoint(groups.at(-1)[0].solid)){
     // Cap the staggered joints at the crown without blocking the window.
     const cap=m.intersect(grille,m.section(rect(24,rim*3,-3,h*.96-rim)));
     add(m.slice(cap,.9),'Замковый кант арки',gold,stand(-front-1.2),[0,-79,24]);
@@ -143,7 +143,7 @@ export function decoLamp(m,p){
   }
   add(m.slice(trim,1),'Бронзовые распорки',brass,stand(-depth/2+1.25,2),[0,-38,-14]);
   groups.at(-1)[0].seamOffset=-10;
-  if(needsJoint(m,beltSolid)){
+  if(needsJoint(beltSolid)){
     const clasp=m.round(20,1.7,.35,0,rise+3.1);
     add(m.slice(clasp,1),'Накладка стыка пояса',brass,stand(-depth/2-.8,0),[0,-45,-6]);
   }

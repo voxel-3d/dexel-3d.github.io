@@ -70,3 +70,11 @@
 .lamp-custom-grid [data-brush][aria-pressed="true"] { border-color: #ffbc57; background: #62401e; }
 
 #lamp-print-part { max-width: min(250px, 60vw); }
+
+@media (max-width: 600px) {
+  [data-workshop="lamp"] .suite-footer .suite-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #workshop-all-plates, [data-workshop="lamp"] #workshop-order { grid-column: 1 / -1; }
+}

@@ -9,13 +9,13 @@
   <link rel="icon" href="assets/dexel-icon.png">
   <link rel="stylesheet" href="cad-suite.css">
   <link rel="stylesheet" href="tool-shell.css?v=pagoda-glass-1">
-  <link rel="stylesheet" href="workshop-cad.css?v=lamp-plates-1">
+  <link rel="stylesheet" href="workshop-cad.css?v=lamp-all-plates-1">
   <link rel="stylesheet" href="lamp-style-cards.css?v=deco-fan-2">
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=lamp-plates-1"></script>
+  <script type="module" src="workshop-cad.js?v=lamp-all-plates-1"></script>
 </head>
 <body class="cad-suite workshop-cad" data-workshop="lamp">
   <header class="tool-header">
@@ -159,6 +159,7 @@
         <div class="suite-actions">
           <button class="suite-btn" id="workshop-stl" type="button" disabled>Скачать STL</button>
           <button class="suite-btn" id="workshop-3mf" type="button" disabled>Скачать 3MF</button>
+          <button class="suite-btn" id="workshop-all-plates" type="button" disabled>Скачать 3MF (все столы)</button>
           <button class="suite-btn suite-order" id="workshop-order" type="button" disabled>Заказать печать в DEXEL 3D</button>
         </div>
         <span class="suite-feedback" id="feedback" aria-live="polite"></span>
