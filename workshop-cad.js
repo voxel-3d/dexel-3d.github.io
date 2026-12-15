@@ -1,3 +1,4 @@
+import {fujiRelief} from './lamp-fuji.js';
 import {setupLampCustomEditor} from './lamp-custom-editor.js';
 import {grillePreview} from './lamp-grilles.js';
 import {isSilhouette} from './lamp-silhouettes.js';
@@ -350,6 +351,7 @@ function setView(side){
   const fan=id==='lamp'&&model?.params.architecture==='deco';
   let direction=id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
   if(fan)direction=$('workshop-view').value==='exploded'?[1.1,-1,.7]:[.52,-1.7,.35];
+  if(model?.params.architecture==='fuji')direction=$('workshop-view').value==='exploded'?[.68,-1,.78]:[.32,-1.7,.26];
   if(plateControls){
     controls.enabled=!printing;
     plateControls.enabled=printing;
@@ -369,7 +371,7 @@ function setView(side){
   if(side==='back')direction=[0,-.05,-1];
   if(side==='front')direction=[0,-.05,1];
   fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,id==='lamp'?.78:.6);
-  if(fan){
+  if(fan||model?.params.architecture==='fuji'){
     // Separate the warm reflection and the tabletop on low-precision depth buffers.
     camera.near=2;
     camera.updateProjectionMatrix();
@@ -599,14 +601,53 @@ function applyDiffuserGradient(geometry,material,texture){
   material.emissiveMap=texture;
 }
 
-function showRoute({points,vertical,cable,exit}){
+// Sample the lower ridge in global panel coordinates so the light wash
+// remains continuous across seams and follows the hill in front of it.
+function reliefMap(layer){
+  const n=512,bytes=new Uint8Array(n*n*4);
+  for(let i=0;i<n;i++){
+    const [lower,upper]=fujiRelief(layer,i/(n-1));
+    for(let j=0;j<n;j++){
+      const dz=Math.max(0,j/(n-1)-lower+.025);
+      const rim=Math.min(1,Math.max(0,(upper-j/(n-1))/.035));
+      const fade=rim*Math.exp(-Math.pow(dz/(layer==='middle'?.12:.153),1.42));
+      const k=(j*n+i)*4;
+      bytes[k]=255*Math.pow(fade,.58);
+      bytes[k+1]=191*Math.pow(fade,.85);
+      bytes[k+2]=105*Math.pow(fade,1.3);
+      bytes[k+3]=255;
+    }
+  }
+  const map=new THREE.DataTexture(bytes,n,n);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.minFilter=map.magFilter=THREE.LinearFilter;
+  map.needsUpdate=true;
+  return map;
+}
+const slopeMaps={};
+function lightSlope(geometry,material,part,params,brightness,color){
+  const pos=geometry.attributes.position;
+  const uv=new Float32Array(pos.count*2);
+  for(let i=0;i<pos.count;i++){
+    uv[i*2]=pos.getX(i)/params.bottom+.5;
+    uv[i*2+1]=(pos.getZ(i)-part.deck)/params.height;
+  }
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  material.emissiveMap=slopeMaps[part.ridge]??=reliefMap(part.ridge);
+  material.emissive.set(params.glowMode==='amber'?'#ffffff':color);
+  material.emissiveIntensity=brightness*1.34;
+  material.roughness=.88;
+  material.metalness=.05;
+}
+
+function showRoute({points,runs=[points],vertical,cable,exit}){
   function mark(geometry,color,name){
     const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,depthTest:false}));
     mesh.name=name;
     mesh.renderOrder=10;
     group.add(mesh);
   }
-  for(let i=1;i<points.length;i++){
+  for(const points of runs)for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i];
     const dims=b.map((v,j)=>v!==a[j]?Math.abs(v-a[j])+(points.length>2?10:0):(j===(vertical?1:2)?1:10));
     mark(new THREE.BoxGeometry(...dims).translate(...b.map((v,j)=>(v+a[j])/2)),'#ffcf47','LED');
@@ -630,6 +671,7 @@ function renderModel(){
     view==='assembly'?model.view:null)||(platePicker?model.parts.filter(onPlate):model.parts);
   const lampBrightness=id==='lamp'&&view!=='print'&&view!=='led'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
   const fan=id==='lamp'&&model.params.architecture==='deco';
+  const fuji=model.params.architecture==='fuji';
   const glowColor=luminousColors[model.params.glowMode]??'#ffaf51';
   clearMeshes();
   for(const part of parts){
@@ -649,10 +691,16 @@ function renderModel(){
       mesh.material.metalness=.65;
       mesh.material.roughness=.35;
     }
+    if(part.ridge&&view==='assembly'&&lampBrightness){
+      lightSlope(geometry,mesh.material,part,model.params,lampBrightness,glowColor);
+    }
     if(diffuser&&lampBrightness){
       mesh.material.color.multiplyScalar(.045);
       const gradient={rgb:rainbowTexture,amber:amberTexture,turquoise:cyanTexture}[model.params.glowMode];
-      if(fan&&model.params.glowMode==='amber')lightFan(geometry,mesh.material,part.glowOrigin,model.params);
+      if(fuji&&model.params.glowMode==='amber'){
+        mesh.material.emissive.set('#ffce80');
+        mesh.material.emissiveIntensity=lampBrightness*1.58;
+      }else if(fan&&model.params.glowMode==='amber')lightFan(geometry,mesh.material,part.glowOrigin,model.params);
       else if(gradient)applyDiffuserGradient(geometry,mesh.material,gradient);
     }
     mesh.name=part.name??'';
@@ -677,12 +725,12 @@ function renderModel(){
     rimLight.intensity=lampLight.intensity*.78;
     spillLight.color.set(glowColor);
     spillLight.intensity=lampBrightness*(feet?1500:700);
-    floorGlow.visible=fan&&lampBrightness>0&&view==='assembly';
-    if(fan){
+    floorGlow.visible=(fan||(fuji&&feet))&&lampBrightness>0&&view==='assembly';
+    if(fan||fuji){
       lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
-      floorGlow.scale.set(bottom*1.55,bottom*.85,1);
-      floorGlow.position.set(0,-bottom*.065,-.14);
-      floorGlow.material.opacity=Math.min(1,lampBrightness*1.13);
+      floorGlow.scale.set(bottom*(fuji?1.18:1.55),fuji?Math.max(145,bottom*.46):bottom*.85,1);
+      floorGlow.position.set(0,fuji?-22:-bottom*.065,-.14);
+      floorGlow.material.opacity=Math.min(1,lampBrightness*(fuji?.77:1.13));
       floorGlow.material.color.set(model.params.glowMode==='amber'?'#ffffff':glowColor);
     }
     platePicker.closest('label').hidden=view!=='print';

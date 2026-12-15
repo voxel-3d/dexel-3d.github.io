@@ -1,3 +1,4 @@
+import {fujiLamp} from './lamp-fuji.js';
 import {needsJoint} from './lamp-plates.js';
 import {lineRoute,straightTrack} from './lamp-routing.js';
 import {decoLamp} from './lamp-deco.js';
@@ -65,27 +66,6 @@ function noren(s){
     s.panel(border,2,'Кромка полотна '+(i+1),s.p.body,-s.wall);
     s.panel(outline,s.wall,'Рассеиватель · полотно '+(i+1),s.p.accent,0,true);
   });
-}
-
-function fuji(s){
-  const {m,w,h}=s;
-  const mountain=(points)=>m.section([[-w/2,-3],[w/2,-3],...points.slice().reverse().map(([x,z])=>[x*w,z*h])]);
-  const peak=mountain([[-.5,.1],[-.37,.22],[-.25,.25],[-.11,.38],[.06,.64],[.18,.92],[.23,1],[.28,.97],[.40,.61],[.5,.42]]);
-  const low=mountain([[-.5,.04],[-.39,.18],[-.29,.115],[-.18,.25],[-.05,.14],[.04,.21],[.16,.145],[.28,.24],[.39,.18],[.5,.1]]);
-  const middle=mountain([[-.5,.075],[-.41,.2],[-.27,.34],[-.16,.26],[-.03,.47],[.09,.32],[.19,.4],[.31,.27],[.42,.37],[.5,.21]]);
-  const snow=m.section([[.12,.73],[.23,1],[.28,.97],[.36,.74],[.29,.84],[.27,.79],[.23,.89],[.17,.77]]
-    .map(([x,z])=>[x*w,z*h]));
-  s.screen(peak,'Горный контур',s.depth*.19,snow,true);
-  s.screen(middle,'Дальний хребет',0,null,true);
-  s.panel(low,s.frameDepth,'Передний хребет',s.p.body,-21);
-  s.slot(w,0,-21,s.frameDepth);
-  // Hide the centre joints of the stacked landscapes with narrow mullions.
-  for(const [shape,y,name] of [[peak,s.depth*.19,'Вершина'],[middle,0,'Дальний план'],[low,-21,'Передний план']]){
-    if(needsJoint(m.slice(shape,1))){
-      const strip=m.intersect(shape,m.round(13,h,0,1.5,h/2));
-      s.panel(strip,1.2,'Стыковая планка · '+name,s.p.body,y-1.2);
-    }
-  }
 }
 
 function bamboo(s){
@@ -170,17 +150,17 @@ function origami(s){
     solid=>m.move(solid,[0,0,s.deck+h]),false,[0,0,35]);
 }
 
-const builders={shoji,noren,fuji,origami,bamboo,tsuki};
+const builders={shoji,noren,origami,bamboo,tsuki};
 const assemblyNotes={
   noren:'Приклейте боковины к основанию и перекладине. Приклейте верхние кромки полотен под перекладиной.',
   origami:'Соедините грани по рёбрам изнутри и приклейте нижние грани к основанию. Верхняя крышка закрывает сборку.',
   shoji:'Приклейте рассеиватели за переплётом и установите стойки ширмы в пазы.',
-  fuji:'Вклейте слои в пазы от высокого заднего контура к низкому переднему хребту.',
   tsuki:'Вклейте дугу в паз, приложите диск с тыльной стороны и закрепите его ободом.',
   bamboo:'Приклейте рассеиватели за световыми щелями и установите пластины в пазы.',
 };
 
 export function silhouetteLamp(m,p){
+  if(p.architecture==='fuji')return fujiLamp(m,p);
   if(p.architecture==='deco')return decoLamp(m,p);
   const groups=[],view=[],exploded=[],slots=[];
   const w=p.bottom,h=p.height,wall=p.wall;
@@ -216,13 +196,13 @@ export function silhouetteLamp(m,p){
   }
   builders[p.architecture]({m,p,w,h,wall,depth,deck,frameDepth,rail,part,panel,slot,slotShape,screen});
 
-  const landscape=p.architecture==='fuji',folded=p.architecture==='origami';
-  // Leave the rear cable channel and the front ridge seat inside the
+  const folded=p.architecture==='origami';
+  // Leave the rear cable channel inside the
   // slim plinth on wide screens. The panel positions stay unchanged.
-  const slim=w+12>250&&w+12<=300&&(landscape||p.architecture==='shoji');
-  const baseDepth=slim?52:depth+(landscape?14:8);
+  const slim=w+12>250&&w+12<=300&&p.architecture==='shoji';
+  const baseDepth=slim?52:depth+8;
   const base=m.round(w+12,baseDepth,3);
-  const y=folded?Math.max(0,depth*.30-13):landscape?-9.5:-11;
+  const y=folded?Math.max(0,depth*.30-13):-11;
   const length=folded?w*.34:p.architecture==='noren'?w*.68:w-8;
   const track=straightTrack(m,length,y,7);
   const exit=p.wire?[0,baseDepth/2,lift+1.5]:null;

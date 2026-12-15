@@ -41,7 +41,7 @@ export const lampStyles={
   deco:{architecture:'deco',height:112,bottom:190,wall:2,body:'#22252a',accent:'#ffe6bd'},
   shoji:{architecture:'shoji',height:105,bottom:191,wall:2},
   noren:{architecture:'noren',height:137,bottom:157,wall:2,body:'#512728'},
-  fuji:{architecture:'fuji',height:90,bottom:204,wall:2},
+  fuji:{architecture:'fuji',height:80,bottom:360,wall:2,body:'#28272a',accent:'#ffe6bd',glowMode:'amber',brightness:82},
   origami:{architecture:'origami',height:111,bottom:177,wall:2},
   bamboo:{architecture:'bamboo',height:185,bottom:106,wall:2,body:'#3d4c32'},
   tsuki:{architecture:'tsuki',bottom:153,wall:2},
@@ -210,7 +210,7 @@ export function lampFromPrompt(source){
     const style=lampStyles[architecture];
     return {...style,
       height:length(heightInput,45,230,style.height??146),
-      bottom:length(widthInput,48,210,style.bottom),
+      bottom:length(widthInput,48,architecture==='fuji'?400:210,style.bottom),
       glowMode:lampGlowMode(test)};
   }
   const roof=test(/плоск|козыр/)?'flat':test(/скат|шпил|остроконеч/)?'spire':lampStyles[architecture].roof;
