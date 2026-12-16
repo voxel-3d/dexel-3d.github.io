@@ -1,4 +1,4 @@
-import {packLamp} from './lamp-plates.js';
+import {packLamp} from './lamp-plates.js?v=full-bounds';
 import {overhangArea} from './cad-print-check.js';
 import {context,readMesh} from './mesh-solid.js';
 import {vectorText} from './vector-text.js';

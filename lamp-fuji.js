@@ -93,7 +93,7 @@ export function fujiLamp(m,p){
   const cuts=[m.box(length,channel,recess+.2,0,0,floor)];
   // Stack the masks directly against the opal sheet. Only the closed
   // cavity behind that sheet communicates with the strip.
-  const face=-10,back=12,skin=1.2;
+  const face=-10,back=12,skin=1;
   for(const [y,width] of [[face-3*skin,3*skin+p.wall],[back,skin]]){
     cuts.push(m.box(w+.4,width+.4,5.4,0,y+width/2,thickness-5.2));
   }
@@ -168,6 +168,10 @@ export function fujiLamp(m,p){
     for(const t of [.165,.545,.89]){
       cuts.push(m.slice(m.round(w*.12,1.3,.55,X(t),-5.8),thickness+1,-.5));
     }
+  }
+  // Keep the 1.2 mm floor, channel lips and vertical seam lands.
+  for(const [y,span] of [[-18,5],[9,3.4],[17.9,6.6]]){
+    cuts.push(m.slice(m.round(w-10,span,.7,0,y),thickness,1.2));
   }
   const bridge=m.clipped(m.slice(m.round(w+13,halfDepth*2,2),thickness),cuts);
   split(bridge,'Основание-мост',p.body,s=>m.move(s,[0,0,foot]),[0,-8],true);

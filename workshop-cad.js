@@ -1,7 +1,7 @@
-import {fujiRelief} from './lamp-fuji.js';
+import {fujiRelief} from './lamp-fuji.js?v=light12';
 import {setupLampCustomEditor} from './lamp-custom-editor.js';
 import {grillePreview} from './lamp-grilles.js';
-import {isSilhouette} from './lamp-silhouettes.js';
+import {isSilhouette} from './lamp-silhouettes.js?v=light12';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -10,13 +10,13 @@ import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js?v=all-plates-1';
 import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
-import {lampExamples,lampFromPrompt,lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=coil1';
+import {lampExamples,lampFromPrompt,lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=light12';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=coil2';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=light12';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
-import {commonFields,tools} from './workshop-models.js?v=coil1';
-import {layout} from './workshop-solid.js';
+import {commonFields,tools} from './workshop-models.js?v=light12';
+import {layout} from './workshop-solid.js?v=full-bounds';
 import {battery,cable,gridfinity,pegboard} from './workshop-storage.js';
 import {badgeArtwork,cookie,deskBadge,stand} from './workshop-products.js';
 import {adapter,maze,tube} from './workshop-mechanics.js';
@@ -349,6 +349,8 @@ function setView(side){
   const fan=id==='lamp'&&model?.params.architecture==='deco';
   let direction=id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
   if(fan)direction=$('workshop-view').value==='exploded'?[1.1,-1,.7]:[.63,-1.85,.32];
+  if(['shoji','noren','bamboo','tsuki','origami'].includes(model?.params.architecture))
+    direction=$('workshop-view').value==='exploded'?[1,-1.15,.85]:[.48,-1.8,.29];
   if(model?.params.architecture==='fuji')direction=$('workshop-view').value==='exploded'?[.68,-1,.78]:[.32,-1.7,.26];
   if(model?.params.architecture==='pagoda')direction=$('workshop-view').value==='exploded'?[1,-1.45,.85]:[.82,-1.75,.085];
   if(plateControls){
@@ -370,7 +372,7 @@ function setView(side){
   if(side==='back')direction=[0,-.05,-1];
   if(side==='front')direction=[0,-.05,1];
   fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,id==='lamp'?.78:.6);
-  if(fan||model?.params.architecture==='fuji'||model?.params.architecture==='pagoda'){
+  if(id==='lamp'){
     // Separate the warm reflection and the tabletop on low-precision depth buffers.
     camera.near=model?.params.architecture==='pagoda'?6:2;
     camera.updateProjectionMatrix();
@@ -573,9 +575,9 @@ if(lampLight){
   floorGlow.visible=false;
   scene.add(bed,lampLight,rimLight,spillLight,floorGlow);
 }
-const amberTexture=id==='lamp'?new THREE.DataTexture(new Uint8Array([
-  255,184,77,255,255,140,26,255,255,140,26,255,255,184,77,255
-]),1,4):null;
+const amberTexture=id==='lamp'?verticalGlow([
+  [0,0xffcb76],[.22,0xffe6ae],[.58,0xffd798],[1,0xe9a560]
+]):null;
 function verticalGlow(stops){
   const levelCount=128;
   const bytes=new Uint8Array(levelCount*4);
@@ -611,9 +613,7 @@ function applyDiffuserGradient(geometry,material,texture){
   const coordinates=new Float32Array(points.count*2);
   for(let i=0;i<points.count;i++){
     coordinates[i*2]=.5;
-    const along=texture===amberTexture&&Math.min(max.x-min.x,max.y-min.y)<8
-      ? (max.x-min.x>max.y-min.y?(points.getX(i)-min.x)/Math.max(1,max.x-min.x):(points.getY(i)-min.y)/Math.max(1,max.y-min.y))
-      : (points.getZ(i)-min.z)/Math.max(1,max.z-min.z);
+    const along=(points.getZ(i)-min.z)/Math.max(1,max.z-min.z);
     const edge=.5/texture.image.height;
     coordinates[i*2+1]=edge+(1-2*edge)*along;
   }
@@ -747,19 +747,21 @@ function renderModel(){
     if(diffuser&&lampBrightness){
       mesh.material.color.multiplyScalar(.045);
       const gradient={rgb:rainbowTexture,amber:amberTexture,turquoise:cyanTexture}[model.params.glowMode];
-      if(pagoda&&model.params.glowMode==='amber'){
+      if((pagoda||['shoji','tsuki','noren','modular','cyber','gothic'].includes(model.params.architecture))&&model.params.glowMode==='amber'){
         geometry.computeBoundingBox();
         const {min,max}=geometry.boundingBox;
         const pos=geometry.attributes.position,uv=new Float32Array(pos.count*2);
         const axis=max.x-min.x>max.y-min.y?'x':'y';
         for(let i=0;i<pos.count;i++){
           uv[2*i]=((axis==='x'?pos.getX(i):pos.getY(i))-min[axis])/(max[axis]-min[axis]);
-          uv[2*i+1]=(pos.getZ(i)-min.z)/(max.z-min.z);
+          const level=(pos.getZ(i)-min.z)/(max.z-min.z);
+          if(!pagoda)uv[2*i]=.5+(uv[2*i]-.5)*.64;
+          uv[2*i+1]=pagoda?level:model.params.architecture==='shoji'?.35+level*.63:.12+level*.76;
         }
         geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-        mesh.material.emissiveMap=pagodaWindow;
+        mesh.material.emissiveMap=pagoda?pagodaWindow:creamMap;
         mesh.material.emissive.set('#ffffff');
-        mesh.material.emissiveIntensity=lampBrightness*1.4;
+        mesh.material.emissiveIntensity=lampBrightness*(pagoda?1.4:1.13);
         mesh.material.roughness=.92;
       }else if(fuji&&model.params.glowMode==='amber'){
         mesh.material.emissive.set('#ffce89');
@@ -778,26 +780,16 @@ function renderModel(){
   }
   if(lampLight){
     const {bottom,feet}=model.params;
-    const spread=bottom*(isSilhouette(model.params)?.28:.19);
-    lampLight.position.set(-spread,8,feet?22:14);
-    rimLight.position.set(spread,8,feet?22:14);
-    spillLight.position.set(0,-bottom*.18,feet?7:4);
-    lampLight.color.set(glowColor);
     grid.visible=view==='print';
     if(view==='led')showRoute(model.led);
-    lampLight.intensity=lampBrightness*bottom**2*1.6;
-    rimLight.color.set(model.params.glowMode==='rgb'?'#ff8b38':glowColor);
-    rimLight.intensity=lampLight.intensity*.78;
-    spillLight.color.set(glowColor);
-    spillLight.intensity=lampBrightness*(feet?1500:700);
-    floorGlow.visible=(fan||((fuji||pagoda)&&feet))&&lampBrightness>0&&view==='assembly';
-    if(fan||fuji||pagoda){
-      lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
-      floorGlow.scale.set(bottom*(pagoda?2.14:fuji?1.24:1.55),pagoda?bottom*2.1:fuji?Math.max(145,bottom*.54):bottom*.76,1);
-      floorGlow.position.set(0,pagoda?-bottom*.26:fuji?-30:-bottom*.097,-.14);
-      floorGlow.material.opacity=Math.min(1,lampBrightness*(fuji?.84:.92));
-      floorGlow.material.color.set(model.params.glowMode==='amber'?(pagoda?'#ffbc74':fuji?'#ffdaac':'#ffffff'):glowColor);
-    }
+    // Diffusers supply the visible colour. A broad floor reflection
+    // replaces the two sharp hotspots on the front rail.
+    lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
+    floorGlow.visible=(fan||feet)&&lampBrightness>0&&view==='assembly';
+    floorGlow.scale.set(bottom*(pagoda?2.14:fuji?1.24:1.55),pagoda?bottom*2.1:fuji?Math.max(145,bottom*.54):bottom*.76,1);
+    floorGlow.position.set(0,pagoda?-bottom*.26:fuji?-30:-bottom*.097,-.14);
+    floorGlow.material.opacity=Math.min(1,lampBrightness*(fuji?.84:.92));
+    floorGlow.material.color.set(model.params.glowMode==='amber'?(pagoda?'#ffbc74':fuji?'#ffdaac':fan?'#ffffff':'#ffb96e'):glowColor);
     platePicker.closest('label').hidden=view!=='print';
     lampPartPicker.closest('label').hidden=view!=='print';
     $('workshop-stl').textContent=printPart?'Скачать STL детали':'Скачать STL';

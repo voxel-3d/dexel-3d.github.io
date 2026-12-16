@@ -1,10 +1,25 @@
 const gap=4,area=250;
 const size=({min,max})=>max.map((v,i)=>v-min[i]);
 
+// STL simplification can shave a fraction of a millimetre off a rounded
+// corner. Reserve the full envelope of the STL and every 3MF colour mesh.
+function envelope(solid,group){
+  const bounds=solid.boundingBox();
+  for(const part of group){
+    if(part.solid.isEmpty())continue;
+    const {min,max}=part.solid.boundingBox();
+    for(let i=0;i<3;i++){
+      bounds.min[i]=Math.min(bounds.min[i],min[i]);
+      bounds.max[i]=Math.max(bounds.max[i],max[i]);
+    }
+  }
+  return bounds;
+}
+
 function transform(entry,operation){
   const solid=operation(entry.solid);
   const group=entry.group.map(part=>({...part,solid:operation(part.solid)}));
-  return {solid,group,bounds:solid.boundingBox()};
+  return {solid,group,bounds:envelope(solid,group)};
 }
 
 // Intersect the actual footprint with the seam. Put steps only where there
@@ -99,7 +114,7 @@ function reserve(free,x,y,w,h){
 
 export function packLamp(m,entries){
   const pieces=[],plates=[];
-  for(const entry of entries)divide(m,entry,pieces);
+  for(const entry of entries)divide(m,{...entry,bounds:envelope(entry.solid,entry.group)},pieces);
   const longest=e=>Math.max(...size(e.bounds).slice(0,2));
   pieces.sort((a,b)=>longest(b)-longest(a));
   for(const [index,piece] of pieces.entries()){

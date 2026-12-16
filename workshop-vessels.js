@@ -1,9 +1,9 @@
 import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
-import {tieredPagoda} from './lamp-tiered.js?v=coil2';
+import {tieredPagoda} from './lamp-tiered.js?v=light12';
 import {lineRoute,straightTrack} from './lamp-routing.js';
-import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js';
+import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js?v=light12';
 import {basicPagoda} from './lamp-basic-pagoda.js?v=coil2';
-import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset} from './lamp-architecture.js?v=coil2';
+import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset} from './lamp-architecture.js?v=light12';
 import {single,tau} from './workshop-solid.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -168,7 +168,26 @@ export function lamp(m,p,art,wasm){
   const ratio=p.profile==='polygon'?Math.cos(Math.PI/p.sides):1;
   const bottom=Math.max(p.bottom,p.socket==='strip'?54:p.mount+60,(p.mount+2*(p.wall+6))/ratio);
   const params={...p,bottom,floor:0,flatCollar:6,roundDock:true};
-  const spindle=p.architecture==='pagoda'&&p.socket==='strip';
+  const spindle=p.socket==='strip';
+  // The flat window panels already diffuse the light. Omit the duplicate
+  // bayonet shade and its solid seat on the panelled strip towers.
+  if(spindle&&['modular','gothic','cyber'].includes(p.architecture)){
+    const r=bottom/2,seat=p.feet?1.2:6,lift=p.feet?6:0;
+    const footprint=lampFootprint(m,p,r+7);
+    const plate=m.combine([m.slice(footprint,seat),lampRegister(m,p,r+1.2,seat)]);
+    const rear=footprint.bounds().max[1],run=rear-cableY+1;
+    const cuts=[];
+    if(p.wire){
+      cuts.push(m.move(m.cylinder(2.25,seat+1,-.5),[0,cableY,0]));
+      if(!lift){
+        const notch=m.profile([[-2,-.1],[2,-.1],[2,3],[0,5],[-2,3]],run);
+        cuts.push(m.move(m.rotate(notch,[0,0,90]),[0,cableY+run/2,0]));
+      }
+    }
+    const deck=m.clipped(spindleSeat(m,plate,seat),cuts);
+    const result=lampArchitecture(m,wasm,p,r,null,null,deck,seat);
+    return withSpindle(m,p,result,lift+seat,lift+seat+p.height-5,[0,rear,lift?lift/2:1.5]);
+  }
   const rings=vesselRings({...params,floor:.25});
   if(spindle){
     // Leave clearance for the strip even with a narrow custom waist.
@@ -180,7 +199,7 @@ export function lamp(m,p,art,wasm){
   const shell=lampShade(m,wasm,params,shadeRings);
   const r=rings.radii[0][0],fit=.25;
   const socketRadius=p.mount/2;
-  const floor=p.feet?3.2:9.5, collar=5.8, keyDepth=1.35, keyHeight=1.55;
+  const floor=p.feet?(spindle?1.6:3.2):9.5, collar=5.8, keyDepth=1.35, keyHeight=1.55;
   const inner=r-p.wall-fit;
   const maxShade=Math.max(...rings.radii.map(ring=>Math.max(...ring)));
   const clearance=Math.max(maxShade+1.1,r+3.1)+(p.architecture==='bio'?0:2.3);

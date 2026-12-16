@@ -6,7 +6,7 @@ import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
 // the four identical roof leaves; the print meshes retain a flat underside.
 export function tieredPagoda(m,p){
   const groups=[],view=[],exploded=[];
-  const w=p.bottom,n=p.tiers,glass=p.wall,skin=1.2;
+  const w=p.bottom,n=p.tiers,glass=p.wall,skin=1;
   const square=r=>m.section(rect(2*r,2*r));
   const ring=(r,inset)=>m.subtract(square(r),square(r-inset));
   const raise=z=>s=>m.move(s,[0,0,z]);
@@ -101,16 +101,16 @@ export function tieredPagoda(m,p){
       const t=Math.max(0,(Math.abs(u)-.62)/.38);
       return [u*edgeX,2.38+rise*t*t];
     });
-    const lip=m.profile([[-edgeX,.98],[edgeX,.98],...crown],1.6);
-    const ribs=[m.slice(leaf,1),m.move(m.rotate(lip,[0,0,-90]),[0,.8,0])];
+    const lip=m.profile([[-edgeX,.88],[edgeX,.88],...crown],1.6);
+    const ribs=[m.slice(leaf,.9),m.move(m.rotate(lip,[0,0,-90]),[0,.8,0])];
     for(const f of [-1,-.5,0,.5,1]){
       const hip=Math.abs(f)===1;
       const x=y=>f*(outer-y*cos-1.6);
       const end=length-3,b=hip?1.12:.66;
       const strip=m.section([[x(0)-b,0],[x(0)+b,0],[x(end)+b*.7,end],[x(end)-b*.7,end]]);
-      ribs.push(m.slice(strip,hip?1.65:1.12,.98));
+      ribs.push(m.slice(strip,hip?1.65:1.12,.88));
       if(hip&&p.trim){
-        const tip=m.profile([[0,.98],[9,.98],[9,2.5],[6,2.85],[3,3.8],[1,5.25],[0,5.65]],2.55);
+        const tip=m.profile([[0,.88],[9,.88],[9,2.5],[6,2.85],[3,3.8],[1,5.25],[0,5.65]],2.55);
         ribs.push(m.keep(tip.warp(v=>{v[0]+=x(v[1]);})));
       }
     }

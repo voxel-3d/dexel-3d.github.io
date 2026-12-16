@@ -60,7 +60,7 @@ export function decoLamp(m,p){
   // The first ledge holds the glass. The second keeps the LED plane
   // 12 mm behind it. Print the shallow, wider ledge against the bed.
   const rebate=m.sectionUnion([tab,m.subtract(outline,holes(1.25))]);
-  const shell=m.subtract(outline,m.inner(outline,1.2));
+  const shell=m.subtract(outline,m.inner(outline,1));
   const spacer=m.combine([m.slice(rebate,groove),m.slice(shell,12.05,groove-.05)]);
   add(m.slice(frame,1.2),'Лицевая решётка',p.body,stand(-groove/2),[0,-32,23]);
   const rear=groove/2+12;
@@ -71,9 +71,9 @@ export function decoLamp(m,p){
   const ledStart=-trackLength/2;
   const coverCuts=[];
   if(p.wire)coverCuts.push(m.move(m.cylinder(2.25,4,-.5),[cableX,trackZ,0]));
-  const lips=[-1,1].map(side=>m.box(trackLength,1.15,5.1,0,trackZ+side*(channel+1.15)/2,1.1));
-  const cover=m.clipped(m.combine([m.slice(outline,1.2),...lips]),coverCuts);
-  add(cover,'Задняя крышка с каналом LED',p.body,stand(rear+1.2),[0,55,23]);
+  const lips=[-1,1].map(side=>m.box(trackLength,1.15,5.1,0,trackZ+side*(channel+1.15)/2,.9));
+  const cover=m.clipped(m.combine([m.slice(outline,1),...lips]),coverCuts);
+  add(cover,'Задняя крышка с каналом LED',p.body,stand(rear+1),[0,55,23]);
   add(spacer,'Дистанционная рамка с пазами',p.body,
     solid=>m.move(m.rotate(m.rotate(solid,[90,0,0]),[0,0,180]),[0,-groove/2,deck]),[0,24,23]);
   cells.forEach((cell,i)=>{
@@ -131,7 +131,7 @@ export function decoLamp(m,p){
     const x=side*(span+shoe)/2;
     for(const end of [-1,1]){
       const pillar=m.round(shoe,depth*.23,Math.min(2,shoe*.35),x,end*(depth*.385-1));
-      add(m.slice(pillar,archHeight),'Угловая опора',p.body,raise(2),[side*15,end*7,-16]);
+      add(m.slice(m.subtract(pillar,m.inner(pillar,1.2)),archHeight),'Угловая опора',p.body,raise(2),[side*15,end*7,-16]);
     }
   }
   const rail=(width,z)=>m.section(rect(width,1.35,0,z));

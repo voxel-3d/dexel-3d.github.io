@@ -20,6 +20,35 @@ function facade(m,points,angle,depth,thickness){
   return m.rotate(cut,[0,0,angle]);
 }
 
+// Chamfered lights and diagonal corner braces are cut into a flat grille.
+function towerBars(m,style,w,y,z,t){
+  const sections=[],h=z-y;
+  function line(a,b,c,d,thickness=t){
+    const r=thickness/(2*Math.hypot(c-a,d-b)),u=(d-b)*r,v=(a-c)*r;
+    sections.push(m.section([[a+u,b+v],[c+u,d+v],[c-u,d-v],[a-u,b-v]]));
+  }
+  for(const side of [-1,1]){
+    const x=side*w;
+    if(style==='cyber'){
+      line(x*.68,y,x*.68,z,t*2);
+      for(const [end,dir] of [[y,1],[z,-1]]){
+        line(x*.68,end+dir*h*.28,x*.25,end,t*2.6);
+        for(let j=1;j<=3;j++)line(x*.68,end+dir*j*h*.1,x,end+dir*j*h*.1);
+      }
+    }else{
+      line(x*.62,y,x*.62,z);
+      for(const [end,dir] of [[y,1],[z,-1]]){
+        line(x*.62,end+dir*h*.27,x*.15,end+dir*h*.105,t*1.5);
+        line(x*.15,end+dir*h*.105,x*.15,end,t*1.5);
+        line(x,end+dir*h*.25,x*.62,end+dir*h*.12);
+        line(x,end+dir*h*.12,x*.62,end+dir*h*.25);
+        line(x*.62,end+dir*h*.45,x,end+dir*h*.45);
+      }
+    }
+  }
+  return m.sectionUnion(sections);
+}
+
 // Facades print on their backs, including all tracery and the splayed corner joints.
 function panel(m,p,r,faceIndex=0){
   const slope=Math.tan(Math.PI/p.sides);
@@ -36,13 +65,16 @@ function panel(m,p,r,faceIndex=0){
   const thickness=p.grilleBar??1.6;
   const depth=p.grilleDepth??2;
   for(let j=0;j<tiers;j++){
-    const y=h*j/tiers+2,z=h*(j+1)/tiers-2,d=z-y;
+    const level=i=>p.architecture==='gothic'&&tiers===2&&i===1?h*.34:h*i/tiers;
+    const y=level(j)+2,z=level(j+1)-2,d=z-y;
     const c=Math.min(5,d*.18,w*.36);
     const k=['deco','pagoda'].includes(p.architecture)?1:c;
     const opening=m.section([[-w+k,y],[w-k,y],[w,y+k],[w,z-k],[w-k,z],[-w+k,z],[-w,z-k],[-w,y+k]]);
     openings.push(opening);
     if(p.manualWall||!p.lattice||pattern==='clean')continue;
-    const bars=grilleSection(m,pattern,2*w,d,p.grilleDensity??4,thickness,p.grilleCorner??.2,(y+z)/2);
+    const automatic=p.screen==='auto'&&['modular','cyber'].includes(p.architecture);
+    const bars=automatic?towerBars(m,p.architecture,w,y,z,thickness):
+      grilleSection(m,pattern,2*w,d,p.grilleDensity??4,thickness,p.grilleCorner??.2,(y+z)/2);
     // The crown overlaps the top of the facade. Keep tall ornament out
     // of that seating area, even when the relief projects past the frame.
     const clearTop=m.section(rect(2*a,h-4,0,(h-4)/2));
@@ -104,7 +136,7 @@ function organic(m,p,r){
   const n=p.sides,h=p.height;
   const band=m.subtract(m.disk(r+1.2),m.disk(r));
   const hoop=m.slice(band,2);
-  const turn=Math.min(85,24*h/r);
+  const turn=Math.min(105,27*h/r);
   const sectors=[];
   for(let i=0;i<n;i++){
     const angle=i*tau/n;
@@ -126,7 +158,7 @@ function organic(m,p,r){
     v[1]*=scale;
   }));
   const body=m.combine([hoop,ribbons]);
-  return single(body,'Спиральный каркас',p.trim?titanium:p.body);
+  return single(body,'Спиральный каркас',p.body);
 }
 
 export function crown(m,wasm,p,r){
@@ -157,21 +189,21 @@ export function crown(m,wasm,p,r){
       for(let j=1;j<=10;j++){
         const f=j/10;
         const span=b-run*f;
-        rows.push([z+run*(f+.48*f*f),span,span-1.6]);
+        rows.push([z+run*(f+.48*f*f),span,span-1.2]);
       }
       z+=run*1.48;
       b-=run;
     }else{
       z+=run*(spire?1.85:1.16);
       b-=run;
-      rows.push([z,b,Math.max(1,b-1.6)]);
+      rows.push([z,b,Math.max(1,b-1.2)]);
     }
     z+=pagoda?7:4;
-    rows.push([z,b,Math.max(1,b-1.6)]);
+    rows.push([z,b,Math.max(1,b-1.2)]);
     if(pagoda&&i===0){
       b+=5;
       z+=6;
-      rows.push([z,b,b-1.6]);
+      rows.push([z,b,b-1.2]);
     }
   }
   const slots=[],fins=[];
@@ -208,7 +240,7 @@ export function crown(m,wasm,p,r){
     roof[0].solid=m.subtract(shell,mask);
     roof.push(...single(m.intersect(shell,mask),'Рёбра короны',titanium));
   }
-  const top=m.combine([m.slice(polygon(m,b,n),2),m.loft(polygon(m,b*.64,n),spire?10:3,[.38,.38],1.98)]);
+  const top=m.combine([m.slice(polygon(m,b,n),1.2),m.loft(polygon(m,b*.64,n),spire?10:2,[.38,.38],1.18)]);
   return {roof,top,z};
 }
 
@@ -230,7 +262,8 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const corner=(r+1)/Math.cos(Math.PI/n);
   if(lift)for(let i=0;i<n;i++){
     const angle=tau*(i+.5)/n;
-    const shoe=m.loft(m.round(19,22,3),lift,[.77,.82]);
+    const pad=m.round(15,16,2);
+    const shoe=m.slice(m.subtract(pad,m.inner(pad,1.2)),lift);
     add(single(shoe,'Опора',titanium),s=>m.move(m.rotate(s,[0,0,angle*180/Math.PI]),
       [corner*Math.cos(angle),corner*Math.sin(angle),0]),[0,0,-13]);
   }
@@ -261,7 +294,7 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
       }
     }
   }
-  add([{solid:foot,name:'Рассеиватель',color:p.accent,glow:true}],()=>m.move(shade,[0,0,lift]),[r*2.7,0,25]);
+  if(foot)add([{solid:foot,name:'Рассеиватель',color:p.accent,glow:true}],()=>m.move(shade,[0,0,lift]),[r*2.7,0,25]);
   const {roof,top,z,tiers=[]}=crown(m,wasm,p,r);
   const inset=!p.customRoof&&bio&&p.roof==='flat'?3.8:3+2*(bio?.65:.3)/1.7;
   const cap=bottom+h-inset;
@@ -291,7 +324,7 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const customNote=(p.manualWall?'Ручной рисунок печатайте вместе с матовой панелью, гладкой стороной вниз. ':'')+
     (p.customRoof?'Ярусы разложены отдельно. Шаг увеличивается автоматически при крутом скате, повороте или сдвиге. Соберите ярусы снизу вверх и склейте по плоским торцам. ':'')+
     (p.accessories?.some(item=>item.enabled)?'Обвес печатается отдельно. Примерьте детали в выбранных точках и приклейте плоскими площадками. ':'');
-  return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'+(p.architecture==='pagoda'?'':' Для LED-ленты используйте площадку у основания или периметр корпуса.')};
+  return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+(foot?'Рассеиватель на байонете. ':'')+'Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'+(p.socket==='strip'?'':' Используйте выбранную посадку в основании.')};
 }
 export function lampFootprint(m,p,apothem){
   return p.plinth==='round'?m.disk(apothem/Math.cos(Math.PI/p.sides)):polygon(m,apothem,p.sides);

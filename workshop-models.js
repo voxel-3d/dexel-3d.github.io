@@ -1,4 +1,4 @@
-import {flagshipTools} from './workshop-flagship-fields.js?v=coil1';
+import {flagshipTools} from './workshop-flagship-fields.js?v=light12';
 
 const number=(id,label,value,min,max,step=1,when)=>({id,label,value,min,max,step,when,type:'number'});
 const select=(id,label,options,when)=>({id,label,options,when,type:'select',value:Object.keys(options)[0]});
