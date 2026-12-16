@@ -25,26 +25,22 @@ function shoji(s){
   for(const [i,[center,share,rise]] of [[-.36,.28,.74],[0,.44,1],[.36,.28,.81]].entries()){
     const x=center*w,width=share*w-gap,top=h*rise,bottom=Math.max(6,h*.105);
     const H=top-bottom,frame=m.round(width,H,.35,x,bottom+H/2);
-    const cols=i===1?6:4,cell=width/cols,mid=bottom+H*.61;
+    const cols=i===1?8:6,cell=width/cols;
+    const railStart=bottom+H*.61,upper=bottom+H*.9;
     const motif=[],leg=Math.min(rail*1.35,width*.17);
+    // Keep an uninterrupted translucent lower panel.
     for(let j=1;j<cols;j++){
-      motif.push(m.round(.9,H,0,x-width/2+j*cell,bottom+H/2));
+      motif.push(m.round(.9,top-railStart+.45,0,x-width/2+j*cell,(railStart+top-.45)/2));
     }
-    for(const f of [.07,.115,.61,.89,.93]){
-      motif.push(m.round(width,.9,0,x,bottom+H*f));
+    for(const z of [railStart,upper,bottom+H*.945]){
+      motif.push(m.round(width,.9,0,x,z));
     }
-    for(let j=1;j<cols;j+=2){
-      const cx=x+(j-cols/2)*cell;
-      const half=Math.min(H*.16,cell*.75)*(i===1&&j===3?1.32:1);
-      const points=[[cx-cell,mid],[cx,mid+half],[cx+cell,mid],[cx,mid-half]];
-      for(let k=0;k<4;k++){
-        motif.push(bar(m,points[k],points[(k+1)%4],.9));
-        if(cell>8)motif.push(bar(m,points[k],[cx,mid],.9));
-      }
-      if(cell>8){
-        const inset=points.map(([u,v])=>[(cx+u)/2,(mid+v)/2]);
-        for(let k=0;k<4;k++)motif.push(bar(m,inset[k],inset[(k+1)%4],.85));
-      }
+    const mid=(railStart+upper)/2,half=Math.min((upper-railStart)*.29,cell*.38);
+    if(cell>=3)for(let j=0;j<cols;j++){
+      const cx=x-width/2+(j+.5)*cell;
+      const points=[[cx-cell/2,mid],[cx,mid+half],[cx+cell/2,mid],[cx,mid-half]];
+      for(let k=0;k<4;k++)motif.push(bar(m,points[k],points[(k+1)%4],.9));
+      motif.push(bar(m,[cx-cell/2,mid],[cx+cell/2,mid],.85));
     }
     const legs=[];
     for(const side of [-1,1]){

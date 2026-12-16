@@ -15,7 +15,15 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=light12"></script>
+  <script type="module" src="workshop-cad.js?v=lamp-editor-2"></script>
+<style>
+#lamp-assembly:not([hidden]){display:grid;min-width:0;gap:.45rem;padding:.7rem;background:#1f242d}
+#lamp-assembly input[type=range]{width:100%;margin:0}
+#lamp-assembly output{font-size:.875rem;overflow-wrap:anywhere}
+#lamp-assembly .suite-actions{flex-wrap:wrap}
+.lamp-assembly-dots button{padding:.2rem .55rem;border:1px solid #687383;border-radius:.35rem;background:#171b20;color:#fff}
+.lamp-assembly-dots button[aria-pressed=true]{border-color:#f8bc74;color:#f8bc74}
+</style>
 </head>
 <body class="cad-suite workshop-cad" data-workshop="lamp">
   <header class="tool-header">
@@ -106,12 +114,27 @@
           <option value="exploded">Разнесённые узлы</option>
           <option value="led">Каркас и намотка LED</option>
           <option value="print">На столе печати</option>
+          <option value="guide">Пошаговая сборка</option>
         </select></label>
         <label hidden>Раскладка <select id="lamp-plate"></select></label>
         <label hidden>Деталь <select id="lamp-print-part"><option value="">Все детали</option></select></label>
+        <button class="suite-btn" id="lamp-show-assembly" type="button">▶ Сборка</button>
         <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
       </div>
       <div id="scene" class="suite-scene"></div>
+      <section id="lamp-assembly" aria-label="Инструкция по сборке" hidden>
+        <div class="suite-actions">
+          <button type="button" class="suite-btn" data-assembly="start">⏮ В начало</button>
+          <button type="button" class="suite-btn" data-assembly="back">◀ Назад</button>
+          <button type="button" class="suite-btn" data-assembly="play" aria-pressed="false">▶ Играть</button>
+          <button type="button" class="suite-btn" data-assembly="next">Вперёд ▶</button>
+          <label>Скорость <select><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option></select></label>
+          <label><input type="checkbox"> Камера следует за сборкой</label>
+        </div>
+        <input type="range" min="0" max="0" value="0" step="1" aria-label="Шаг сборки">
+        <div class="lamp-assembly-dots suite-actions"></div>
+        <output aria-live="polite"></output>
+      </section>
       <footer class="suite-footer">
         <output id="model-status" aria-live="polite">Загрузка CAD-движка…</output>
         <output id="workshop-support"></output>

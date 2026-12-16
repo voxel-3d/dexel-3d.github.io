@@ -1,7 +1,11 @@
+import {createLampGizmo} from './lamp-gizmo.js?v=1';
+import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=1';
+import {lampHolesUI} from './lamp-holes-ui.js?v=2';
+import {setupLampAssembly} from './lamp-assembly.js?v=1';
 import {fujiRelief} from './lamp-fuji.js?v=light12';
 import {setupLampCustomEditor} from './lamp-custom-editor.js';
 import {grillePreview} from './lamp-grilles.js';
-import {isSilhouette} from './lamp-silhouettes.js?v=light12';
+import {isSilhouette} from './lamp-silhouettes.js?v=shoji-grille-1';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -16,7 +20,7 @@ import {lamp,vasePlanter} from './workshop-vessels.js?v=light12';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
-import {layout} from './workshop-solid.js?v=full-bounds';
+import {layout} from './workshop-solid.js?v=lamp-editor-2';
 import {battery,cable,gridfinity,pegboard} from './workshop-storage.js';
 import {badgeArtwork,cookie,deskBadge,stand} from './workshop-products.js';
 import {adapter,maze,tube} from './workshop-mechanics.js';
@@ -33,7 +37,7 @@ const materials=id==='lamp'?commonFields.map(field=>{
   return field;
 }):commonFields;
 const fields=[...tool.fields,...materials];
-let studio;
+let studio, assemblyGuide, holeUI, lampGizmo;
 const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
 const platePicker=$('lamp-plate');
 const lampPartPicker=$('lamp-print-part');
@@ -129,7 +133,8 @@ function fieldset(title,items){
     input.addEventListener('change',()=>{
       if(field.type==='number') input.value=fieldValue(field);
     });
-    input.addEventListener('input',()=>{
+    input.addEventListener('input',event=>{
+      if(event.isTrusted)delete input.dataset.gizmoPrecision;
       if(id==='adapter-funnel'&&field.id==='style'){
         const [,preset]=tool.presets.find(([,value])=>value.style===input.value);
         applyPreset({...Object.fromEntries(tool.fields.map(item=>[item.id,item.value])),...preset});
@@ -282,11 +287,27 @@ if(id==='lamp'){
 presetsSection();
 const windowFields=id==='lamp'?tool.fields.slice(tool.fields.findIndex(field=>field.id==='lattice')):[];
 const roofFields=id==='lamp'?tool.fields.filter(field=>field.id.startsWith('roof')||['customRoof','stepped'].includes(field.id)):[];
-fieldset('Конструкция',tool.fields.filter(field=>!windowFields.includes(field)&&!roofFields.includes(field)));
-const roofSection=roofFields.length?fieldset('Крыша',roofFields):null;
-const readLampCustom=id==='lamp'?setupLampCustomEditor(form,requestBuild):null;
-const windowSection=windowFields.length?fieldset('Готовые узоры окон',windowFields):null;
-fieldset('Материал и цвет',materials);
+let roofSection=null,windowSection=null,readLampCustom=null,lampInspector=null;
+if(id==='lamp'){
+  const sections=Object.fromEntries(Object.keys(lampNodes).map(key=>[key,[]]));
+  const fieldsFor=tool.fields.filter(field=>!windowFields.includes(field)&&!roofFields.includes(field));
+  for(const key of Object.keys(lampNodes)){
+    const matches=fieldsFor.filter(field=>lampFieldNode(field.id)===key);
+    if(matches.length)sections[key].push(fieldset(lampNodes[key],matches));
+  }
+  roofSection=fieldset('Крыша',roofFields); sections.roof.push(roofSection);
+  windowSection=fieldset('Готовые узоры окон',windowFields); sections.diffuser.push(windowSection);
+  sections.all.push(fieldset('Материал и цвет',materials));
+  const customTarget=document.createElement('div');
+  readLampCustom=setupLampCustomEditor(customTarget,requestBuild);
+  const [wallEditor,accessoryEditor]=customTarget.children;
+  sections.diffuser.push(wallEditor);sections.details.push(accessoryEditor);
+  lampInspector=createLampInspector({form,sections,scene,viewport:sceneElement,group,camera,
+    view:()=>$('workshop-view')?.value,requestDraw:()=>requestDraw(),canPick:()=>!holeUI?.active()});
+}else{
+  fieldset('Конструкция',tool.fields);
+  fieldset('Материал и цвет',materials);
+}
 form.addEventListener('submit',event=>event.preventDefault());
 $('svg')?.addEventListener('change',async event=>{
   const input=event.currentTarget, file=input.files[0];
@@ -311,8 +332,9 @@ function fieldValue(field){
   if(field.type==='checkbox') return input.checked;
   if(field.type==='number'||field.type==='range'){
     if(!Number.isFinite(input.valueAsNumber)) return field.value;
-    const steps=Math.round((input.valueAsNumber-field.min)/field.step);
-    return +Math.max(Number(input.min||field.min),Math.min(Number(input.max||field.max),field.min+steps*field.step)).toFixed(4);
+    const precision=input.dataset.gizmoPrecision==='true'?.1:field.step;
+    const steps=Math.round((input.valueAsNumber-field.min)/precision);
+    return +Math.max(Number(input.min||field.min),Math.min(Number(input.max||field.max),field.min+steps*precision)).toFixed(4);
   }
   return input.value;
 }
@@ -453,13 +475,14 @@ async function build(params,version){
     if(id==='badge-table') artwork=await badgeArtwork(params);
     if(version!==revision||document.hidden) return;
     buildNeeded=false;
-    const next=layout(wasm,builders[id],params,artwork);
+    const next=layout(wasm,builders[id],params,artwork,id==='lamp'?holeUI?.holes():undefined);
     const weight=(next.massVolume!=null?next.massVolume*density[params.material]:
       next.stl.reduce((sum,part)=>sum+Math.abs(part.volume)*density[part.material||params.material],0))/1000;
     const first=!fitted;
     const modeChanged=params.style!==model?.params.style;
     const badgeChanged=id==='badge-table'&&params.style==='badge'&&modeChanged;
     model={...next,params,weight};
+    holeUI?.render();
     if(lampPartPicker){
       platePicker.replaceChildren(...Array.from({length:next.plateCount},(_,i)=>
         new Option('Стол '+(i+1)+' из '+next.plateCount,i)));
@@ -707,11 +730,12 @@ function showRoute({points,vertical,cable,exit,helix}){
 function renderModel(){
   if(!model) return;
   const view=$('workshop-view')?.value??'assembly';
+  const guide=view==='guide';
   const selected=lampPartPicker?.value;
   const printPart=view==='print'&&selected?model.stl[Number(selected)]:null;
   const parts=view==='led'?model.view.filter(p=>/^(Стойка LED|Муфта LED|Основание|Опора|Задняя крышка|Верхняя плита|Арочный фасад|Торцевая|Нижняя обвязка)/.test(p.name)):
     printPart?[centerPrintPart(printPart)]:(view==='exploded'?model.exploded:
-    view==='assembly'?model.view:null)||(platePicker?model.parts.filter(onPlate):model.parts);
+    view==='assembly'||guide?model.view:null)||(platePicker?model.parts.filter(onPlate):model.parts);
   const lampBrightness=id==='lamp'&&view!=='print'&&view!=='led'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
   const fan=id==='lamp'&&model.params.architecture==='deco';
   const fuji=model.params.architecture==='fuji';
@@ -771,6 +795,7 @@ function renderModel(){
       else if(gradient)applyDiffuserGradient(geometry,mesh.material,gradient);
     }
     mesh.name=part.name??'';
+    if(lampInspector){mesh.userData.partKey=lampMeshNode(part);mesh.userData.partLabel=mesh.name;}
     mesh.userData.travel=part.travel??0;
     if(lampLight){
       mesh.castShadow=!diffuser;
@@ -781,7 +806,7 @@ function renderModel(){
   if(lampLight){
     const {bottom,feet}=model.params;
     grid.visible=view==='print';
-    if(view==='led')showRoute(model.led);
+    if((view==='led'||guide)&&model.led)showRoute(model.led);
     // Diffusers supply the visible colour. A broad floor reflection
     // replaces the two sharp hotspots on the front rail.
     lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
@@ -795,6 +820,10 @@ function renderModel(){
     $('workshop-stl').textContent=printPart?'Скачать STL детали':'Скачать STL';
   }
   setTravel();
+  if(guide)assemblyGuide?.setup(group.children,model.led);
+  else assemblyGuide?.close();
+  lampInspector?.sync(model.params.architecture);
+  lampGizmo?.sync();
   updateMeasurements(printPart);
   requestDraw();
 }
@@ -837,7 +866,21 @@ lampPartPicker?.addEventListener('change',()=>{
 });
 $('workshop-view')?.addEventListener('change',()=>{
   renderModel();
-  if(model) setView();
+  if(model){
+    const guide=$('workshop-view').value==='guide';
+    // Fit to the entire assembled object, not just the first visible step.
+    if(guide){
+      const visibility=group.children.map(mesh=>mesh.visible);
+      group.children.forEach(mesh=>{mesh.visible=true;});
+      setView();
+      group.children.forEach((mesh,i)=>{mesh.visible=visibility[i];});
+    }else setView();
+  }
+});
+$('lamp-show-assembly')?.addEventListener('click',()=>{
+  const view=$('workshop-view');
+  view.value=view.value==='guide'?'assembly':'guide';
+  view.dispatchEvent(new Event('change'));
 });
 $('workshop-new-seed')?.addEventListener('click',()=>{
   let seed;
@@ -944,6 +987,20 @@ try{
     }
     controls=new OrbitControls(camera,renderer.domElement);
     controls.addEventListener('change',requestDraw);
+    if(id==='lamp'){
+      holeUI=lampHolesUI({canvas:renderer.domElement,camera,group,
+        mode:()=>$('workshop-view').value,architecture:()=>$('architecture').value,onChange:requestBuild,draw:requestDraw});
+      lampInspector?.bind(renderer.domElement);
+      lampGizmo=createLampGizmo({scene,viewport:sceneElement,canvas:renderer.domElement,camera,controls,group,
+        getView:()=>$('workshop-view').value,getNode:()=>lampInspector.selected,getField:$,draw:requestDraw,enabled:()=>!holeUI?.active()});
+      form.addEventListener('lamp-show-details',()=>lampInspector.select('details'));
+      form.addEventListener('lamp-node-change',()=>lampGizmo?.sync());
+      holeUI.button?.addEventListener('click',()=>lampGizmo?.sync());
+    }
+    if(id==='lamp')assemblyGuide=setupLampAssembly({
+      panel:$('lamp-assembly'),draw:requestDraw,camera,controls,
+      glow:enabled=>{floorGlow.visible=enabled&&model.params.glowMode!=='off';}
+    });
     new ResizeObserver(resize).observe(sceneElement);
     resize();
     document.addEventListener('visibilitychange',()=>{

@@ -1,3 +1,4 @@
+import {cutLampHoles} from './lamp-holes-solid.js?v=rigid-1';
 import {packLamp} from './lamp-plates.js?v=full-bounds';
 import {overhangArea} from './cad-print-check.js';
 import {context,readMesh} from './mesh-solid.js';
@@ -49,10 +50,12 @@ export function helpers(wasm){
 
 export const single=(solid,name,color)=>[{solid,name,color}];
 
-export function layout(wasm,builder,p,svg){
+export function layout(wasm,builder,p,svg,holes=[]){
   const m=helpers(wasm);
   try{
-    const {groups,note='',view,exploded,massVolume,lightArea,spacing=6,led}=builder(m,p,svg,wasm);
+    const built=builder(m,p,svg,wasm);
+    const {groups,note='',view,exploded,massVolume,lightArea,spacing=6,led}=built;
+    const edits=holes.length?cutLampHoles(m,built,holes):{messages:[],volume:0};
     let entries=groups.filter(group=>group.length).map(group=>{
       const solid=m.keep((group.printSolid??m.combine(group.map(part=>part.solid))).simplify(.0015));
       if(solid.isEmpty()||solid.status()!=='NoError') throw new Error('Проверьте размеры: не удалось построить замкнутую деталь.');
@@ -98,7 +101,7 @@ export function layout(wasm,builder,p,svg){
     const steep=overhangArea(stl);
     const display=items=>items?.map(({solid,...appearance})=>({...readMesh(solid,appearance.color),...appearance}));
     const oversized=entries.filter(({bounds})=>sizeOf(bounds).some(size=>size>260)).map(({group})=>group[0].name);
-    return {parts,stl,exportGroups,plateCount,split,led,note,massVolume,lightArea,oversized,view:display(view),exploded:display(exploded),
+    return {parts,stl,exportGroups,plateCount,split,led,note:[note,...edits.messages].filter(Boolean).join(" "),massVolume:massVolume==null?massVolume:massVolume-edits.volume,lightArea,oversized,view:display(view),exploded:display(exploded),
       supportFree:steep<.12,tooLarge:Math.max(extentX,extentY)>260};
   }finally{m.dispose();}
 }
