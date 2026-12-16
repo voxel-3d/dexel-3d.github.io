@@ -1,11 +1,11 @@
-import {createLampShowroom} from './lamp-showroom.js?v=1';
+import {createLampShowroom} from './lamp-showroom.js?v=2';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
 import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=compact-tabs-1';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
 import {setupLampAssembly} from './lamp-assembly.js?v=1';
 import {setupLampCustomEditor} from './lamp-custom-editor.js?v=annex-1';
 import {grillePreview} from './lamp-grilles.js';
-import {isSilhouette} from './lamp-silhouettes.js?v=refine-six-1';
+import {isSilhouette} from './lamp-silhouettes.js?v=wave-2';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -16,7 +16,7 @@ import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
 import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=refine-six-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=refine-six-1';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=wave-2';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
@@ -370,7 +370,7 @@ function setView(side){
     deco:[.81,-1.85,.48],fuji:[.26,-2,.29],shoji:[-.32,-2,.25],
     noren:[.62,-1.75,.64],origami:[-.52,-1.83,.47],bamboo:[.36,-2,.24],
     tsuki:[.21,-2,.28],pagoda:[.80,-1.8,.23],modular:[.67,-1.79,.25],
-    gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24]
+    gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24],wave:[-.84,-1.95,.36]
   })[architecture]??direction;
   if($('workshop-view')?.value==='led')direction=model?.led?.helix?[.52,1,.43]:fan?[.3,-1,.3]:[.25,1,1.9];
   if(side==='back')direction=[0,-.05,-1];
@@ -598,7 +598,7 @@ function configureStrip(route,mode,power,showEmitter){
 // intensity at 60°. The PETG layer uses a soft scattering approximation,
 // anchored by the observed loss of LED dots at 20 mm through a 0.8 mm wall.
 function ledDiffuser(material,wall,photoStyle){
-  const photoBounce={value:({origami:.88,tsuki:.78,noren:.48,deco:.32,shoji:.28})[photoStyle]??(photoStyle?.2:0)};
+  const photoBounce={value:({origami:.88,tsuki:.78,noren:.48,deco:.32,shoji:.28,wave:.75})[photoStyle]??(photoStyle?.2:0)};
   const wallMm={value:Math.max(.4,Math.min(3,Number(wall)||.8))};
   material.customProgramCacheKey=()=> 'physical-led-diffuser-1';
   material.onBeforeCompile=shader=>{

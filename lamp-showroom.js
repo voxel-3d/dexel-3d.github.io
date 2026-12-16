@@ -23,13 +23,13 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),material);
     mesh.position.set(x,y,z);scene.add(mesh);return mesh;
   }
-  const rows=Math.ceil(styles.length/4),shelfY=200,shelfGap=175,rackHeight=rows*shelfGap+110;
-  block(1900,24,rackHeight+200,0,365,(rackHeight+100)/2,wall);
+  const rows=Math.ceil(styles.length/4),shelfY=108,shelfGap=175,rackHeight=rows*shelfGap+110,deskY=-326;
+  block(1900,24,rackHeight+200,0,shelfY+165,(rackHeight+100)/2,wall);
   block(1900,1800,24,0,-350,-116,edge);
-  for(let x=-900;x<=900;x+=28)block(9,13,rackHeight+140,x,348,rackHeight/2+30,slats);
-  const table=block(900,335,28,0,-460,-14,wood);table.receiveShadow=true;
-  block(905,25,57,0,-600,-38,edge);
-  for(const x of [-407,407])for(const y of [-595,-335])block(34,47,100,x,y,-76,metal);
+  for(let x=-900;x<=900;x+=28)block(9,13,rackHeight+140,x,shelfY+148,rackHeight/2+30,slats);
+  const table=block(900,335,28,0,deskY,-14,wood);table.receiveShadow=true;
+  block(905,25,57,0,deskY-140,-38,edge);
+  for(const x of [-407,407])for(const y of [deskY-135,deskY+125])block(34,47,100,x,y,-76,metal);
   for(let row=0;row<rows;row++){
     const z=12+shelfGap*row;
     block(940,220,18,0,shelfY,z-9,wood);
@@ -45,10 +45,45 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   for(const [x,y,z,power] of [[-440,-660,660,130000],[455,-680,630,105000],[0,-770,321,57000]]){
     const light=new THREE.PointLight(0xffe1bc,power,1300,2);light.position.set(x,y,z);scene.add(light);
   }
-  const stage=new THREE.Group(),stagePos=new THREE.Vector3(0,-460,0);
+  const stage=new THREE.Group(),stagePos=new THREE.Vector3(0,deskY,0);
   scene.add(stage);stage.visible=false;
+  // Familiar references use the same millimetres as the editable CAD model.
+  const scaleProps=new THREE.Group(),cup=new THREE.Group();
+  scene.add(scaleProps);scaleProps.visible=false;
+  scaleProps.add(cup);
+  const ceramic=common(0xc9c5b0,.37);
+  const profile=[[0,0],[32,0],[36,4],[39,13],[39,89],[38,92],[35.5,92],[34.5,89],[34.5,12],[30,7],[0,7]];
+  const mug=new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r,z])=>new THREE.Vector2(r,z)),48),ceramic);
+  mug.rotation.x=Math.PI/2;cup.add(mug);
+  const handle=new THREE.Mesh(new THREE.TorusGeometry(21,3.8,12,32),ceramic);
+  handle.rotation.x=Math.PI/2;handle.scale.x=.8;handle.position.set(43,0,49);cup.add(handle);
+  const scaleBlock=(w,d,h,colour,parent)=>{
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),common(colour));
+    mesh.castShadow=true;parent.add(mesh);return mesh;
+  };
+  mug.castShadow=handle.castShadow=true;
+  const card=new THREE.Group(),ruler=new THREE.Group();
+  scaleProps.add(card,ruler);
+  scaleBlock(85.6,54,.76,0x354858,card).position.z=.38;
+  scaleBlock(12,10,.08,0xa18b69,card).position.set(-22,7,.80);
+  scaleBlock(154,21,1.3,0xa99a83,ruler).position.z=.65;
+  const ticks=document.createElement('canvas');
+  ticks.width=768;ticks.height=108;
+  const ink=ticks.getContext('2d');
+  if(ink){
+    ink.strokeStyle='#352b21';ink.fillStyle='#352b21';ink.lineWidth=2;ink.font='22px sans-serif';
+    for(let i=0;i<=150;i+=5){
+      const x=(i+2)/154*ticks.width;
+      const length=i%50===0?36:i%10===0?27:16;
+      ink.beginPath();ink.moveTo(x,5);ink.lineTo(x,5+length);ink.stroke();
+      if(i%50===0)ink.fillText(String(i),Math.min(x+5,ticks.width-39),72);
+    }
+    const texture=new THREE.CanvasTexture(ticks);texture.colorSpace=THREE.SRGBColorSpace;
+    const markings=new THREE.Mesh(new THREE.PlaneGeometry(154,21),new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+    markings.position.z=1.32;ruler.add(markings);
+  }
   const stageKey=new THREE.DirectionalLight(0xffe4c5,1.38);
-  stageKey.position.set(-155,-620,350);stageKey.target.position.copy(stagePos);
+  stageKey.position.set(-155,deskY-160,350);stageKey.target.position.copy(stagePos);
   stageKey.castShadow=true;stageKey.shadow.mapSize.set(256,256);
   Object.assign(stageKey.shadow.camera,{left:-228,right:228,bottom:-214,top:214,near:5,far:820});
   stageKey.shadow.normalBias=.28;stageKey.shadow.bias=-.00008;stageKey.visible=false;
@@ -98,7 +133,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   let shown=false,chosen=null,loading=false,frame=0,timer=0,version=0,down=null;
   const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function statusLine(){
-    if(chosen)status.textContent=chosen.label+(chosen.ready?' · Потяните, чтобы повернуть.':chosen.failed?' · Не удалось открыть.':' · Подготавливаю модель…');
+    if(chosen)status.textContent=chosen.label+(chosen.ready?' · Потяните, чтобы повернуть. Для масштаба: линейка 15 см, кружка 9 см, карточка.':chosen.failed?' · Не удалось открыть.':' · Подготавливаю модель…');
     else{
       const n=[...slots.values()].filter(p=>p.ready).length;
       status.textContent=n===slots.size?'Нажмите на лампу или выберите её в списке.':('Готово к осмотру: '+n+' из '+slots.size);
@@ -154,9 +189,29 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     camera.position.copy(position);aim.copy(target);camera.lookAt(aim);
   }
   function home(){
-    const target=new THREE.Vector3(0,69,rackHeight*.40);
-    const distance=Math.max(1180,1125/Math.max(.38,Math.min(1,camera.aspect)));
-    return [target.clone().add(new THREE.Vector3(.18,-1,.31).multiplyScalar(distance)),target];
+    const target=new THREE.Vector3(0,shelfY,rackHeight*.415);
+    // Keep the entire display visible while filling as much of the viewport as possible.
+    // The shallow angle keeps the top lamps clear of the shelf above.
+    const direction=new THREE.Vector3(.075,-1,.14).normalize();
+    const test=camera.clone(),corner=new THREE.Vector3();
+    const base=target.clone();
+    const fits=distance=>{
+      test.position.copy(base).addScaledVector(direction,distance);test.lookAt(base);
+      test.updateMatrixWorld(true);
+      for(const x of [-474,474])for(const y of [shelfY-113,shelfY+111]){
+        for(const z of [-17,12+(rows-1)*shelfGap+150]){
+          corner.set(x,y,z).project(test);
+          if(Math.abs(corner.x)>.93||Math.abs(corner.y)>.94)return false;
+        }
+      }
+      return true;
+    };
+    let near=260,far=5900;
+    for(let i=0;i<15;i++){
+      const mid=(near+far)/2;
+      if(fits(mid))far=mid;else near=mid;
+    }
+    return [target.clone().addScaledVector(direction,far),target];
   }
   function glide(position,target,duration,done){
     cancelAnimationFrame(frame);
@@ -175,14 +230,23 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     if(!shown||token!==version)return;
     const cut=()=>{
       if(!shown||token!==version)return;
-      stage.clear();stage.position.copy(stagePos);stage.scale.copy(slot.holder.scale);
+      stage.clear();stage.position.copy(stagePos);
+      const miniatureScale=slot.holder.scale.x;
+      const size=slot.size.clone().divideScalar(miniatureScale);
       for(const m of slot.holder.children){
-        const item=m.clone();item.castShadow=item.material.emissiveIntensity===0;item.receiveShadow=true;stage.add(item);
+        const item=m.clone();item.position.z-=3/miniatureScale;
+        item.castShadow=item.material.emissiveIntensity===0;item.receiveShadow=true;stage.add(item);
       }
-      stage.visible=true;stageKey.visible=true;
-      const target=stagePos.clone().add(new THREE.Vector3(0,0,slot.size.z*.52));
-      const distance=Math.max(240,Math.max(slot.size.x,slot.size.z)*2.3/Math.min(1,Math.max(.45,camera.aspect)));
-      placeCamera(target.clone().add(new THREE.Vector3(.57,-.90,.25).multiplyScalar(distance)),target);
+      scaleProps.position.copy(stagePos);
+      cup.position.set(size.x/2+55,3,0);
+      card.position.set(-Math.max(58,size.x*.33),-Math.max(39,size.y/2+13),0);card.rotation.z=.16;
+      ruler.position.set(5,-Math.max(83,size.y/2+43),0);ruler.rotation.z=-.09;
+      stage.visible=true;scaleProps.visible=true;stageKey.visible=true;
+      const target=stagePos.clone().add(new THREE.Vector3(18,-12,Math.max(40,size.z*.48)));
+      const span=Math.max(231,size.x+125),aspect=Math.max(.45,camera.aspect);
+      const distance=Math.max(270,size.z*2.15,span*1.52/Math.min(1.33,aspect));
+      const angle=slot.key==='wave'?-.40:.39;
+      placeCamera(target.clone().add(new THREE.Vector3(angle,-.96,.28).multiplyScalar(distance)),target);
       requestDraw();
       requestAnimationFrame(()=>{if(token===version)shade.style.opacity='0';});
     };
@@ -190,7 +254,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     else{shade.style.opacity='1';timer=setTimeout(cut,210);}
   }
   function choose(slot){
-    const token=++version;clearTimeout(timer);shade.style.opacity='0';stage.visible=false;stageKey.visible=false;
+    const token=++version;clearTimeout(timer);shade.style.opacity='0';stage.visible=false;scaleProps.visible=false;stageKey.visible=false;
     chosen=slot;list.value=slot?.key??'';statusLine();
     if(!slot){const [to,target]=home();glide(to,target,650);return;}
     const target=slot.holder.position.clone().add(new THREE.Vector3(0,0,Math.max(42,slot.size.z*.48)));
@@ -207,8 +271,13 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     toolbar.classList.toggle('is-showroom',active);
     viewport.closest('.suite-layout')?.classList.toggle('lamp-showroom-active',active);
     down=null;onMode(active);
-    if(active){const [to,target]=home();placeCamera(to,target);choose(null);queue();}
-    else {++version;cancelAnimationFrame(frame);clearTimeout(timer);shade.style.opacity='0';stage.visible=false;stageKey.visible=false;requestDraw();}
+    if(active){
+      chosen=null;list.value='';statusLine();
+      camera.aspect=viewport.clientWidth/Math.max(1,viewport.clientHeight);
+      camera.updateProjectionMatrix();
+      const [to,target]=home();placeCamera(to,target);requestDraw();queue();
+    }
+    else {++version;cancelAnimationFrame(frame);clearTimeout(timer);shade.style.opacity='0';stage.visible=false;scaleProps.visible=false;stageKey.visible=false;requestDraw();}
   }
   const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
   const consume=e=>{e.stopImmediatePropagation();};
@@ -255,7 +324,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     const aspect=viewport.clientWidth/Math.max(1,viewport.clientHeight);
     if(aspect!==camera.aspect){
       camera.aspect=aspect;camera.updateProjectionMatrix();
-      if(!chosen){const [to,target]=home();placeCamera(to,target);}
+      if(!chosen){cancelAnimationFrame(frame);const [to,target]=home();placeCamera(to,target);}
     }
     renderer.render(scene,camera);
   }};
