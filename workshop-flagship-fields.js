@@ -1,4 +1,4 @@
-import {isSilhouette,silhouetteNames} from './lamp-silhouettes.js?v=light12';
+import {isSilhouette,silhouetteNames} from './lamp-silhouettes.js?v=ref-shape-1';
 import {grilleCatalog} from './lamp-grilles.js';
 
 const number=(id,label,value,min,max,step=1,when)=>({id,label,value,min,max,step,when,type:'number'});
@@ -37,7 +37,7 @@ export const pagodaPresets=[
 
 export const lampStyles={
   pagoda:pagodaPresets[1][1],
-  modular:{wall:1.2,body:'#25272b',socket:'strip',mount:36,tiers:2,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
+  modular:{wall:1.2,body:'#25272b',socket:'strip',mount:36,tiers:1,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
   deco:{architecture:'deco',height:125,bottom:196,brightness:82,glowMode:'amber',wall:1.2,body:'#22252a',accent:'#ffe6bd'},
   shoji:{architecture:'shoji',height:80,bottom:191,body:'#312522',wall:1.2},
   noren:{architecture:'noren',height:111,bottom:157,wall:1.2,body:'#512728'},
@@ -46,7 +46,7 @@ export const lampStyles={
   bamboo:{architecture:'bamboo',height:185,bottom:106,wall:1.2,body:'#484d2b'},
   tsuki:{architecture:'tsuki',bottom:153,wall:1.2},
   gothic:{wall:1.2,body:'#28292e',architecture:'gothic',roof:'spire',plinth:'facets',profile:'barrel',pattern:'gothic',height:164,bottom:82,waist:86,top:78,frequency:8,relief:2,socket:'strip',mount:36,tiers:2},
-  bio:{socket:'strip',mount:36,wall:1.2,sides:4,body:'#29272a',architecture:'bio',roof:'flat',plinth:'round',profile:'cylinder',pattern:'twist',tiers:2,height:152,bottom:78,waist:78,top:78,frequency:32,relief:1.05},
+  bio:{feet:false,trim:false,socket:'strip',mount:36,wall:1.2,sides:4,body:'#29272a',architecture:'bio',roof:'flat',plinth:'round',profile:'cylinder',pattern:'twist',tiers:2,height:152,bottom:78,waist:78,top:78,frequency:32,relief:1.05},
   cyber:{wall:1.2,body:'#262933',socket:'strip',mount:36,tiers:2,architecture:'cyber',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:174,bottom:78,waist:78,top:80,sides:4,frequency:16,relief:6,seed:1931}
 };
 

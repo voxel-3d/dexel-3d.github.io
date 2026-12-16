@@ -1,9 +1,9 @@
 import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
-import {tieredPagoda} from './lamp-tiered.js?v=light12';
+import {tieredPagoda} from './lamp-tiered.js?v=ref-shape-1';
 import {lineRoute,straightTrack} from './lamp-routing.js';
-import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js?v=shoji-grille-1';
+import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js?v=ref-shape-1';
 import {basicPagoda} from './lamp-basic-pagoda.js?v=coil2';
-import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset} from './lamp-architecture.js?v=light12';
+import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset} from './lamp-architecture.js?v=ref-shape-1';
 import {single,tau} from './workshop-solid.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -172,7 +172,7 @@ export function lamp(m,p,art,wasm){
   // The flat window panels already diffuse the light. Omit the duplicate
   // bayonet shade and its solid seat on the panelled strip towers.
   if(spindle&&['modular','gothic','cyber'].includes(p.architecture)){
-    const r=bottom/2,seat=p.feet?1.2:6,lift=p.feet?6:0;
+    const r=bottom/2,seat=p.feet?1.2:6,lift=p.feet?(p.architecture==='gothic'?6:12):0;
     const footprint=lampFootprint(m,p,r+7);
     const plate=m.combine([m.slice(footprint,seat),lampRegister(m,p,r+1.2,seat)]);
     const rear=footprint.bounds().max[1],run=rear-cableY+1;

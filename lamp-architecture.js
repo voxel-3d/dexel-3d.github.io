@@ -21,29 +21,54 @@ function facade(m,points,angle,depth,thickness){
 }
 
 // Chamfered lights and diagonal corner braces are cut into a flat grille.
-function towerBars(m,style,w,y,z,t){
+function towerBars(m,style,w,y,z,t,faceIndex=0,tier=0){
   const sections=[],h=z-y;
   function line(a,b,c,d,thickness=t){
     const r=thickness/(2*Math.hypot(c-a,d-b)),u=(d-b)*r,v=(a-c)*r;
     sections.push(m.section([[a+u,b+v],[c+u,d+v],[c-u,d-v],[a-u,b-v]]));
   }
-  for(const side of [-1,1]){
-    const x=side*w;
-    if(style==='cyber'){
-      line(x*.68,y,x*.68,z,t*2);
-      for(const [end,dir] of [[y,1],[z,-1]]){
-        line(x*.68,end+dir*h*.28,x*.25,end,t*2.6);
-        for(let j=1;j<=3;j++)line(x*.68,end+dir*j*h*.1,x,end+dir*j*h*.1);
-      }
+  if(style==='cyber'){
+    const flip=faceIndex%2?-1:1;
+    const brace=(a,b,c,d,t)=>line(flip*a*w,y+b*h,flip*c*w,y+d*h,t);
+    if(tier){
+      brace(-.13,0,-.13,1,t*1.9);
+      brace(.57,0,.57,1,t*1.45);
     }else{
-      line(x*.62,y,x*.62,z);
-      for(const [end,dir] of [[y,1],[z,-1]]){
-        line(x*.62,end+dir*h*.27,x*.15,end+dir*h*.105,t*1.5);
-        line(x*.15,end+dir*h*.105,x*.15,end,t*1.5);
-        line(x,end+dir*h*.25,x*.62,end+dir*h*.12);
-        line(x,end+dir*h*.12,x*.62,end+dir*h*.25);
-        line(x*.62,end+dir*h*.45,x,end+dir*h*.45);
-      }
+      brace(-.12,0,-.12,1,t*2.4);
+      brace(-.76,.22,-.76,.78,t*1.8);
+      for(const f of [.22,.36,.5,.66,.78])brace(-1,f,-.12,f,t*(f===.22||f===.78?2:1.5));
+      brace(.12,0,.95,.18,t*2);
+      brace(.12,1,.92,.86,t*2);
+      brace(.73,.16,.73,.85,t*.88);
+    }
+    return m.sectionUnion(sections);
+  }
+  if(style==='gothic'){
+    const spring=y+h*.68,center=y+h*.92;
+    for(const x of [-.61,-.205,.205,.61]){
+      const a=x*w;
+      line(a,y,a,spring,t*.72);
+      line(a,spring,(a+(x<0?-w*.21:w*.21))/2,center,t*.68);
+    }
+    line(-w,y+h*.23,w,y+h*.23,t*.7);
+    line(0,y,0,y+h*.99,t*.91);
+    const rosetteY=y+h*.80,petal=Math.min(w*.095,h*.055);
+    if(petal*1.2>t*.34){
+      const petals=[[0,petal],[petal,0],[0,-petal],[-petal,0]];
+      const quatrefoil=r=>m.sectionUnion(petals.map(([x,b])=>m.disk(r,x,rosetteY+b,24)));
+      sections.push(m.subtract(quatrefoil(petal*1.2),quatrefoil(petal*1.2-t*.34)));
+    }
+    return m.sectionUnion(sections);
+  }
+  for(const side of [-1,1]){
+    const x=side*w,lower=y+h*.12,upper=z-h*.12;
+    line(x*.62,lower,x*.62,upper,t*1.35);
+    for(const [end,dir] of [[y,1],[z,-1]]){
+      line(x*.62,end+dir*h*.12,x*.17,end+dir*h*.043,t*1.5);
+      line(x*.17,end+dir*h*.043,x*.17,end,t*1.5);
+      line(x*.62,end+dir*h*.12,x,end+dir*h*.035,t*.8);
+      line(x,end+dir*h*.12,x*.62,end+dir*h*.043,t*.8);
+      for(const f of [.24,.34,.42])line(x*.62,end+dir*h*f,x,end+dir*h*f,t*.65);
     }
   }
   return m.sectionUnion(sections);
@@ -57,7 +82,7 @@ function panel(m,p,r,faceIndex=0){
   const w=a-rail;
   const blank=m.loft(m.section(rect(2*a,h,0,h/2)),t,[(a+t*slope*.96)/a,1]);
   const openings=[],tracery=[],plates=[];
-  const tiers=p.tiers;
+  const tiers=p.tiers,referenceFrame=p.screen==='auto'&&!p.manualWall;
   const pattern=resolveGrille(p);
   let covered=0;
   const manual=p.manualWall?wallDesign(m,p.manualWall,faceIndex,w,h):null;
@@ -65,15 +90,26 @@ function panel(m,p,r,faceIndex=0){
   const thickness=p.grilleBar??1.6;
   const depth=p.grilleDepth??2;
   for(let j=0;j<tiers;j++){
-    const level=i=>p.architecture==='gothic'&&tiers===2&&i===1?h*.34:h*i/tiers;
+    const level=i=>tiers===2&&i===1&&p.architecture==='gothic'?h*.33:
+      referenceFrame&&tiers===2&&i===1&&p.architecture==='cyber'?h*.81:h*i/tiers;
     const y=level(j)+2,z=level(j+1)-2,d=z-y;
     const c=Math.min(5,d*.18,w*.36);
     const k=['deco','pagoda'].includes(p.architecture)?1:c;
-    const opening=m.section([[-w+k,y],[w-k,y],[w,y+k],[w,z-k],[w-k,z],[-w+k,z],[-w,z-k],[-w,y+k]]);
+    let contour=[[-w+k,y],[w-k,y],[w,y+k],[w,z-k],[w-k,z],[-w+k,z],[-w,z-k],[-w,y+k]];
+    if(p.architecture==='gothic'){
+      const spring=y+d*.63,radius=w*1.8,offset=w*.8;
+      const scale=(z-spring)/Math.sqrt(radius*radius-offset*offset);
+      const arch=Array.from({length:19},(_,i)=>{
+        const x=w*(1-i/18);
+        return [x,spring+scale*Math.sqrt(Math.max(0,radius*radius-(x+offset)**2))];
+      });
+      contour=[[-w,y],[w,y],...arch,...arch.slice(0,-1).reverse().map(([x,height])=>[-x,height])];
+    }
+    const opening=m.section(contour);
     openings.push(opening);
     if(p.manualWall||!p.lattice||pattern==='clean')continue;
-    const automatic=p.screen==='auto'&&['modular','cyber'].includes(p.architecture);
-    const bars=automatic?towerBars(m,p.architecture,w,y,z,thickness):
+    const automatic=referenceFrame&&['modular','gothic','cyber'].includes(p.architecture);
+    const bars=automatic?towerBars(m,p.architecture,w,y,z,thickness,faceIndex,j):
       grilleSection(m,pattern,2*w,d,p.grilleDensity??4,thickness,p.grilleCorner??.2,(y+z)/2);
     // The crown overlaps the top of the facade. Keep tall ornament out
     // of that seating area, even when the relief projects past the frame.
@@ -141,15 +177,19 @@ function organic(m,p,r){
   for(let i=0;i<n;i++){
     const angle=i*tau/n;
     const point=a=>[2*r*Math.cos(a),2*r*Math.sin(a)];
-    sectors.push(m.section([[0,0],point(angle-.65/n),point(angle+.65/n)]));
+    sectors.push(m.section([[0,0],point(angle-.86/n),point(angle+.86/n)]));
   }
   const strips=m.intersect(band,m.sectionUnion(sectors));
   const helix=m.keep(strips.extrude(h,Math.ceil(h/1.5),turn));
   const holes=[];
   if(p.lattice)for(let i=0;i<n;i++){
-    for(let z=6;z<h-4;z+=6){
-      const angle=i*360/n+turn*z/h;
-      holes.push(facade(m,[[0,z-2.4],[1.3,z],[0,z+2.4],[-1.3,z]],angle,r-1,4));
+    const spread=Math.min(r*.065,2.5);
+    for(let z=7;z<h-6;z+=5){
+      for(const side of [-1,1]){
+        const at=z+(side>0?2.5:0),x=side*spread;
+        const angle=i*360/n+turn*at/h;
+        holes.push(facade(m,[[x,at-1.6],[x+.94,at],[x,at+1.6],[x-.94,at]],angle,r-1,4));
+      }
     }
   }
   const ribbons=m.keep(m.clipped(helix,holes).warp(v=>{
@@ -182,9 +222,9 @@ export function crown(m,wasm,p,r){
   }
   const rows=[[0,rim,r+.3],[3,rim,r+.3],[5,rim,r-1.4]];
   let z=5,b=rim;
-  const levels=pagoda?2:kind==='terrace'?3:1;
+  const levels=pagoda?2:kind==='terrace'?(p.architecture==='cyber'?1:p.architecture==='modular'?2:3):1;
   for(let i=0;i<levels;i++){
-    const run=spire?b*.86:kind==='flat'?1:b*(pagoda?.32:.18);
+    const run=spire?b*.86:kind==='flat'?1:b*(pagoda?.32:p.architecture==='cyber'?.115:p.architecture==='modular'?.22:.18);
     if(pagoda){
       for(let j=1;j<=10;j++){
         const f=j/10;
@@ -193,6 +233,13 @@ export function crown(m,wasm,p,r){
       }
       z+=run*1.48;
       b-=run;
+    }else if(spire&&p.architecture==='gothic'){
+      const height=run*1.85;
+      for(let j=1;j<=7;j++){
+        const f=j/8,level=z+height*f,span=b-run*f;
+        rows.push([level-.5,span+.85,span-.8],[level+.25,span+.60,span-1.3],[level+1.1,span-.6,span-1.8]);
+      }
+      z+=height;b-=run;rows.push([z,b,Math.max(1,b-1.2)]);
     }else{
       z+=run*(spire?1.85:1.16);
       b-=run;
@@ -247,7 +294,8 @@ export function crown(m,wasm,p,r){
 export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const n=p.sides,h=p.height,bio=p.architecture==='bio';
   const r=clearance+(bio?2.35:1.2);
-  const lift=p.feet?6:0;
+  const industrial=['modular','cyber'].includes(p.architecture)&&p.socket==='strip';
+  const lift=p.feet?(industrial?12:6):0;
   const groups=[],view=[],exploded=[];
   let lightArea=bio?null:0;
   function add(parts,place,offset){
@@ -260,7 +308,18 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   }
   const raise=z=>s=>m.move(s,[0,0,z]);
   const corner=(r+1)/Math.cos(Math.PI/n);
-  if(lift)for(let i=0;i<n;i++){
+  if(lift&&industrial){
+    const top=r+5.8,bottom=top+5.2;
+    const lower=polygon(m,bottom,n),inner=polygon(m,bottom-1.6,n);
+    const shell=m.subtract(m.loft(lower,lift,[top/bottom,top/bottom]),m.loft(inner,lift+.1,
+      [(top-1.6)/(bottom-1.6),(top-1.6)/(bottom-1.6)],-.05));
+    const vents=lampVentCuts(m,p,bottom+1,top-3.5);
+    if(p.wire){
+      const port=m.profile([[-2.6,-.15],[2.6,-.15],[2.6,3],[0,5.9],[-2.6,3]],14);
+      vents.push(m.move(m.rotate(port,[0,0,90]),[0,bottom-3,0]));
+    }
+    add(single(m.clipped(shell,vents),'Расширенный цоколь с прорезями',p.body),raise(0),[0,0,-15]);
+  }else if(lift)for(let i=0;i<n;i++){
     const angle=tau*(i+.5)/n;
     const pad=m.round(15,16,2);
     const shoe=m.slice(m.subtract(pad,m.inner(pad,1.2)),lift);
@@ -275,7 +334,7 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
     const shared=panel(m,p,clearance);
     const pane=m.box(2*(clearance-p.wall-.1)*Math.tan(Math.PI/n)-.4,h-.4,p.wall,0,h/2);
     for(let i=0;i<n;i++){
-      const {parts:face,tracery,mode,wall,lightArea:area}=i&&p.manualWall&&!p.manualWall.symmetric?panel(m,p,clearance,i):shared;
+      const {parts:face,tracery,mode,wall,lightArea:area}=i&&(p.manualWall&&!p.manualWall.symmetric||p.architecture==='cyber'&&p.screen==='auto'&&i%2)?panel(m,p,clearance,i):shared;
       lightArea+=area;
       const angle=i*360/n;
       const place=s=>m.rotate(m.move(m.rotate(s,[90,0,90]),[clearance,0,bottom]),[0,0,angle]);
@@ -327,12 +386,12 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+(foot?'Рассеиватель на байонете. ':'')+'Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'+(p.socket==='strip'?'':' Используйте выбранную посадку в основании.')};
 }
 export function lampFootprint(m,p,apothem){
-  return p.plinth==='round'?m.disk(apothem/Math.cos(Math.PI/p.sides)):polygon(m,apothem,p.sides);
+  return p.plinth==='round'?m.disk(p.architecture==='bio'?apothem:apothem/Math.cos(Math.PI/p.sides)):polygon(m,apothem,p.sides);
 }
 
 export function lampRegister(m,p,apothem,z){
-  const outside=polygon(m,apothem+2.35,p.sides);
-  const seat=polygon(m,apothem+.28,p.sides);
+  const outline=r=>p.architecture==='bio'&&p.plinth==='round'?m.disk(r):polygon(m,r,p.sides);
+  const outside=outline(apothem+2.35),seat=outline(apothem+.28);
   return m.slice(m.subtract(outside,seat),1.4,z-.04);
 }
 

@@ -15,7 +15,7 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=lamp-editor-2"></script>
+  <script type="module" src="workshop-cad.js?v=photo-reference-1"></script>
 <style>
 #lamp-assembly:not([hidden]){display:grid;min-width:0;gap:.45rem;padding:.7rem;background:#1f242d}
 #lamp-assembly input[type=range]{width:100%;margin:0}
@@ -23,6 +23,7 @@
 #lamp-assembly .suite-actions{flex-wrap:wrap}
 .lamp-assembly-dots button{padding:.2rem .55rem;border:1px solid #687383;border-radius:.35rem;background:#171b20;color:#fff}
 .lamp-assembly-dots button[aria-pressed=true]{border-color:#f8bc74;color:#f8bc74}
+#lamp-photo-note:not([hidden]){display:block;margin:.45rem .7rem;color:#e5c8a7;font-size:.83rem}
 </style>
 </head>
 <body class="cad-suite workshop-cad" data-workshop="lamp">
@@ -111,6 +112,7 @@
       <div class="suite-camera suite-actions">
         <label>Вид <select id="workshop-view">
           <option value="assembly">В сборе</option>
+          <option value="photo">Как на фото</option>
           <option value="exploded">Разнесённые узлы</option>
           <option value="led">Каркас и намотка LED</option>
           <option value="print">На столе печати</option>
@@ -122,6 +124,7 @@
         <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
       </div>
       <div id="scene" class="suite-scene"></div>
+      <small id="lamp-photo-note" hidden>Ракурс и тёплый свет как на примере. Для обычного света DLED вернитесь в «В сборе».</small>
       <section id="lamp-assembly" aria-label="Инструкция по сборке" hidden>
         <div class="suite-actions">
           <button type="button" class="suite-btn" data-assembly="start">⏮ В начало</button>

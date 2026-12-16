@@ -23,14 +23,15 @@ export function tieredPagoda(m,p){
   // The webs outside the trapezoidal cutouts form the four feet.
   const radius=w*.59,foot=p.feet?Math.max(14,w*.25):6;
   for(let i=0;i<4;i++){
-    const half=radius-(i%2?skin:0);
-    const wall=m.section(rect(2*half,foot,0,foot/2));
-    const cut=m.section([[-half*.72,-1],[half*.72,-1],[half*.6,foot*.63],[-half*.6,foot*.63]]);
+    const half=radius-(i%2?skin:0),flare=p.feet?Math.min(4.2,foot*.18):0;
+    const panelHeight=Math.hypot(foot,flare),tilt=Math.atan2(foot,flare)*180/Math.PI;
+    const wall=m.section([[-half-flare,0],[half+flare,0],[half,panelHeight],[-half,panelHeight]]);
+    const cut=m.section([[-half*.77,-1],[half*.77,-1],[half*.61,panelHeight*.65],[-half*.61,panelHeight*.65]]);
     const outlet=m.section(rect(4.6,5,0,foot-2));
     const side=p.feet?m.sectionUnion([m.subtract(wall,cut),
       m.section(rect(half*1.6,skin,0,skin*1.3))]):wall;
     add(m.slice(p.wire&&i===2&&!p.feet?m.subtract(side,outlet):side,skin),'Опора цоколя '+(i+1),
-      face(i,radius-skin,0),-12,i,14);
+      face(i,radius-skin+flare,0,tilt),-12,i,14);
   }
   const base=foot+skin;
   const slots=[-1,1].map(s=>m.slice(m.round(3,w*.52,1,s*Math.max(16,w*.31),0),2,-.2));

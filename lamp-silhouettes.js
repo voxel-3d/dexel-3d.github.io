@@ -1,7 +1,7 @@
-import {fujiLamp} from './lamp-fuji.js?v=light12';
+import {fujiLamp} from './lamp-fuji.js?v=ref-shape-1';
 import {needsJoint} from './lamp-plates.js';
 import {lineRoute,straightTrack} from './lamp-routing.js';
-import {decoLamp} from './lamp-deco.js?v=light12';
+import {decoLamp} from './lamp-deco.js?v=ref-shape-1';
 import {single} from './workshop-solid.js';
 
 export const silhouetteNames={
@@ -25,22 +25,23 @@ function shoji(s){
   for(const [i,[center,share,rise]] of [[-.36,.28,.74],[0,.44,1],[.36,.28,.81]].entries()){
     const x=center*w,width=share*w-gap,top=h*rise,bottom=Math.max(6,h*.105);
     const H=top-bottom,frame=m.round(width,H,.35,x,bottom+H/2);
-    const cols=i===1?8:6,cell=width/cols;
-    const railStart=bottom+H*.61,upper=bottom+H*.9;
+    const cols=i===1?4:3,cell=width/cols;
+    const mid=bottom+H*.56;
     const motif=[],leg=Math.min(rail*1.35,width*.17);
-    // Keep an uninterrupted translucent lower panel.
-    for(let j=1;j<cols;j++){
-      motif.push(m.round(.9,top-railStart+.45,0,x-width/2+j*cell,(railStart+top-.45)/2));
-    }
-    for(const z of [railStart,upper,bottom+H*.945]){
-      motif.push(m.round(width,.9,0,x,z));
-    }
-    const mid=(railStart+upper)/2,half=Math.min((upper-railStart)*.29,cell*.38);
-    if(cell>=3)for(let j=0;j<cols;j++){
+    for(let j=1;j<cols;j++)motif.push(m.round(.85,H,0,x-width/2+j*cell,bottom+H/2));
+    for(const z of [bottom+H*.075,bottom+H*.925])motif.push(m.round(width,.9,0,x,z));
+    const half=Math.min(H*.21,cell*.49);
+    if(cell>=5)for(let j=0;j<cols;j++){
       const cx=x-width/2+(j+.5)*cell;
       const points=[[cx-cell/2,mid],[cx,mid+half],[cx+cell/2,mid],[cx,mid-half]];
-      for(let k=0;k<4;k++)motif.push(bar(m,points[k],points[(k+1)%4],.9));
-      motif.push(bar(m,[cx-cell/2,mid],[cx+cell/2,mid],.85));
+      for(let k=0;k<4;k++){
+        motif.push(bar(m,points[k],points[(k+1)%4],.9));
+        if(cell>=11){
+          const inset=([a,b])=>[cx+(a-cx)*.53,mid+(b-mid)*.52];
+          motif.push(bar(m,inset(points[k]),inset(points[(k+1)%4]),.82));
+        }
+      }
+      motif.push(bar(m,points[0],points[2],.85),bar(m,[cx,bottom],[cx,top],.85));
     }
     const legs=[];
     for(const side of [-1,1]){
@@ -173,7 +174,11 @@ function origami(s){
     const outline=section;
     const transform=[...x,0,...y,0,...normal,0,origin[0],origin[1],origin[2]+s.deck,1];
     const place=solid=>m.keep(solid.transform(transform));
-    s.part(m.slice(outline,glow?s.wall:1),name,glow?s.p.accent:s.p.body,place,glow,
+    const thickness=glow?s.wall:1.2;
+    const blade=m.slice(outline,thickness);
+    const groove=!glow?m.subtract(m.inner(outline,.65),m.inner(outline,1.12)):null;
+    const shell=groove&&!groove.isEmpty()?m.subtract(blade,m.slice(groove,.3,thickness-.24)):blade;
+    s.part(shell,name,glow?s.p.accent:s.p.body,place,glow,
       [normal[0]*22,normal[1]*22,9+normal[2]*18]);
   }
   for(let i=0;i<sides;i++){
@@ -235,21 +240,32 @@ export function silhouetteLamp(m,p){
 
   const folded=p.architecture==='origami';
   const screenLamp=p.architecture==='shoji';
-  const moon=p.architecture==='tsuki',curtain=p.architecture==='noren';
-  const raised=moon||curtain||p.architecture==='bamboo';
+  const moon=p.architecture==='tsuki',curtain=p.architecture==='noren',stalk=p.architecture==='bamboo';
+  const raised=moon||curtain||stalk;
   const baseDepth=screenLamp?42:folded?depth*.58+12:depth+8;
-  const baseWidth=folded?w*.51+12:w+12;
+  const baseWidth=folded?w*.51+12:moon?w*.72+8:w+12;
   const base=m.round(baseWidth,baseDepth,moon?baseDepth/2:3);
-  const y=screenLamp?5:raised?14:0;
+  const y=screenLamp?5:moon||curtain?Math.min(22,baseDepth/2-6):raised?14:0;
   const length=folded?w*.34:curtain?w*.76:moon?w*.36:raised?w*.65:w-8;
-  const x=moon?w*.45*.29:0,feed=x-length/2;
+  const x=moon?w*.45*.29:0,feed=stalk?0:x-length/2;
   const cableY=raised?y+4:y;
   const exit=p.wire?[feed,baseDepth/2,lift?lift/2:1.5]:null;
   const z=moon?w*.45*1.18-2:curtain?h-7:h*.39;
   const led=lineRoute(length,y,raised?deck+z:deck-1.2,exit,
     raised?'за рассеивателем, диодами к окнам':'вдоль плоского канала в основании');
   const cuts=[];
-  if(raised){
+  if(stalk){
+    const lo=Math.max(6,h*.075),hi=h*.955;
+    const web=[m.box(14,hi+3,.9,0,(hi-3)/2)];
+    for(const side of [-1,1])web.push(m.box(.95,hi-lo,1.3,side*5.725,(lo+hi)/2,.85));
+    const port=m.move(m.cylinder(2.25,2,-.1),[0,lo,0]);
+    const carrier=m.combine(web);
+    slot(14,0,y,.9);
+    part(p.wire?m.subtract(carrier,port):carrier,'Задняя крышка · вертикальный канал LED',p.body,
+      solid=>m.move(m.rotate(solid,[90,0,0]),[0,y+.9,deck]),false,[0,45,20]);
+    led.vertical=true;
+    led.points=[[0,y,deck+lo],[0,y,deck+hi]];
+  }else if(raised){
     // Print the reflector back down. Its lips grow vertically from the
     // sheet and hide the strip from above while leaving the front open.
     const carrier=moon?m.disk(w*.45*.64+.7,x,z,96):m.round(length+9,14,0,x,z);
@@ -282,7 +298,7 @@ export function silhouetteLamp(m,p){
     const roof=m.profile([[-2,-.2],[2,-.2],[2,3],[0,5],[-2,3]],run+1);
     cuts.push(port);
     if(!lift)cuts.push(m.move(m.rotate(roof,[0,0,90]),[feed,cableY+run/2,0]));
-    led.cable=[led.points[0],...(raised?[[feed,cableY,deck+z]]:[]),[feed,cableY,exit[2]],exit];
+    led.cable=[led.points[0],...(raised?[[feed,cableY,led.points[0][2]]]:[]),[feed,cableY,exit[2]],exit];
   }
   // Build up only the rim, panel sockets and LED shelf from a thin floor.
   cuts.push(...slots);
@@ -303,7 +319,7 @@ export function silhouetteLamp(m,p){
   if(lift)for(const side of [-1,1]){
     const pad=m.round(9,p.architecture==='tsuki'?baseDepth*.36:Math.min(depth*.7,baseDepth-4),1.8);
     part(m.slice(m.subtract(pad,m.inner(pad,1.2)),lift),'Опора основания',p.body,
-      solid=>m.move(solid,[side*(folded?baseWidth*.39:w*.4),0,0]),false,[side*13,0,-11]);
+      solid=>m.move(solid,[side*(folded?baseWidth*.39:moon?baseWidth*.38:w*.4),0,0]),false,[side*13,0,-11]);
   }
   return {groups,view,exploded,led,note:(raised?'Приклейте ленту между бортиками задника до установки панелей. ':'')+assemblyNotes[p.architecture]+' Печатайте панели плашмя.'};
 }

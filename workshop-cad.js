@@ -4,7 +4,7 @@ import {lampHolesUI} from './lamp-holes-ui.js?v=2';
 import {setupLampAssembly} from './lamp-assembly.js?v=1';
 import {setupLampCustomEditor} from './lamp-custom-editor.js';
 import {grillePreview} from './lamp-grilles.js';
-import {isSilhouette} from './lamp-silhouettes.js?v=shoji-grille-1';
+import {isSilhouette} from './lamp-silhouettes.js?v=ref-shape-1';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -13,9 +13,9 @@ import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js?v=all-plates-1';
 import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
-import {lampExamples,lampFromPrompt,lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=light12';
+import {lampExamples,lampFromPrompt,lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=ref-shape-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=light12';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=ref-shape-1';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
@@ -367,8 +367,9 @@ function resize(){
 }
 
 function setView(side){
-  const printing=$('workshop-view')?.value==='print';
-  camera.fov=model?.params.architecture==='pagoda'?17:42;
+  const view=$('workshop-view')?.value,printing=view==='print',photo=view==='photo';
+  const architecture=model?.params.architecture;
+  camera.fov=photo?31:architecture==='pagoda'?17:42;
   camera.updateProjectionMatrix();
   const fan=id==='lamp'&&model?.params.architecture==='deco';
   let direction=id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
@@ -392,10 +393,16 @@ function setView(side){
     }
   }
   if(printing)direction=[.42,-.50,1.43];
+  if(photo) direction=({
+    deco:[.81,-1.85,.48],fuji:[.26,-2,.29],shoji:[-.32,-2,.25],
+    noren:[.62,-1.75,.64],origami:[-.52,-1.83,.47],bamboo:[.36,-2,.24],
+    tsuki:[.21,-2,.28],pagoda:[.80,-1.8,.23],modular:[.67,-1.79,.25],
+    gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24]
+  })[architecture]??direction;
   if($('workshop-view')?.value==='led')direction=model?.led?.helix?[.52,1,.43]:fan?[.3,-1,.3]:[.25,1,1.9];
   if(side==='back')direction=[0,-.05,-1];
   if(side==='front')direction=[0,-.05,1];
-  fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,id==='lamp'?.78:.6);
+  fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,photo?.86:id==='lamp'?.78:.6);
   if(id==='lamp'){
     // Separate the warm reflection and the tabletop on low-precision depth buffers.
     camera.near=model?.params.architecture==='pagoda'?6:2;
@@ -436,7 +443,7 @@ function showError(message){
   $('workshop-support').textContent='';
   readouts.forEach(button=>button.disabled=true);
   model=null;
-  if(id==='lamp')configureStrip(null,'off',0,false);
+  if(id==='lamp'){configureStrip(null,'off',0,false);if(photoWall)photoWall.visible=false;}
   clearMeshes();
   requestDraw();
 }
@@ -517,14 +524,14 @@ async function build(params,version){
   }
 }
 const STRIP_SAMPLES=24, LED_PITCH=1000/60;
-const stripColors={dled:'#fff9f3',amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#12d6e8',rgb:'#38bfff'};
+const stripColors={photo:'#ffc078',dled:'#fff9f3',amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#12d6e8',rgb:'#38bfff'};
 const stripGain={value:0};
 const stripWeights={value:new Float32Array(STRIP_SAMPLES)};
 const stripPositions={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vector3())};
 const stripDirections={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vector3())};
 const stripTints={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Color())};
 const ledLights=[];
-let stripDriver=0,stripFixture=null,stripShape=null;
+let stripDriver=0,stripFixture=null,stripShape=null,photoWall=null,photoFill=null;
 const palette=[0x219dff,0xbf4fff,0xff6694,0xffc145];
 
 // DLED 9924: 60 emitters/m. Group neighbouring emitters only for the preview
@@ -609,12 +616,14 @@ function configureStrip(route,mode,power,showEmitter){
 // Finite LED emitters with the specified 120° beam interpreted as half
 // intensity at 60°. The PETG layer uses a soft scattering approximation,
 // anchored by the observed loss of LED dots at 20 mm through a 0.8 mm wall.
-function ledDiffuser(material,wall){
+function ledDiffuser(material,wall,photoStyle){
+  const photoBounce={value:({origami:.88,tsuki:.78,noren:.48,deco:.32,shoji:.28})[photoStyle]??(photoStyle?.2:0)};
   const wallMm={value:Math.max(.4,Math.min(3,Number(wall)||.8))};
   material.customProgramCacheKey=()=> 'physical-led-diffuser-1';
   material.onBeforeCompile=shader=>{
     shader.uniforms.stripGain=stripGain;
     shader.uniforms.stripWallMm=wallMm;
+    shader.uniforms.stripPhotoBounce=photoBounce;
     shader.uniforms.stripPositions=stripPositions;
     shader.uniforms.stripDirections=stripDirections;
     shader.uniforms.stripWeights=stripWeights;
@@ -623,7 +632,7 @@ function ledDiffuser(material,wall){
       '#include <project_vertex>',
       '#include <project_vertex>\n vStripPoint=(modelMatrix*vec4(transformed,1.0)).xyz;'
     );
-    shader.fragmentShader='varying vec3 vStripPoint;\n uniform float stripGain,stripWallMm;\n uniform vec3 stripPositions[24],stripDirections[24],stripTints[24];\n uniform float stripWeights[24];\n'+shader.fragmentShader.replace(
+    shader.fragmentShader='varying vec3 vStripPoint;\n uniform float stripGain,stripWallMm,stripPhotoBounce;\n uniform vec3 stripPositions[24],stripDirections[24],stripTints[24];\n uniform float stripWeights[24];\n'+shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n'+
       'vec3 fromStrip=vec3(0.0);\n'+
@@ -631,7 +640,9 @@ function ledDiffuser(material,wall){
       'vec3 ray=vStripPoint-stripPositions[i];\n'+
       'float d2=max(dot(ray,ray),1.0);\n'+
       'float direction=max(dot(ray*inversesqrt(d2),stripDirections[i]),0.0);\n'+
-      'fromStrip+=stripTints[i]*(stripWeights[i]*direction*225.0/(d2+125.0*stripWallMm));\n'+
+      'float direct=direction*225.0/(d2+125.0*stripWallMm);\n'+
+      'float bounce=stripPhotoBounce*620.0/(d2+4100.0);\n'+
+      'fromStrip+=stripTints[i]*(stripWeights[i]*(direct+bounce));\n'+
       '}\n'+
       'totalEmissiveRadiance*=stripGain*exp(-0.2*max(0.0,stripWallMm-0.8))*(vec3(1.0)-exp(-fromStrip));'
     );
@@ -668,6 +679,14 @@ if(id==='lamp'){
     scene.add(light,light.target);
     ledLights.push(light);
   }
+  photoWall=new THREE.Mesh(new THREE.PlaneGeometry(2400,1000),
+    new THREE.MeshStandardMaterial({color:'#a99077',roughness:.98,side:THREE.DoubleSide}));
+  photoWall.rotation.x=Math.PI/2;
+  photoWall.position.set(0,235,499.6);
+  photoWall.receiveShadow=true;
+  photoWall.visible=false;
+  photoFill=new THREE.HemisphereLight(0xffecd7,0x30251d,0);
+  scene.add(photoWall,photoFill);
   const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#442e20',roughness:.83,metalness:.03,map:woodGrain()}));
   bed.receiveShadow=true;
   bed.position.z=-.22;
@@ -718,17 +737,25 @@ function showRoute({points,vertical,cable,exit,helix}){
 function renderModel(){
   if(!model) return;
   const view=$('workshop-view')?.value??'assembly';
-  const guide=view==='guide';
+  const guide=view==='guide',photo=view==='photo';
   const selected=lampPartPicker?.value;
   const printPart=view==='print'&&selected?model.stl[Number(selected)]:null;
   const parts=view==='led'?model.view.filter(p=>/^(Стойка LED|Муфта LED|Основание|Опора|Задняя крышка|Верхняя плита|Арочный фасад|Торцевая|Нижняя обвязка)/.test(p.name)):
     printPart?[centerPrintPart(printPart)]:(view==='exploded'?model.exploded:
-    view==='assembly'||guide?model.view:null)||(platePicker?model.parts.filter(onPlate):model.parts);
+    view==='assembly'||guide||photo?model.view:null)||(platePicker?model.parts.filter(onPlate):model.parts);
   const lighting=id==='lamp'&&view!=='print'&&view!=='led';
   const power=lighting&&model.params.glowMode!=='off'?model.params.brightness/100:0;
   const fan=id==='lamp'&&model.params.architecture==='deco';
   clearMeshes();
-  if(id==='lamp')configureStrip(lighting?model.led:null,model.params.glowMode,guide?0:power,!guide);
+  if(id==='lamp'){
+    const tower=['modular','gothic','bio','cyber'].includes(model.params.architecture);
+    photoWall.visible=photo;
+    photoWall.material.color.set(tower?'#675748':'#b5a08a');
+    photoFill.intensity=photo?(tower?.31:.72):0;
+    configureStrip(lighting?model.led:null,photo?'photo':model.params.glowMode,guide?0:power,!guide);
+    const caption=$('lamp-photo-note');
+    if(caption)caption.hidden=!photo;
+  }
   for(const part of parts){
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
@@ -740,7 +767,7 @@ function renderModel(){
     const mesh=new THREE.Mesh(geometry,new Material({
       color:part.color,metalness:diffuser?0:satin?.5:id==='lamp'?.18:0,roughness:diffuser?.45:satin?.36:id==='lamp'?.62:.58,transparent:diffuser||part.opacity!==undefined,opacity:diffuser?.92:(part.opacity??1),
       depthWrite:!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
-      emissive:diffuser?part.color:emission||(part.glow&&id!=='lamp'?'#ffaf51':'#000000'),emissiveIntensity:diffuser?1.38:emission?1.7:part.glow&&id!=='lamp'?.42:0
+      emissive:diffuser?(photo?'#ffdcaa':part.color):emission||(part.glow&&id!=='lamp'?'#ffaf51':'#000000'),emissiveIntensity:diffuser?1.38:emission?1.7:part.glow&&id!=='lamp'?.42:0
     }));
     if(fan&&['#b88b4a','#c99b56'].includes(part.color)){
       mesh.material.metalness=.65;
@@ -748,7 +775,8 @@ function renderModel(){
     }
     if(diffuser){
       // Emission is calculated from the strip; the housing never glows on its own.
-      ledDiffuser(mesh.material,model.params.wall);
+      ledDiffuser(mesh.material,model.params.wall,photo?model.params.architecture:null);
+      if(photo&&power>0)mesh.material.color.multiplyScalar(.30);
       mesh.material.roughness=.65;
       mesh.material.opacity=.87;
     }
@@ -958,6 +986,7 @@ try{
     });
     const style=query.get('style');
     if(id==='lamp'){
+      if(query.get('view')==='photo')$('workshop-view').value='photo';
       const selected=Object.hasOwn(lampStyles,style)?style:'deco';
       applyLampStyle(selected);
     }

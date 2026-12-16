@@ -38,7 +38,7 @@ function fanSections(m,w,h){
 
 export function decoLamp(m,p){
   const groups=[],view=[],exploded=[];
-  const w=p.bottom,h=p.height,depth=Math.max(44,w*.19);
+  const w=p.bottom,h=p.height,depth=Math.max(48,w*.21),panelDepth=20;
   const rise=p.feet?Math.max(11,w*.076):6;
   const deck=rise+4,groove=p.wall+.3,front=groove/2+1.2;
   const rim=Math.max(2.05,w*.0115);
@@ -58,12 +58,12 @@ export function decoLamp(m,p){
   const tab=m.section(rect(w-1,2.1,0,-.85));
   const frame=m.sectionUnion([tab,m.subtract(outline,windows)]);
   // The first ledge holds the glass. The second keeps the LED plane
-  // 12 mm behind it. Print the shallow, wider ledge against the bed.
+  // 20 mm behind it. Print the shallow, wider ledge against the bed.
   const rebate=m.sectionUnion([tab,m.subtract(outline,holes(1.25))]);
   const shell=m.subtract(outline,m.inner(outline,1));
-  const spacer=m.combine([m.slice(rebate,groove),m.slice(shell,12.05,groove-.05)]);
+  const spacer=m.combine([m.slice(rebate,groove),m.slice(shell,panelDepth+.05,groove-.05)]);
   add(m.slice(frame,1.2),'Лицевая решётка',p.body,stand(-groove/2),[0,-32,23]);
-  const rear=groove/2+12;
+  const rear=groove/2+panelDepth;
   // A single straight run crosses the cover joints. A flat backing and
   // two raised lips provide a 12 x 5 mm passage, open towards the glass.
   const trackZ=8.6,channel=12;
