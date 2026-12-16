@@ -370,10 +370,8 @@ briefForm.addEventListener('submit',async event=>{
     detailsField.reportValidity();
     return;
   }
-  const estimateText=calcTotal.textContent||'';
-  const estimateValue=Number(estimateText.replace(/[^\d]/g,''));
-  const total=calculatorApplied&&estimateValue>0
-    ? estimateValue+Math.round(Number(selectedDelivery?.price||0))
+  const total=calculatorApplied&&calculatedItemsTotal!==null
+    ? calculatedItemsTotal+Math.round(Number(selectedDelivery?.price||0))
     : null;
   const delivery=selectedDelivery?{
     method:'СДЭК',
@@ -534,11 +532,15 @@ const calcMaterial=document.getElementById('calc-material');
 const calcDimensions=document.getElementById('calc-dimensions');
 const calcDimensionInputs=['calc-length','calc-width','calc-height'].map(id=>document.getElementById(id));
 const rubles=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
-const materialFactor=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2});
+const calcResultLabel=document.getElementById('calc-result-label');
+const calcOrderCaption=document.getElementById('calc-order-caption');
+const calcMore=document.getElementById('quick-quote-more');
 function updatePriceEstimate(){
   const option=calcProduct.selectedOptions[0];
   const startsFrom=option.dataset.minimum==='true';
   calcDimensions.hidden=!startsFrom;
+  calcOrderCaption.textContent=startsFrom?'Запросить точную цену':'Перенести в заявку';
+  calcResultLabel.textContent=startsFrom?'Стартовая цена':'Ориентир за заказ';
   const count=Number(calcQuantity.value);
   if(!Number.isInteger(count)||count<1){
     calcTotal.textContent='—';
@@ -549,16 +551,18 @@ function updatePriceEstimate(){
   }
   const quantity=Math.min(count,10000);
   if(quantity!==count)calcQuantity.value=String(quantity);
-  const dimensions=calcDimensionInputs.map(input=>Number(input.value));
-  const dimensionsReady=dimensions.every(value=>Number.isFinite(value)&&value>0);
   const factor=startsFrom?1:Number(calcMaterial.value);
   const basePrice=Number(option.value);
   const unitPrice=Math.round(basePrice*factor);
   calcTotal.textContent=(startsFrom?'от ':'')+rubles.format(unitPrice*quantity)+' ₽';
-  calcFormula.textContent=rubles.format(basePrice)+' ₽ × '+rubles.format(quantity)+(startsFrom?'':' × '+materialFactor.format(factor));
+  const material=calcMaterial.selectedOptions[0].dataset.material;
+  const unit=option.dataset.priceUnit==='набор'?'набор':'шт.';
+  calcFormula.textContent=startsFrom
+    ? rubles.format(quantity)+' '+unit+' · '+material
+    : rubles.format(unitPrice)+' ₽ / '+unit+' · '+rubles.format(quantity)+' '+unit+' · '+material;
   calcNote.textContent=startsFrom
-    ?(dimensionsReady?'Материал, размеры и сложность модели учтём при подготовке точной сметы.':'Укажите длину, ширину и высоту, чтобы приложить размеры к заявке.')
-    :'Базовая цена × количество × коэффициент материала. Точную сумму подтвердим после согласования заказа.';
+    ? 'Цена зависит от модели. Опишите задачу или приложите STL в заявке.'
+    : 'Точную цену подтвердим до печати.';
   calcOrderLink.removeAttribute('aria-disabled');
 }
 calcProduct.addEventListener('change',updatePriceEstimate);
@@ -573,7 +577,14 @@ calcOrderLink.addEventListener('click',event=>{
   const quantity=Math.min(count,10000);
   const startsFrom=option.dataset.minimum==='true';
   const dimensions=calcDimensionInputs.map(input=>input.value.trim());
-  if(startsFrom&&!dimensions.every(value=>Number(value)>0)){event.preventDefault();calcDimensionInputs.find(input=>!Number(input.value)||Number(input.value)<=0)?.focus();return}
+  const hasDimensions=startsFrom&&dimensions.some(Boolean);
+  if(hasDimensions && !calcDimensionInputs.every(input=>input.value&&input.checkValidity())){
+    event.preventDefault();calcMore.open=true;
+    const invalid=calcDimensionInputs.find(input=>!input.value||!input.checkValidity());
+    if(invalid.value)invalid.reportValidity();
+    else{calcNote.textContent='Укажите все три размера или оставьте поля пустыми.';invalid.focus();}
+    return;
+  }
   const typeSelect=document.getElementById('type');
   typeSelect.value=option.dataset.requestType;
   document.getElementById('qty').value=String(quantity);
@@ -581,14 +592,14 @@ calcOrderLink.addEventListener('click',event=>{
   const unitPrice=Math.round(Number(option.value)*factor);
   const itemsTotal=unitPrice*quantity;
   const amount=(startsFrom?'от ':'')+rubles.format(itemsTotal)+' ₽';
-  const materialText=startsFrom?', пластик '+calcMaterial.selectedOptions[0].dataset.material:', пластик '+calcMaterial.selectedOptions[0].dataset.material+' (коэффициент ×'+Number(factor).toFixed(2)+')';
-  const dimensionsText=startsFrom?', размеры '+dimensions.join(' × ')+' см':'';
+  const materialText=', пластик '+calcMaterial.selectedOptions[0].dataset.material;
+  const dimensionsText=hasDimensions?', размеры '+dimensions.join(' × ')+' см':'';
   const estimateLine='Расчёт в калькуляторе: '+option.textContent.split(' — ')[0]+', количество '+quantity+materialText+dimensionsText+'; ориентир '+amount+'. Прошу подтвердить итоговую стоимость.';
   const line=[estimateLine,personalizationLine()].filter(Boolean).join('\n');
   if(!appendOrderDetails(line,calculatorSummary)){event.preventDefault();return}
   calculatorSummary=line;
   orderMaterial.value=calcMaterial.selectedOptions[0].dataset.material;
-  appliedOrderEstimate={item:typeSelect.value,quantity,material:orderMaterial.value,total:itemsTotal};
+  appliedOrderEstimate=startsFrom?null:{item:typeSelect.value,quantity,material:orderMaterial.value,total:itemsTotal};
   calculatorApplied=true;
   calculatedItemsTotal=startsFrom?null:itemsTotal;
   const paymentAmountField=document.getElementById('payment-amount');
@@ -650,7 +661,7 @@ function updatePersonalizer(){
   if(preview.getComputedTextLength?.()>maxWidth)preview.setAttribute('textLength',String(maxWidth));
 }
 function personalizationLine(){
-  if(personalizer.hidden)return '';
+  if(personalizer.hidden||!calcMore?.open)return '';
   const text=personalText.value.trim().slice(0,18);
   return 'Персонализация: '+[text&&'надпись «'+text+'»','основа — '+personalBase.value,'буквы — '+personalLetters.value].filter(Boolean).join(', ')+'.';
 }

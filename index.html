@@ -64,7 +64,7 @@
 }
 </script>
 
-<link rel="stylesheet" href="style.css?v=home-estimate-1"><script src="app.js?v=order-draft-1" defer></script>
+<link rel="stylesheet" href="style.css?v=home-estimate-1"><link rel="stylesheet" href="quick-quote.css?v=1"><script src="app.js?v=quick-quote-1" defer></script>
 <script src="questions.js" defer></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -363,21 +363,20 @@
   </div>
 </section>
 
-<section id="prices" class="section wrap"><div class="section-heading"><div><div class="eyebrow">03 / ПОНЯТНАЯ СТОИМОСТЬ</div><h2>Понятная стоимость и быстрый расчёт</h2></div><p>Стартовая стоимость популярных заказов.<br>Точную сумму подтвердим до начала печати.</p></div><div class="price-grid">
+<section id="prices" class="section wrap"><div class="section-heading"><div><div class="eyebrow">03 / ПОНЯТНАЯ СТОИМОСТЬ</div><h2>Цены на 3D-печать</h2></div><p>Стартовая стоимость популярных заказов.<br>Точную сумму подтвердим до начала печати.</p></div><div class="price-grid">
 <article class="price-card"><span class="price-index">01 / ПЕРСОНАЛИЗАЦИЯ</span><h3>Именной брелок</h3><p>Надпись, имя или номер</p><div class="price-value">120 <small>₽ / шт.</small></div></article>
 <article class="price-card"><span class="price-index">02 / РЕЛЬЕФ</span><h3>Индивидуальный шеврон</h3><p>Объёмная форма с деталями</p><div class="price-value">650 <small>₽ / шт.</small></div></article>
 <article class="price-card"><span class="price-index">03 / ДЛЯ ДОМА</span><h3>Набор подставок</h3><p>База + 4 подстаканника</p><div class="price-value">250 <small>₽ / набор</small></div></article>
 <article class="price-card price-card-custom"><span class="price-index">04 / ПО ВАШЕЙ МОДЕЛИ</span><h3>Индивидуальная модель</h3><p>Расчёт по размерам и файлу</p><div class="price-value">от 200 <small>₽</small></div></article>
-</div><div class="price-calculator" aria-labelledby="calculator-title">
-<div class="calculator-heading"><span class="eyebrow">БЫСТРЫЙ РАСЧЁТ</span><h3 id="calculator-title">Посчитать стоимость заказа</h3><p>Выберите изделие, пластик и количество, чтобы получить предварительную цену.</p></div>
+</div><div class="price-calculator quick-quote" aria-labelledby="calculator-title">
+<div class="calculator-heading"><h3 id="calculator-title">Быстрый расчёт</h3><p>Выберите изделие и количество. По умолчанию считаем для PETG.</p></div>
 <div class="calculator-options">
 <div class="calculator-form">
-<div class="calc-product-field"><label for="calc-product">Изделие</label><select id="calc-product"><option value="120" data-unit="шт." data-price-unit="штуку" data-request-type="Брелок">Именной брелок — 120 ₽ / шт.</option><option value="650" data-unit="шт." data-price-unit="штуку" data-request-type="Именной шеврон">Индивидуальный шеврон — 650 ₽ / шт.</option><option value="250" data-unit="набора" data-price-unit="набор" data-request-type="Предмет для дома">Набор подставок — 250 ₽ / набор</option><option value="200" data-minimum="true" data-unit="шт." data-price-unit="штуку" data-request-type="Печать по моей модели">Индивидуальная модель — от 200 ₽ / шт.</option></select></div>
-<div><label for="calc-material">Пластик</label><select id="calc-material" aria-describedby="calc-material-hint"><option value="1" data-material="PETG">PETG — базовая цена</option><option value="1.1" data-material="ABS">ABS — +10%</option><option value="1.2" data-material="PLA">PLA — +20%</option></select></div>
+<div class="calc-product-field"><label for="calc-product">Изделие</label><select id="calc-product"><option value="120" data-unit="шт." data-price-unit="штуку" data-request-type="Брелок">Именной брелок</option><option value="650" data-unit="шт." data-price-unit="штуку" data-request-type="Именной шеврон">Индивидуальный шеврон</option><option value="250" data-unit="набора" data-price-unit="набор" data-request-type="Предмет для дома">Набор подставок</option><option value="200" data-minimum="true" data-unit="шт." data-price-unit="штуку" data-request-type="Печать по моей модели">Печать по вашей модели</option></select></div>
 <div><label for="calc-quantity">Количество</label><input id="calc-quantity" type="number" min="1" max="10000" step="1" value="1" inputmode="numeric"></div>
+<details class="quick-quote-more" id="quick-quote-more"><summary>Материал и детали заказа</summary><div><label for="calc-material">Пластик</label><select id="calc-material" aria-describedby="calc-material-hint"><option value="1" data-material="PETG">PETG — базовая цена</option><option value="1.1" data-material="ABS">ABS — +10%</option><option value="1.2" data-material="PLA">PLA — +20%</option></select></div>
 <p class="material-hint" id="calc-material-hint"></p>
-<div id="calc-dimensions" class="calc-dimensions" hidden><span class="calc-field-title">Размеры модели, см</span><div class="calc-dimension-fields"><label>Длина<input id="calc-length" type="number" min="0.1" max="300" step="0.1" placeholder="Длина"></label><label>Ширина<input id="calc-width" type="number" min="0.1" max="300" step="0.1" placeholder="Ширина"></label><label>Высота<input id="calc-height" type="number" min="0.1" max="300" step="0.1" placeholder="Высота"></label></div></div>
-</div>
+<div id="calc-dimensions" class="calc-dimensions" hidden><span class="calc-field-title">Размеры модели, см (необязательно)</span><div class="calc-dimension-fields"><label>Длина<input id="calc-length" type="number" min="0.1" max="300" step="0.1" placeholder="Длина"></label><label>Ширина<input id="calc-width" type="number" min="0.1" max="300" step="0.1" placeholder="Ширина"></label><label>Высота<input id="calc-height" type="number" min="0.1" max="300" step="0.1" placeholder="Высота"></label></div></div>
 <div id="personalizer" class="personalizer" hidden>
   <h4>Предпросмотр надписи и цветов</h4>
   <label for="personal-text">Позывной, фамилия или номер</label>
@@ -392,15 +391,17 @@
     <text id="personal-preview" x="190" y="50" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="750" font-size="24" lengthAdjust="spacingAndGlyphs"></text>
   </svg>
 </div>
+</details>
+</div>
 </div>
 <div class="calc-result">
-  <h4>Ориентировочная стоимость</h4>
+  <h4 id="calc-result-label">Ориентир за заказ</h4>
   <output id="calc-total" for="calc-product calc-material calc-quantity" aria-live="polite">120 ₽</output>
-  <p class="calc-formula" id="calc-formula">120 ₽ × 1 × 1,00</p>
+  <p class="calc-formula" id="calc-formula">За 1 шт. · PETG</p>
   <p class="calculator-note" id="calc-note">Точную сумму подтвердим после согласования заказа.</p>
   <div class="calculator-cta">
-    <p>Доставка СДЭК рассчитывается отдельно по городу, весу и габаритам посылки.</p>
-    <a class="button amber-primary" id="calc-order-link" href="#request" aria-haspopup="dialog">Добавить в заявку <span aria-hidden="true">→</span></a>
+    <p>Доставка не включена.</p>
+    <a class="button amber-primary" id="calc-order-link" href="#request" aria-haspopup="dialog"><span id="calc-order-caption">Перенести в заявку</span> <span aria-hidden="true">→</span></a>
   </div>
 </div>
 <div class="price-tool-links" aria-label="Инструменты расчёта">
