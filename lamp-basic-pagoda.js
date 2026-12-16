@@ -4,7 +4,7 @@ import {rect,single} from './workshop-solid.js';
 import {basicRoof} from './lamp-basic-roof.js';
 import {wallDesign} from './lamp-wall-editor.js';
 import {grilleSection,resolveGrille} from './lamp-grilles.js';
-import {accessoryParts,mountAccessory} from './lamp-accessories.js';
+import {accessoryParts,mountAccessory} from './lamp-accessories.js?v=annex-1';
 
 const silver='#a6aeb8';
 

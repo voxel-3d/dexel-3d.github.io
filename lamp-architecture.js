@@ -1,5 +1,5 @@
 import {crownMesh,customRoofRows} from './lamp-custom-roof.js';
-import {accessoryParts,mountAccessory} from './lamp-accessories.js';
+import {accessoryParts,mountAccessory} from './lamp-accessories.js?v=annex-1';
 import {wallDesign} from './lamp-wall-editor.js';
 import {grilleSection,resolveGrille} from './lamp-grilles.js';
 import {single,tau,rect} from './workshop-solid.js';
@@ -165,10 +165,47 @@ function panel(m,p,r,faceIndex=0){
 // Vertical helical ribbons with open diamond perforations, printed from the lower hoop.
 export function petalOffset(p,z){
   const t=Math.max(0,Math.min(1,(z-7)/(p.height-11)));
-  return Math.min(10,(p.height-11)*.057)*Math.sin(t*Math.PI*p.tiers)**2*2/p.tiers;
+  const swell=referenceBio(p)?Math.min(12.8,(p.height-11)*.088):Math.min(10,(p.height-11)*.057);
+  return swell*Math.sin(t*Math.PI*p.tiers)**2*2/p.tiers;
 }
 
+export const referenceBio=p=>p.architecture==='bio'&&p.profile==='cylinder'&&p.pattern==='twist';
+export function bioRibbonPhase(p,t){
+  const twist=(p.twist??60)*Math.PI/180*.16;
+  const max=.52*(p.height-6)/(2*Math.PI*(Math.max(p.bottom,p.waist,p.top)/2+14));
+  return Math.sign(twist)*Math.min(Math.abs(twist),max)*Math.sin(2*Math.PI*t);
+}
+function bioOrganic(m,p){
+  const n=p.sides,h=p.height,flat=6;
+  const tAt=z=>Math.max(0,Math.min(1,(z-flat)/(h-flat)));
+  const radius=z=>{
+    const t=tAt(z),f=t<.5?t*2:(t-.5)*2;
+    const r=t<.5?p.bottom+(p.waist-p.bottom)*f:p.waist+(p.top-p.waist)*f;
+    return Math.max(18,r/2)+petalOffset(p,z)+p.relief+.32;
+  };
+  const r=radius(0),band=m.subtract(m.disk(r+1.2),m.disk(r));
+  const sectors=Array.from({length:n},(_,i)=>{
+    const angle=i*tau/n,edge=a=>[2*r*Math.cos(a),2*r*Math.sin(a)];
+    return m.section([[0,0],edge(angle-.86/n),edge(angle+.86/n)]);
+  });
+  const ribbons=m.keep(m.intersect(band,m.sectionUnion(sectors)).extrude(h,Math.ceil(h/1.25)));
+  const vents=[];
+  if(p.lattice)for(let i=0;i<n;i++)for(let row=0;row<Math.floor((h-12)/4.1);row++){
+    const z=6+row*4.1;
+    for(const shift of [-1,0,1]){
+      const x=shift*Math.min(2.2,r*.065)+(row%2?.32:-.32);
+      vents.push(facade(m,[[x,z-1.35],[x+.48,z],[x,z+1.35],[x-.48,z]],i*360/n,r-1,4));
+    }
+  }
+  const ruled=m.keep(m.clipped(ribbons,vents).warp(v=>{
+    const initial=Math.hypot(v[0],v[1]),r2=radius(v[2])+initial-r;
+    const a=Math.atan2(v[1],v[0])+bioRibbonPhase(p,tAt(v[2]));
+    v[0]=r2*Math.cos(a);v[1]=r2*Math.sin(a);
+  }));
+  return single(m.combine([m.slice(band,1.9),ruled]),'Волнистые перфорированные рёбра',p.body);
+}
 function organic(m,p,r){
+  if(referenceBio(p))return bioOrganic(m,p);
   const n=p.sides,h=p.height;
   const band=m.subtract(m.disk(r+1.2),m.disk(r));
   const hoop=m.slice(band,2);
@@ -308,7 +345,14 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   }
   const raise=z=>s=>m.move(s,[0,0,z]);
   const corner=(r+1)/Math.cos(Math.PI/n);
-  if(lift&&industrial){
+  if(lift&&p.architecture==='gothic'){
+    const top=clearance+7,bottom=top+6;
+    const stone=(outer,inside,z,d)=>m.slice(m.subtract(polygon(m,outer,n),polygon(m,inside,n)),d,z);
+    const plinth=m.combine([stone(bottom,top-2,0,1.9),stone(bottom-2.3,top-2,1.85,2.1),stone(top+1.1,top-2,3.9,2.14)]);
+    const cable=m.profile([[-2.8,-.1],[2.8,-.1],[2.8,2.2],[0,5.1],[-2.8,2.2]],20);
+    const slot=m.move(m.rotate(cable,[0,0,90]),[0,bottom-3,0]);
+    add(single(p.wire?m.subtract(plinth,slot):plinth,'Ступенчатый каменный цоколь',p.body),raise(0),[0,0,-16]);
+  }else if(lift&&industrial){
     const top=r+5.8,bottom=top+5.2;
     const lower=polygon(m,bottom,n),inner=polygon(m,bottom-1.6,n);
     const shell=m.subtract(m.loft(lower,lift,[top/bottom,top/bottom]),m.loft(inner,lift+.1,
@@ -328,6 +372,27 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   }
   add(single(base,'Основание',p.body),raise(lift),[0,0,0]);
   const bottom=lift+seat;
+  if(p.architecture==='gothic'){
+    const neck=h*.58,spire=h*.70,outer=Math.min(13,clearance*.32);
+    const post=m.section([[outer-4,0],[outer+3.4,0],[outer+3.4,h*.12],[outer+2,h*.15],
+      [outer+2,neck],[outer+2.7,neck],[outer-.25,spire],[outer-3.1,neck],[outer-2.1,neck],
+      [outer-2.1,h*.15],[outer-4,h*.12]]);
+    const inner=m.section(rect(2.1,neck+4,-1.15,(neck+4)/2));
+    const beam=(x,y,u,v,t)=>{
+      const r=t/(2*Math.hypot(u-x,v-y)),dx=(v-y)*r,dy=(x-u)*r;
+      return m.section([[x+dx,y+dy],[u+dx,v+dy],[u-dx,v-dy],[x-dx,y-dy]]);
+    };
+    const brace=m.sectionUnion([post,inner,beam(-2,h*.635,outer,h*.465,2.35),beam(-2,h*.42,outer,h*.255,2.15),
+      m.section(rect(outer+3,3.9,(outer-2)/2,1.95))]);
+    const trim=m.slice(brace,4.2);
+    for(let i=0;i<n;i++){
+      const angle=(i+.5)*360/n;
+      const root=(clearance+1.15)/Math.cos(Math.PI/n);
+      const place=solid=>m.rotate(m.move(m.rotate(solid,[90,0,0]),[root,2.1,bottom-1]),[0,0,angle]);
+      add(single(trim,'Готическая башенка с двумя аркбутанами '+(i+1),p.body),place,
+        [22*Math.cos(angle*Math.PI/180),22*Math.sin(angle*Math.PI/180),17]);
+    }
+  }
   if(bio){
     add(organic(m,p,clearance),raise(bottom),[-r*1.4,0,26]);
   }else{
@@ -354,7 +419,8 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
     }
   }
   if(foot)add([{solid:foot,name:'Рассеиватель',color:p.accent,glow:true}],()=>m.move(shade,[0,0,lift]),[r*2.7,0,25]);
-  const {roof,top,z,tiers=[]}=crown(m,wasm,p,r);
+  const roofR=referenceBio(p)?Math.max(18,p.top/2)+p.relief+1.1:r;
+  const {roof,top,z,tiers=[]}=crown(m,wasm,p,roofR);
   const inset=!p.customRoof&&bio&&p.roof==='flat'?3.8:3+2*(bio?.65:.3)/1.7;
   const cap=bottom+h-inset;
   add(roof,raise(cap),[0,0,48]);

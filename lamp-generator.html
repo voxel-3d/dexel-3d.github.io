@@ -15,7 +15,7 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=photo-reference-1"></script>
+  <script type="module" src="workshop-cad.js?v=refine-six-1"></script>
 <style>
 #lamp-assembly:not([hidden]){display:grid;min-width:0;gap:.45rem;padding:.7rem;background:#1f242d}
 #lamp-assembly input[type=range]{width:100%;margin:0}
@@ -34,7 +34,7 @@
   </header>
   <main class="suite-layout">
     <form class="suite-settings" id="settings" aria-label="Параметры модели">
-      <details class="lamp-style-picker" id="lamp-style-picker" open>
+      <details class="lamp-style-picker" id="lamp-style-picker">
         <summary>Выберите форму лампы</summary>
         <div class="lamp-choices">
           <button type="button" class="lamp-choice" data-lamp-style="deco" aria-pressed="false">
@@ -97,15 +97,11 @@
             <strong>Киберпанк</strong>
             <span>Рёбра и решётки</span>
           </button>
+          <button type="button" class="lamp-choice" data-lamp-style="wave" aria-pressed="false"><strong>Сэйгайха · волна</strong><span>Три гребня и веерный узор</span></button>
+          <button type="button" class="lamp-choice" data-lamp-style="torii" aria-pressed="false"><strong>Тории</strong><span>Красные ворота и подвесной свет</span></button>
+          <button type="button" class="lamp-choice" data-lamp-style="pagodaLantern" aria-pressed="false"><strong>Пагода · фонарь</strong><span>Высокий фонарь с двухъярусным карнизом</span></button>
+          <button type="button" class="lamp-choice" data-lamp-style="decoTower" aria-pressed="false"><strong>Арт-деко · башня</strong><span>Ступенчатый корпус и расходящиеся лучи</span></button>
         </div>
-        <details class="lighting-fdm amber-glass">
-          <summary>Печать на Anycubic Kobra и других FDM-принтерах</summary>
-          <ul>
-            <li>В режиме «На столе печати» можно выбрать деталь и скачать её STL в печатной ориентации.</li>
-            <li>Стол 260 × 260 мм, поля 5 мм, зазор 4 мм. Выберите стол для экспорта в STL или 3MF. В других видах скачивается весь комплект.</li>
-            <li>Рамы, решётки и рассеиватели панельных моделей печатайте плашмя. Перед запуском проверьте свесы в слайсере.</li>
-          </ul>
-        </details>
       </details>
     </form>
     <section class="suite-preview" aria-label="Трёхмерная модель">

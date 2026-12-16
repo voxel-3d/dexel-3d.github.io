@@ -101,7 +101,7 @@ export function fujiLamp(m,p){
   const panel=(shape,y,name,shift,appearance={})=>{
     split(m.slice(shape,skin),name,p.body,stand(y+skin),shift,false,appearance);
   };
-  // Follow each foreground ridge with a softly widened illuminated band. Leave
+  // Follow each foreground ridge with a narrow illuminated slit. Leave
   // solid webs at the three module boundaries so no islands detach.
   const spans=[[0,.29],[.29,.80],[.80,1]];
   function slit(f,divided){
@@ -113,7 +113,7 @@ export function fujiLamp(m,p){
       const samples=[start,...stations.filter(t=>t>start&&t<end),end];
       const edges=samples.map(t=>{
         const u=Math.min(1,w*Math.min(t-start,end-t)/6);
-        const width=.85+(Math.min(10,h*.105)-.85)*u*u*(3-2*u);
+        const width=.85+(Math.min(3,h*.032)-.85)*u*u*(3-2*u);
         return [X(t),h*f(t),width];
       });
       return m.section([...edges.map(([x,z])=>[x,z]),

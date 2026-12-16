@@ -1,6 +1,7 @@
 import {single,tau} from './workshop-solid.js';
 
 export const accessoryKinds={
+  annex:['Пристройки к основанию',{buttress:'Контрфорс',turret:'Малая башенка',bay:'Боковой корпус'}],
   spire:['Шпили и навершия',{peak:'Пика',pinnacle:'Готический пинакль',mast:'Антенна'}],
   figure:['Статуэтки',{guard:'Страж',gargoyle:'Горгулья',totem:'Тотем',bust:'Бюст'}],
   block:['Инженерные блоки',{ac:'Кондиционер',duct:'Кабельный короб',sensor:'Датчик'}],
@@ -15,6 +16,28 @@ export function accessoryParts(m,item){
   const base=(shape,t=d)=>m.slice(shape,t);
   const contour=points=>m.section(points.map(([x,y])=>[x*w,y*h]));
   const box=(x,y,a,b,z,t)=>m.box(a,b,t,x,y,z);
+  if(kind==='annex'){
+    const footprint=(x,y)=>m.round(x,y,Math.min(1.3,x*.15,y*.15));
+    const foot=m.slice(footprint(w,d),Math.min(3,h*.18));
+    const taper=(width,depth,z,height,topW,topD)=>m.loft(footprint(width,depth),height,[topW/width,topD/depth],z);
+    const z0=Math.min(3,h*.18)-.04;
+    const solids=[foot];
+    if(variant==='buttress'){
+      const shoulder=h*.27;
+      solids.push(taper(w*.82,d*.82,z0,shoulder,w*.62,d*.64));
+      solids.push(taper(w*.62,d*.64,z0+shoulder-.04,h*.50,w*.37,d*.38));
+      solids.push(taper(w*.39,d*.40,z0+shoulder+h*.50-.08,h*.12,w*.09,d*.11));
+    }else if(variant==='turret'){
+      solids.push(taper(w*.79,d*.82,z0,h*.52,w*.65,d*.66));
+      const top=z0+h*.52-.04;
+      solids.push(taper(w*.65,d*.66,top,h*.31,w*.11,d*.12));
+      solids.push(taper(w*.14,d*.14,top+h*.30,h*.12,w*.045,d*.047));
+    }else{
+      solids.push(taper(w*.88,d*.87,z0,h*.63,w*.88,d*.87));
+      solids.push(taper(w*.88,d*.87,z0+h*.63-.04,h*.21,w*.57,d*.50));
+    }
+    return single(m.combine(solids),title,color);
+  }
   if(kind==='spire'){
     const tall=h-2;
     const r=w/2;
@@ -78,6 +101,28 @@ export function accessoryParts(m,item){
 
 export function mountAccessory(m,item,p,anchors,parts,surfaces){
   const index=Math.max(0,Math.min(p.sides-1,item.side-1));
+  if(item.kind==='annex'){
+    // Sample the actual pedestal, not just the nominal body width.
+    const a=(index+(item.anchor==='corner'?.5:0))*tau/p.sides;
+    const normal=[Math.cos(a),Math.sin(a)],tangent=[-normal[1],normal[0]];
+    const hits=[];
+    for(const z of [1.1,3.2,5.7,Math.min(10,anchors.bottom)]){
+      const foot=surfaces.filter(s=>/основан|цокол|поднож|опор/i.test(s.name));
+      for(const part of foot){
+        const from=[normal[0]*200+tangent[0]*item.offsetX,normal[1]*200+tangent[1]*item.offsetX,z];
+        const into=[tangent[0]*item.offsetX,tangent[1]*item.offsetX,z];
+        for(const hit of part.solid.rayCast(from,into))hits.push(hit.position[0]*normal[0]+hit.position[1]*normal[1]);
+      }
+    }
+    const dock=hits.length?Math.max(...hits):anchors.baseRadius/(item.anchor==='corner'?Math.cos(Math.PI/p.sides):1);
+    const rotate=solid=>m.rotate(solid,[0,0,90+item.turn]);
+    const back=rotate(parts[0].solid).boundingBox().min[0];
+    const at=dock-back+item.radial-.12;
+    return {place:solid=>m.move(m.rotate(rotate(solid),[0,0,a*180/Math.PI]),
+      [normal[0]*at+tangent[0]*item.offsetX,normal[1]*at+tangent[1]*item.offsetX,item.offsetZ]),
+      explode:[normal[0]*24,normal[1]*24,8]};
+  }
+
   const angle=(index+(item.anchor==='corner'?.5:0))*tau/p.sides;
   const u=[Math.cos(angle),Math.sin(angle)];
   const v=[-u[1],u[0]];

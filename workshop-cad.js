@@ -1,10 +1,11 @@
+import {createLampShowroom} from './lamp-showroom.js?v=1';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
-import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=1';
+import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=compact-tabs-1';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
 import {setupLampAssembly} from './lamp-assembly.js?v=1';
-import {setupLampCustomEditor} from './lamp-custom-editor.js';
+import {setupLampCustomEditor} from './lamp-custom-editor.js?v=annex-1';
 import {grillePreview} from './lamp-grilles.js';
-import {isSilhouette} from './lamp-silhouettes.js?v=ref-shape-1';
+import {isSilhouette} from './lamp-silhouettes.js?v=refine-six-1';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -13,9 +14,9 @@ import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js?v=all-plates-1';
 import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
-import {lampExamples,lampFromPrompt,lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=ref-shape-1';
+import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=refine-six-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=ref-shape-1';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=refine-six-1';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
@@ -39,7 +40,7 @@ const materials=id==='lamp'?commonFields.map(field=>{
   return field;
 }):commonFields;
 const fields=[...tool.fields,...materials];
-let studio, assemblyGuide, holeUI, lampGizmo;
+let studio, assemblyGuide, holeUI, lampGizmo, lampShowroom;
 const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
 const platePicker=$('lamp-plate');
 const lampPartPicker=$('lamp-print-part');
@@ -204,6 +205,8 @@ function quickButton(text,action){
   return button;
 }
 function markLampStyle(style){
+  const title=lampStyleButtons.find(b=>b.dataset.lampStyle===style)?.querySelector('strong')?.textContent;
+  if(title)$('lamp-style-picker').querySelector('summary').textContent='Стиль лампы: '+title;
   for(const button of lampStyleButtons){
     const selected=button.dataset.lampStyle===style;
     button.setAttribute('aria-pressed',String(selected));
@@ -246,47 +249,15 @@ function presetsSection(){
   container.append(legend,choices);
   form.append(container);
 }
-function promptSection(){
-  const section=document.createElement('details');
-  section.className='lamp-extra';
-  const legend=document.createElement('summary');
-  legend.textContent='Генерация формы по промпту';
-  const label=document.createElement('label');
-  label.textContent='Опишите плафон';
-  const prompt=document.createElement('textarea');
-  prompt.id='lamp-prompt';
-  prompt.rows=3;
-  prompt.maxLength=240;
-  prompt.placeholder=lampExamples[0];
-  label.append(prompt);
-  const generate=quickButton('Сгенерировать форму',()=>{
-    const preset=lampFromPrompt(prompt.value);
-    if(preset) applyLampStyle(preset.architecture,preset);
-    else prompt.focus();
-  });
-  generate.id='lamp-generate';
-  const examples=document.createElement('div');
-  examples.className='suite-actions lamp-examples';
-  for(const [i,name] of ['Спираль','Киберпанк','Тюльпан','Готика','Арт-деко','Оригами','Сёдзи'].entries()){
-    const example=quickButton(name,()=>{
-      prompt.value=lampExamples[i];
-      generate.click();
-    });
-    example.title=lampExamples[i];
-    examples.append(example);
-  }
-  section.append(legend,label,generate,examples);
-  form.append(section);
-}
 if(id==='lamp'){
-  promptSection();
   for(const button of lampStyleButtons){
     button.addEventListener('click',()=>{
       applyLampStyle(button.dataset.lampStyle);
+      $('lamp-style-picker').open=false;
     });
   }
 }
-presetsSection();
+if(id!=='lamp')presetsSection();
 const windowFields=id==='lamp'?tool.fields.slice(tool.fields.findIndex(field=>field.id==='lattice')):[];
 const roofFields=id==='lamp'?tool.fields.filter(field=>field.id.startsWith('roof')||['customRoof','stepped'].includes(field.id)):[];
 let roofSection=null,windowSection=null,readLampCustom=null,lampInspector=null;
@@ -299,13 +270,13 @@ if(id==='lamp'){
   }
   roofSection=fieldset('Крыша',roofFields); sections.roof.push(roofSection);
   windowSection=fieldset('Готовые узоры окон',windowFields); sections.diffuser.push(windowSection);
-  sections.all.push(fieldset('Материал и цвет',materials));
+  sections.light.push(fieldset('Материал и цвет',materials));
   const customTarget=document.createElement('div');
   readLampCustom=setupLampCustomEditor(customTarget,requestBuild);
   const [wallEditor,accessoryEditor]=customTarget.children;
-  sections.diffuser.push(wallEditor);sections.details.push(accessoryEditor);
+  sections.diffuser.push(wallEditor);sections.annex.push(accessoryEditor);
   lampInspector=createLampInspector({form,sections,scene,viewport:sceneElement,group,camera,
-    view:()=>$('workshop-view')?.value,requestDraw:()=>requestDraw(),canPick:()=>!holeUI?.active()});
+    view:()=>lampShowroom?.active?'showroom':$('workshop-view')?.value,requestDraw:()=>requestDraw(),canPick:()=>!holeUI?.active()});
 }else{
   fieldset('Конструкция',tool.fields);
   fieldset('Материал и цвет',materials);
@@ -342,6 +313,7 @@ function fieldValue(field){
 }
 
 function drawScene(){
+  if(lampShowroom?.active){lampShowroom.render(renderer);return;}
   if(studio&&stripGain.value>0) studio.render();
   else if(renderer) renderer.render(scene,plateControls?.enabled?plateCamera:camera);
 }
@@ -367,6 +339,7 @@ function resize(){
 }
 
 function setView(side){
+  if(lampShowroom?.active){requestDraw();return;}
   const view=$('workshop-view')?.value,printing=view==='print',photo=view==='photo';
   const architecture=model?.params.architecture;
   camera.fov=photo?31:architecture==='pagoda'?17:42;
@@ -443,7 +416,7 @@ function showError(message){
   $('workshop-support').textContent='';
   readouts.forEach(button=>button.disabled=true);
   model=null;
-  if(id==='lamp'){configureStrip(null,'off',0,false);if(photoWall)photoWall.visible=false;}
+  if(id==='lamp'){configureStrip(null,'off',0,false);if(photoWall)photoWall.visible=false;if(photoRack)photoRack.visible=false;}
   clearMeshes();
   requestDraw();
 }
@@ -452,9 +425,16 @@ function requestBuild(){
   buildNeeded=true;
   readouts.forEach(button=>button.disabled=true);
   if(id==='lamp'){
-    const wide=['deco','fuji','shoji','noren'].includes($('architecture').value);
-    $('bottom').max=wide?400:210;
-    const minHeight=$('architecture').value==='deco'?Math.max(45,Math.ceil(Math.min(400,$('bottom').value)*.29)):45;
+    const style=$('architecture').value;
+    const wide=['deco','fuji','shoji','noren'].includes(style);
+    const tower=['pagodaLantern','decoTower'].includes(style);
+    const minWidth=tower?56:['modular','cyber'].includes(style)?52:48;
+    $('bottom').min=minWidth;
+    $('bottom').max=wide?400:tower?200:210;
+    if(document.activeElement!==$('bottom')){
+      $('bottom').value=Math.min(Number($('bottom').max),Math.max(minWidth,$('bottom').valueAsNumber));
+    }
+    const minHeight=style==='deco'?Math.max(45,Math.ceil(Math.min(400,$('bottom').value)*.29)):tower?58:45;
     $('height').min=minHeight;
     if($('height').valueAsNumber<minHeight&&document.activeElement!==$('height'))$('height').value=minHeight;
   }
@@ -531,7 +511,8 @@ const stripPositions={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vect
 const stripDirections={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vector3())};
 const stripTints={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Color())};
 const ledLights=[];
-let stripDriver=0,stripFixture=null,stripShape=null,photoWall=null,photoFill=null;
+let stripDriver=0,stripFixture=null,stripShape=null,photoWall=null,photoFill=null,photoRack=null;
+let rackLoading=false,rackLoaded=false;
 const palette=[0x219dff,0xbf4fff,0xff6694,0xffc145];
 
 // DLED 9924: 60 emitters/m. Group neighbouring emitters only for the preview
@@ -549,7 +530,7 @@ function sampleLightStrip(route,maximum=STRIP_SAMPLES){
     const t=(start+end)/(2*diodes),run=t*length;
     while(cursor+1<lengths.length&&offset+lengths[cursor]<run){offset+=lengths[cursor++];}
     const position=vertices[cursor].clone().lerp(vertices[cursor+1],lengths[cursor]?(run-offset)/lengths[cursor]:0);
-    const direction=route.helix?new THREE.Vector3(position.x,position.y,0).normalize():
+    const direction=route.direction?new THREE.Vector3(...route.direction).normalize():route.helix?new THREE.Vector3(position.x,position.y,0).normalize():
       route.vertical?new THREE.Vector3(0,-1,0):new THREE.Vector3(0,0,1);
     points.push({position,direction,weight,t});
   }
@@ -665,6 +646,58 @@ function woodGrain(){
   map.needsUpdate=true;
   return map;
 }
+function makePhotoRack(){
+  const rack=new THREE.Group();
+  const wood=new THREE.MeshStandardMaterial({color:'#553728',roughness:.8,map:woodGrain()});
+  const frame=new THREE.MeshStandardMaterial({color:'#262120',roughness:.75});
+  const strip=new THREE.MeshBasicMaterial({color:'#ffc586'});
+  function beam(w,d,h,x,y,z,material){
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),material);
+    mesh.position.set(x,y,z);rack.add(mesh);
+  }
+  for(const z of [54,184,302]){
+    beam(414,59,9,0,203,z,wood);
+    if(z!==54){
+      beam(390,3,1.5,0,181,z-5,strip);
+      const light=new THREE.PointLight('#ffb262',2500,180,2);
+      light.position.set(-23,182,z-8);rack.add(light);
+    }
+  }
+  for(const x of [-205,205])beam(8,63,310,x,203,153,frame);
+  rack.visible=false;scene.add(rack);
+  return rack;
+}
+
+function loadPhotoRack(){
+  if(rackLoaded||rackLoading||!wasm||!photoRack)return;
+  rackLoading=true;
+  (async()=>{
+    for(const [key,x,z] of [['tsuki',-154,58.5],['bamboo',146,58.5],['pagodaLantern',-122,188.5],['origami',131,188.5]]){
+      if(!photoRack.visible)break;
+      await new Promise(resolve=>setTimeout(resolve,110));
+      if(!photoRack.visible)break;
+      if(photoRack.getObjectByName('rack-'+key))continue;
+      try{
+        const model=sampleLamp(key),item=new THREE.Group(),bounds=new THREE.Box3();
+        item.name='rack-'+key;
+        for(const p of model.view){
+          const geometry=new THREE.BufferGeometry();
+          geometry.setAttribute('position',new THREE.BufferAttribute(p.positions,3));geometry.computeVertexNormals();
+          geometry.computeBoundingBox();bounds.union(geometry.boundingBox);
+          item.add(new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:p.color,roughness:.75,
+            emissive:0xffaf62,emissiveIntensity:p.glow&&model.led?.points.length?.62:0})));
+        }
+        const c=bounds.getCenter(new THREE.Vector3()),b=bounds.getSize(new THREE.Vector3());
+        const scale=Math.min(.62,72/Math.max(1,b.x),49/Math.max(1,b.y),92/Math.max(1,b.z));
+        item.scale.setScalar(scale);item.position.set(x-c.x*scale,199-c.y*scale,z-bounds.min.z*scale);
+        photoRack.add(item);requestDraw();
+      }catch{ /* A shelf prop is not a dependency of the editor or export. */ }
+    }
+    rackLoaded=['tsuki','bamboo','pagodaLantern','origami'].every(k=>photoRack.getObjectByName('rack-'+k));
+    rackLoading=false;
+  })();
+}
+
 if(id==='lamp'){
   stripFixture=new THREE.Group();
   scene.add(stripFixture);
@@ -687,6 +720,7 @@ if(id==='lamp'){
   photoWall.visible=false;
   photoFill=new THREE.HemisphereLight(0xffecd7,0x30251d,0);
   scene.add(photoWall,photoFill);
+  photoRack=makePhotoRack();
   const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#442e20',roughness:.83,metalness:.03,map:woodGrain()}));
   bed.receiveShadow=true;
   bed.position.z=-.22;
@@ -750,6 +784,8 @@ function renderModel(){
   if(id==='lamp'){
     const tower=['modular','gothic','bio','cyber'].includes(model.params.architecture);
     photoWall.visible=photo;
+    photoRack.visible=photo;
+    if(photo)loadPhotoRack();
     photoWall.material.color.set(tower?'#675748':'#b5a08a');
     photoFill.intensity=photo?(tower?.31:.72):0;
     configureStrip(lighting?model.led:null,photo?'photo':model.params.glowMode,guide?0:power,!guide);
@@ -938,6 +974,12 @@ $('camera-reset').onclick=()=>setView(model?.params.style==='badge'?'front':unde
 $('workshop-front')?.addEventListener('click',()=>setView('front'));
 $('workshop-back')?.addEventListener('click',()=>setView('back'));
 
+function sampleLamp(key){
+  const params={...Object.fromEntries(fields.map(f=>[f.id,f.value])),...lampStyles[key],glowMode:'amber'};
+  if(params.socket==='strip')params.mount=lampSocketSizes.strip;
+  return layout(wasm,lamp,params,null);
+}
+
 const query=new URLSearchParams(location.search);
 const previewMode=query.get('preview')==='1';
 try{
@@ -967,11 +1009,12 @@ try{
     controls.addEventListener('change',requestDraw);
     if(id==='lamp'){
       holeUI=lampHolesUI({canvas:renderer.domElement,camera,group,
-        mode:()=>$('workshop-view').value,architecture:()=>$('architecture').value,onChange:requestBuild,draw:requestDraw});
+        mode:()=>lampShowroom?.active?'showroom':$('workshop-view').value,architecture:()=>$('architecture').value,onChange:requestBuild,draw:requestDraw});
       lampInspector?.bind(renderer.domElement);
       lampGizmo=createLampGizmo({scene,viewport:sceneElement,canvas:renderer.domElement,camera,controls,group,
-        getView:()=>$('workshop-view').value,getNode:()=>lampInspector.selected,getField:$,draw:requestDraw,enabled:()=>!holeUI?.active()});
+        getView:()=>lampShowroom?.active?'showroom':$('workshop-view').value,getNode:()=>lampInspector.selected,getField:$,draw:requestDraw,enabled:()=>!holeUI?.active()});
       form.addEventListener('lamp-show-details',()=>lampInspector.select('details'));
+      form.addEventListener('lamp-add-hole',()=>{if(!holeUI.active())holeUI.button.click();});
       form.addEventListener('lamp-node-change',()=>lampGizmo?.sync());
       holeUI.button?.addEventListener('click',()=>lampGizmo?.sync());
     }
@@ -993,6 +1036,23 @@ try{
     }
     else requestBuild();
     wasm=await engine;
+    if(id==='lamp'){
+      lampShowroom=createLampShowroom({
+        canvas:renderer.domElement,viewport:sceneElement,toolbar:$('workshop-view').closest('.suite-camera'),
+        styles:lampStyleButtons.map(b=>[b.dataset.lampStyle,b.querySelector('strong').textContent]),
+        build:sampleLamp,selectStyle:key=>{
+          $('workshop-view').value='assembly';
+          applyLampStyle(key);
+        },
+        onMode:active=>{
+          if(active){controls.enabled=false;if(plateControls)plateControls.enabled=false;}
+          else setView();
+          resize();
+          requestDraw();
+        },requestDraw
+      });
+      if((!query.has('style')&&!query.has('view'))||query.get('view')==='showroom')lampShowroom.open();
+    }
     requestBuild();
   }
 }catch(error){

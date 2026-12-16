@@ -1,4 +1,4 @@
-import {isSilhouette,silhouetteNames} from './lamp-silhouettes.js?v=ref-shape-1';
+import {isSilhouette,silhouetteNames} from './lamp-silhouettes.js?v=refine-six-1';
 import {grilleCatalog} from './lamp-grilles.js';
 
 const number=(id,label,value,min,max,step=1,when)=>({id,label,value,min,max,step,when,type:'number'});
@@ -36,6 +36,10 @@ export const pagodaPresets=[
 ];
 
 export const lampStyles={
+  wave:{architecture:'wave',height:120,bottom:184,wall:1.2,body:'#24484d',accent:'#fffaf0',socket:'strip',mount:36},
+  torii:{architecture:'torii',height:124,bottom:155,wall:1.2,body:'#282129',accent:'#fffaf0',socket:'strip',mount:36},
+  pagodaLantern:{architecture:'pagodaLantern',height:153,bottom:74,wall:1.2,body:'#282d37',accent:'#fff3db',sides:4,tiers:2,roof:'pagoda',plinth:'facets',socket:'strip',mount:36},
+  decoTower:{architecture:'decoTower',height:154,bottom:74,wall:1.2,body:'#2c2b30',accent:'#fff3db',sides:4,tiers:1,roof:'terrace',plinth:'facets',socket:'strip',mount:36},
   pagoda:pagodaPresets[1][1],
   modular:{wall:1.2,body:'#25272b',socket:'strip',mount:36,tiers:1,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
   deco:{architecture:'deco',height:125,bottom:196,brightness:82,glowMode:'amber',wall:1.2,body:'#22252a',accent:'#ffe6bd'},
@@ -44,9 +48,9 @@ export const lampStyles={
   fuji:{architecture:'fuji',height:80,bottom:360,wall:1.2,body:'#28272a',accent:'#ffe6bd',glowMode:'amber',brightness:82},
   origami:{architecture:'origami',height:77,bottom:177,wall:1.2},
   bamboo:{architecture:'bamboo',height:185,bottom:106,wall:1.2,body:'#484d2b'},
-  tsuki:{architecture:'tsuki',bottom:153,wall:1.2},
+  tsuki:{architecture:'tsuki',bottom:145,wall:.8},
   gothic:{wall:1.2,body:'#28292e',architecture:'gothic',roof:'spire',plinth:'facets',profile:'barrel',pattern:'gothic',height:164,bottom:82,waist:86,top:78,frequency:8,relief:2,socket:'strip',mount:36,tiers:2},
-  bio:{feet:false,trim:false,socket:'strip',mount:36,wall:1.2,sides:4,body:'#29272a',architecture:'bio',roof:'flat',plinth:'round',profile:'cylinder',pattern:'twist',tiers:2,height:152,bottom:78,waist:78,top:78,frequency:32,relief:1.05},
+  bio:{feet:false,trim:false,socket:'strip',mount:36,wall:1.2,sides:4,body:'#29272a',architecture:'bio',roof:'flat',plinth:'round',profile:'cylinder',pattern:'twist',twist:62,tiers:2,height:152,bottom:66,waist:66,top:65,frequency:36,relief:.86},
   cyber:{wall:1.2,body:'#262933',socket:'strip',mount:36,tiers:2,architecture:'cyber',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:174,bottom:78,waist:78,top:80,sides:4,frequency:16,relief:6,seed:1931}
 };
 
@@ -93,7 +97,7 @@ export const flagshipTools={
       ['Панели USB',{architecture:'modular',profile:'polygon',pattern:'modular',socket:'usb',mount:50,height:76,sides:8}],
       ['Волна',{architecture:'bio',profile:'tulip',pattern:'wave',socket:'usb',mount:50,height:116}]],
     fields:lampFields([
-      select('architecture','Архитектура корпуса',{...silhouetteNames,pagoda:'Пагода',modular:'Модульная башня',gothic:'Готика',bio:'Биоморф',cyber:'Киберпанк'}),
+      select('architecture','Архитектура корпуса',{...silhouetteNames,pagoda:'Пагода',modular:'Модульная башня',gothic:'Готика',bio:'Биоморф',cyber:'Киберпанк',pagodaLantern:'Пагода · фонарь',decoTower:'Арт-деко · башня'}),
       check('basicPagoda','Квадратная пагода',false,p=>p.architecture==='pagoda'&&p.sides===4),
       select('roof','Форма крышки',{terrace:'Ступенчатая',spire:'Скатная',pagoda:'Ярусная пагода',flat:'Плоский козырёк'}),
       check('stepped','Ступенчатая крышка',true,p=>!p.customRoof),

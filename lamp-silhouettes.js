@@ -1,4 +1,5 @@
-import {fujiLamp} from './lamp-fuji.js?v=ref-shape-1';
+import {japaneseLamp} from './lamp-japanese.js?v=1';
+import {fujiLamp} from './lamp-fuji.js?v=refine-six-1';
 import {needsJoint} from './lamp-plates.js';
 import {lineRoute,straightTrack} from './lamp-routing.js';
 import {decoLamp} from './lamp-deco.js?v=ref-shape-1';
@@ -6,7 +7,7 @@ import {single} from './workshop-solid.js';
 
 export const silhouetteNames={
   deco:'Арт-деко · веер',shoji:'Ширма Сёдзи',noren:'Норен',fuji:'Фудзи',
-  origami:'Оригами',bamboo:'Бамбук',tsuki:'Цуки · луна'
+  origami:'Оригами',bamboo:'Бамбук',tsuki:'Цуки · луна',wave:'Сэйгайха · волна',torii:'Тории'
 };
 export const isSilhouette=p=>Object.hasOwn(silhouetteNames,p.architecture);
 
@@ -21,7 +22,7 @@ function shoji(s){
   const {m,w,h,rail}=s;
   // The screens share one open lower passage. Side returns stop above
   // the strip and the three lids reflect stray light back into the panes.
-  const gap=.4,front=-9,back=13;
+  const gap=.4,front=-7,back=9;
   for(const [i,[center,share,rise]] of [[-.36,.28,.74],[0,.44,1],[.36,.28,.81]].entries()){
     const x=center*w,width=share*w-gap,top=h*rise,bottom=Math.max(6,h*.105);
     const H=top-bottom,frame=m.round(width,H,.35,x,bottom+H/2);
@@ -43,18 +44,20 @@ function shoji(s){
       }
       motif.push(bar(m,points[0],points[2],.85),bar(m,[cx,bottom],[cx,top],.85));
     }
-    const legs=[];
+    const legs=[],rearLegs=[];
     for(const side of [-1,1]){
       const root=x+side*(width-leg)/2;
       legs.push(m.round(leg,bottom+4,.15,root,(bottom-2)/2));
       s.slot(leg,root,front,s.frameDepth);
+      rearLegs.push(m.round(leg,bottom+4,.15,root,(bottom-2)/2));
+      s.slot(leg,root,back,1);
       const span=back-front-s.frameDepth;
       s.part(m.box(span,H,1,0,H/2),'Боковина ширмы '+(i+1),s.p.body,
         solid=>m.move(m.rotate(solid,[90,0,90]),[x+side*(width-1)/2-.5,back-span/2,s.deck+bottom]),
         false,[side*6,7,10]);
     }
     s.screen(frame,'Секция Сёдзи '+(i+1),front,m.sectionUnion(motif),false,legs);
-    s.panel(frame,.8,'Задник Сёдзи '+(i+1),s.p.body,back);
+    s.panel(m.sectionUnion([frame,...rearLegs]),1,'Задник Сёдзи с двумя стойками '+(i+1),s.p.body,back);
     s.part(m.box(width,back-front+3,1.2),'Карниз Сёдзи '+(i+1),s.p.body,
       solid=>m.move(solid,[x,(front+back)/2,s.deck+top]),false,[0,0,45]);
   }
@@ -123,11 +126,12 @@ function bamboo(s){
   }
 }
 
+const moonDiskFactor=.60;
 function tsuki(s){
   const {m,w}=s;
   const r=w*.45;
   const center=r-2;
-  const discR=r*.64;
+  const discR=r*moonDiskFactor;
   const moonX=r*.29,moonZ=center+r*.18;
   const outer=m.disk(r,0,center,96);
   const inner=m.disk(r*.86,r*.34,center+r*.23,96);
@@ -136,8 +140,7 @@ function tsuki(s){
   const saddle=m.intersect(m.disk(discR+Math.min(s.rail,r*.1),moonX,moonZ),m.round(r*1.75,r*.56,.1,0,center-r*.53));
   const cradle=m.subtract(m.sectionUnion([shell,saddle]),m.disk(discR-.6,moonX,moonZ));
   const foot=m.round(r*.96,6,.3,0,-.1);
-  const pins=[-.1,.36].map(u=>m.round(2,r*.46,.2,r*u,center-r*.62));
-  const rim=m.sectionUnion([cradle,foot,...pins]);
+  const rim=m.sectionUnion([cradle,foot]);
   const bezel=m.subtract(m.disk(discR+.7,moonX,moonZ),m.disk(discR-1,moonX,moonZ));
   const reveal=m.intersect(m.subtract(m.inner(shell,1.5),m.inner(shell,2.4)),m.round(w,2*r,0,0,r+.1));
   s.panel(reveal,.8,'Рельеф полумесяца',s.p.body,-.8);
@@ -145,6 +148,28 @@ function tsuki(s){
   s.panel(m.disk(discR,moonX,moonZ),s.wall,'Рассеиватель · лунный диск',s.p.accent,s.frameDepth,true);
   s.panel(bezel,1.2,'Обод диска',s.p.body,s.frameDepth+s.wall);
   s.slot(r*.96,0,0,s.frameDepth);
+  // Two independent keyed posts carry the disk load into the plinth.
+  // Their rear ledges catch the disk without intruding into its optical face.
+  const braceY=s.frameDepth+s.wall*.65+.35;
+  const thickness=Math.max(3.2,s.wall+1.9);
+  const wPost=Math.max(5,Math.min(8.2,r*.107)),key=wPost*.78;
+  const diskClear=m.disk(discR+.12,moonX,moonZ,96);
+  const diskCatch=m.disk(discR+1.05,moonX,moonZ,96);
+  for(const sign of [-1,1]){
+    const dx=sign*discR*.48,x=moonX+dx;
+    const sill=moonZ-Math.sqrt(discR*discR-dx*dx);
+    const profile=m.sectionUnion([
+      m.round(wPost,sill+3,.52,x,(sill+3)/2),
+      m.round(key,3.28,.18,x,-1.44),
+      m.round(wPost+2.1,4.8,.52,x,2.25)
+    ]);
+    const solid=m.combine([m.slice(m.subtract(profile,diskClear),thickness),
+      m.slice(m.intersect(profile,diskCatch),1.14)]);
+    const name=sign<0?'Опора диска · левая':'Опора диска · правая';
+    s.part(solid,name,'#b99160',
+      part=>m.move(m.rotate(part,[90,0,0]),[0,braceY+thickness,s.deck]),false,[sign*11,9,10]);
+    s.slot(key,x,braceY,thickness);
+  }
 }
 
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -196,12 +221,13 @@ const builders={shoji,noren,origami,bamboo,tsuki};
 const assemblyNotes={
   noren:'Приклейте боковины к основанию и перекладине. Приклейте верхние кромки полотен под перекладиной.',
   origami:'Соедините грани по рёбрам изнутри и приклейте нижние грани к основанию. Верхняя крышка закрывает сборку.',
-  shoji:'Приклейте рассеиватели за переплётом и установите стойки ширмы в пазы.',
-  tsuki:'Вклейте дугу в паз, приложите диск с тыльной стороны и закрепите его ободом.',
+  shoji:'Вставьте передние и задние стойки в два ряда пазов. Четыре опоры основания установите попарно спереди и сзади.',
+  tsuki:'Вставьте обе опоры диска в отдельные пазы основания. Посадите диск на обе полки, установите дугу и закрепите диск ободом.',
   bamboo:'Приклейте рассеиватели за световыми щелями и установите пластины в пазы.',
 };
 
 export function silhouetteLamp(m,p){
+  if(['wave','torii'].includes(p.architecture))return japaneseLamp(m,p);
   if(p.architecture==='fuji')return fujiLamp(m,p);
   if(p.architecture==='deco')return decoLamp(m,p);
   const groups=[],view=[],exploded=[],slots=[];
@@ -242,10 +268,10 @@ export function silhouetteLamp(m,p){
   const screenLamp=p.architecture==='shoji';
   const moon=p.architecture==='tsuki',curtain=p.architecture==='noren',stalk=p.architecture==='bamboo';
   const raised=moon||curtain||stalk;
-  const baseDepth=screenLamp?42:folded?depth*.58+12:depth+8;
+  const baseDepth=screenLamp?32:folded?depth*.58+12:depth+8;
   const baseWidth=folded?w*.51+12:moon?w*.72+8:w+12;
   const base=m.round(baseWidth,baseDepth,moon?baseDepth/2:3);
-  const y=screenLamp?5:moon||curtain?Math.min(22,baseDepth/2-6):raised?14:0;
+  const y=screenLamp?.5:moon||curtain?Math.min(22,baseDepth/2-6):raised?14:0;
   const length=folded?w*.34:curtain?w*.76:moon?w*.36:raised?w*.65:w-8;
   const x=moon?w*.45*.29:0,feed=stalk?0:x-length/2;
   const cableY=raised?y+4:y;
@@ -268,7 +294,7 @@ export function silhouetteLamp(m,p){
   }else if(raised){
     // Print the reflector back down. Its lips grow vertically from the
     // sheet and hide the strip from above while leaving the front open.
-    const carrier=moon?m.disk(w*.45*.64+.7,x,z,96):m.round(length+9,14,0,x,z);
+    const carrier=moon?m.disk(w*.45*moonDiskFactor+.7,x,z,96):m.round(length+9,14,0,x,z);
     const web=[m.slice(carrier,.9)];
     for(const side of [-1,1]){
       web.push(m.box(length+1,.95,1.3,x,z+side*5.725,.85));
@@ -316,7 +342,11 @@ export function silhouetteLamp(m,p){
   if(needsJoint(plinth)){
     panel(m.round(18,baseHeight,.6,-10,-baseHeight/2),1.2,'Накладка стыка основания',p.body,-baseDepth/2-1.2);
   }
-  if(lift)for(const side of [-1,1]){
+  if(lift&&screenLamp)for(const sx of [-1,1])for(const sy of [-1,1]){
+    const pad=m.round(9,6.4,1.1);
+    part(m.slice(pad,lift),sy<0?'Передняя опора основания':'Задняя опора основания',p.body,
+      solid=>m.move(solid,[sx*w*.41,sy*(baseDepth/2-4.2),0]),false,[sx*11,sy*11,-12]);
+  }else if(lift)for(const side of [-1,1]){
     const pad=m.round(9,p.architecture==='tsuki'?baseDepth*.36:Math.min(depth*.7,baseDepth-4),1.8);
     part(m.slice(m.subtract(pad,m.inner(pad,1.2)),lift),'Опора основания',p.body,
       solid=>m.move(solid,[side*(folded?baseWidth*.39:moon?baseWidth*.38:w*.4),0,0]),false,[side*13,0,-11]);

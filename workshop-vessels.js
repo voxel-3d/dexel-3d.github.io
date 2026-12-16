@@ -1,9 +1,11 @@
+import {extraTower} from './lamp-extra-towers.js?v=refine-six-1';
+import {industrialTower} from './lamp-industrial.js?v=refine-six-1';
 import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
 import {tieredPagoda} from './lamp-tiered.js?v=ref-shape-1';
 import {lineRoute,straightTrack} from './lamp-routing.js';
-import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js?v=ref-shape-1';
-import {basicPagoda} from './lamp-basic-pagoda.js?v=coil2';
-import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset} from './lamp-architecture.js?v=ref-shape-1';
+import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js?v=refine-six-1';
+import {basicPagoda} from './lamp-basic-pagoda.js?v=refine-six-1';
+import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset,referenceBio,bioRibbonPhase} from './lamp-architecture.js?v=refine-six-1';
 import {single,tau} from './workshop-solid.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -28,7 +30,7 @@ function desiredRadius(p,t) {
 function surfaceRadius(p,t,angle){
   let a=angle;
   const turn=(p.pattern==='twist'||(p.profile==='polygon'&&p.pattern!=='modular'))?p.twist*t*Math.PI/180:0;
-  a-=turn;
+  a-=referenceBio(p)?bioRibbonPhase(p,t):turn;
   const angleStep=tau/p.sides;
   const polygon=p.profile==='polygon'?Math.cos(angleStep/2)/Math.cos((fraction(a/angleStep+.5)-.5)*angleStep):1;
   const facet=p.roundDock?mix(1,polygon,smooth(Math.min(1,t*12))):polygon;
@@ -67,7 +69,7 @@ function surfaceRadius(p,t,angle){
 }
 
 function vesselRings(p) {
-  const columnFactor=Math.max(8,Math.ceil(128/p.sides));
+  const columnFactor=Math.max(8,Math.ceil((referenceBio(p)?216:128)/p.sides));
   const count=p.sides*columnFactor;
   const height=p.height;
   const steps=Math.max(72,Math.ceil(height/.95));
@@ -159,6 +161,11 @@ export function vasePlanter(m,p,art,wasm){
 }
 
 export function lamp(m,p,art,wasm){
+  if(['pagodaLantern','decoTower'].includes(p.architecture))return extraTower(m,p);
+  if(['modular','cyber'].includes(p.architecture)&&p.sides===4&&p.pattern==='modular'&&
+    p.profile==='polygon'&&p.plinth==='facets'&&p.socket==='strip'&&p.roof==='terrace'&&
+    p.tiers===(p.architecture==='cyber'?2:1)&&p.screen==='auto'&&p.lattice&&
+    p.grilleMode==='frame'&&!p.customRoof&&!p.manualWall)return industrialTower(m,p);
   if(isSilhouette(p))return silhouetteLamp(m,p);
   if(p.basicPagoda&&p.architecture==='pagoda'&&p.sides===4){
     if(p.socket==='strip'&&p.roof==='pagoda'&&!p.customRoof&&!p.manualWall&&
@@ -203,9 +210,10 @@ export function lamp(m,p,art,wasm){
   const inner=r-p.wall-fit;
   const maxShade=Math.max(...rings.radii.map(ring=>Math.max(...ring)));
   const clearance=Math.max(maxShade+1.1,r+3.1)+(p.architecture==='bio'?0:2.3);
-  const outerRadius=clearance+(p.architecture==='bio'?2.35:1.2);
-  const plinth=outerRadius+(p.trim?5:3);
-  const lower=lampFootprint(m,p,plinth+2.4);
+  const fittedBio=referenceBio(p);
+  const outerRadius=fittedBio?r+1.85:clearance+(p.architecture==='bio'?2.35:1.2);
+  const plinth=outerRadius+(fittedBio?2.45:p.trim?5:3);
+  const lower=lampFootprint(m,p,plinth+(fittedBio?1.25:2.4));
   const upper=lampFootprint(m,p,plinth);
   const register=lampRegister(m,p,outerRadius,floor);
   const shelf=m.disk(r+2.8);

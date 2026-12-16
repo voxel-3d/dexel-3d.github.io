@@ -1,5 +1,5 @@
 import {isSilhouette} from './lamp-silhouettes.js';
-import {accessoryKinds} from './lamp-accessories.js';
+import {accessoryKinds} from './lamp-accessories.js?v=annex-1';
 import {resolveGrille} from './lamp-grilles.js';
 import {wallCells,wallTemplateImage} from './lamp-wall-editor.js';
 
@@ -344,12 +344,12 @@ function wallEditor(form,onUpdate){
 }
 
 function accessoryEditor(form,onUpdate){
-  const panel=section('Навесные элементы и обвес');
+  const panel=section('Боковые детали и обвес');
   const help=node('p','Точки крепления отсчитываются от грани. X идёт вдоль неё, Y задаёт вынос, Z — высоту. Перед печатью проверьте посадку в сборе.');
   panel.append(help);
   const pick=row(panel);
   const names=Object.fromEntries(Object.entries(accessoryKinds).map(([key,[title]])=>[key,title]));
-  const kind=field('Категория обвеса',select(names,'spire'),pick);
+  const kind=field('Что добавить',select(names,'annex'),pick);
   kind.id='accessory-kind';
   const commands=row(panel);
   const list=field('Элементы модели',select({},''),panel);
@@ -384,7 +384,7 @@ function accessoryEditor(form,onUpdate){
     };
     bind('enabled','Показывать и экспортировать',toggle(item.enabled));
     bind('variant','Вариант',select(accessoryKinds[item.kind][1],item.variant));
-    bind('zone','Уровень',select({base:'Основание',wall:'Ярус корпуса',roof:'Крыша'},item.zone),true);
+    if(item.kind!=='annex')bind('zone','Уровень',select({base:'Основание',wall:'Ярус корпуса',roof:'Крыша'},item.zone),true);
     bind('anchor','Точка установки',select({
       face:'Грань',corner:'Угол',...(item.zone==='roof'?{center:'Центр крыши'}:{})
     },item.anchor),true);
@@ -404,16 +404,21 @@ function accessoryEditor(form,onUpdate){
     if(item.kind==='lamp')bind('light','Свечение',select({'#ffaf51':'Янтарное','#fff0d3':'Тёплый белый','#42dbd2':'Бирюза','#ff74a3':'Розовое'},item.light));
   }
   function update(){draw();onUpdate();}
-  function add(){
-    const key=kind.value;
-    const zone=key==='spire'?'roof':key==='figure'?'base':'wall';
+  function add(annex){
+    const key=annex?'annex':kind.value;
+    const zone=key==='spire'?'roof':key==='figure'||key==='annex'?'base':'wall';
     const item={
-      kind:key,variant:Object.keys(accessoryKinds[key][1])[0],enabled:true,zone,
+      kind:key,variant:annex||Object.keys(accessoryKinds[key][1])[0],enabled:true,zone,
       anchor:zone==='roof'?'center':'face',side:items.length%faces+1,tier:1,
       width:key==='spire'?11:22,height:key==='spire'?30:18,depth:4,lean:0,pitch:4,
       turn:0,offsetX:0,radial:key==='figure'?-4:0,offsetZ:0,material:'same',color:'#9aa2b1',light:'#ffaf51'
     };
     if(key==='trim'){item.height=14;item.width=28;item.depth=2.4;}
+    if(key==='annex'){
+      item.anchor='corner';item.width=annex==='bay'?25:13;
+      item.height=annex==='buttress'?48:annex==='bay'?32:42;
+      item.depth=annex==='bay'?18:13;item.color='#34363c';
+    }
     items.push(item);
     index=items.length-1;
     update();
@@ -430,7 +435,7 @@ function accessoryEditor(form,onUpdate){
     index=Math.max(0,Math.min(index,items.length-1));
     update();
   });
-  commands.append(action('Добавить элемент',add),duplicate,remove);
+  commands.append(action('+ Контрфорс',()=>add('buttress')),action('+ Башенка',()=>add('turret')),action('Добавить элемент',()=>add()),duplicate,remove);
   list.onchange=()=>{index=Number(list.value);draw();};
   form.append(panel);
   draw();
