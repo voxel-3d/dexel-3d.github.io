@@ -91,11 +91,19 @@ export function japaneseLamp(m,p){
      add(m.slice(m.inner(arch,.16),.95),'Рассеиватель прорези',cream,s=>m.move(m.rotate(s,[90,0,0]),[0,-d*.20,0]),true,[0,-15,0]);
    };
    recess(-baseW*.245,baseW*.45);recess(baseW*.245,baseW*.45);
-   const fromX=-w*.435,toX=w*.23,length=toX-fromX,y=4.5,z=2.2;
-   cuts.push(m.box(length+2,10.6,deck-3,(fromX+toX)/2,y,3.15));
-   led={points:[[fromX,y,z],[toX,y,z]],direction:[0,0,1],width:10.6,depth:9.85,location:'на нижнем дне основания; вверх через окно, вперёд через прорези'};
-   note='Наклейте ленту на нижнюю крышку под продольным окном. Посадите рассеиватели в рамы, установите рамы в пазы и приклейте нижнюю крышку.';
-   if(p.wire){led.exit=[fromX,d/2,3];led.cable=[led.points[0],[fromX,y,3],led.exit];cuts.push(m.move(m.cylinder(2,8,-.5),[fromX,y,0]),wireNotch(fromX,y));}
+   const fromX=-w*.435,toX=w*.435,length=toX-fromX,y=4.5,z=2.2,windowEnd=w*.23;
+   // The PCB bonds to the lower lid. A continuous recess above the lid
+   // clears the PCB even under the bridges between the two light slots.
+   cuts.push(m.box(length+3,10.6,6,(fromX+toX)/2,y,1.52));
+   cuts.push(m.box(windowEnd-fromX+2,10.6,deck-3,(fromX+windowEnd)/2,y,3.15));
+   led={points:[[fromX,y,z],[toX,y,z]],direction:[0,0,1],width:10.6,depth:6,stripWidth:7,stripThickness:1.3,
+     mountView:'wavePlinth',location:'на внутренней стороне нижней крышки, диодами вверх'};
+   note='Наклейте ленту на нижнюю крышку внутри основания, диодами вверх. Выведите провод назад. Вставьте рамы и рассеиватели, затем установите нижнюю крышку.';
+   if(p.wire){
+     led.exit=[fromX,d/2,3.25];
+     led.cable=[led.points[0],[fromX,y+2,3.25],led.exit];
+     cuts.push(m.box(4.5,d/2-y+1,4,fromX,(d/2+y)/2+.2,1.53),wireNotch(fromX,y));
+   }
  }else{
    const u=3/h,gate=polygon([[-.455,-u],[-.365,-u],[-.29,.89],[-.35,.89]]),mirror=polygon([[.455,-u],[.365,-u],[.29,.89],[.35,.89]]);
    for(const side of [-1,1]){
@@ -120,7 +128,7 @@ export function japaneseLamp(m,p){
  }
  if(wave){
    const footprint=m.round(w+13,d,d*.47),ink=p.body||teal,lip=1.55;
-   add(m.clipped(m.slice(footprint,lip),p.wire?[m.box(4,d/2-4.1,1.8,-w*.435,(d/2+4.4)/2,-.1)]:[]),'Нижняя крышка основания',ink,undefined,false,[0,0,-12]);
+   add(m.slice(footprint,lip),'Нижняя крышка основания',ink,undefined,false,[0,0,-12]);
    const shell=m.clipped(m.slice(footprint,deck-lip,lip),cuts);
    // Print the crown on its flat top; the arch legs rise without a bridge.
    add(m.move(m.rotate(shell,[180,0,0]),[0,0,deck]),'Основание с арочными прорезями',ink,s=>m.move(m.rotate(s,[180,0,0]),[0,0,deck]));

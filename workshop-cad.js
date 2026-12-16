@@ -5,7 +5,7 @@ import {lampHolesUI} from './lamp-holes-ui.js?v=2';
 import {setupLampAssembly} from './lamp-assembly.js?v=1';
 import {setupLampCustomEditor} from './lamp-custom-editor.js?v=annex-1';
 import {grillePreview} from './lamp-grilles.js';
-import {isSilhouette} from './lamp-silhouettes.js?v=wave-2';
+import {isSilhouette} from './lamp-silhouettes.js?v=wave-led-3';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -16,7 +16,7 @@ import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
 import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=height150-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=wave-2';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=wave-led-3';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
@@ -372,7 +372,7 @@ function setView(side){
     tsuki:[.21,-2,.28],pagoda:[.80,-1.8,.23],modular:[.67,-1.79,.25],
     gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24],wave:[-.84,-1.95,.36]
   })[architecture]??direction;
-  if($('workshop-view')?.value==='led')direction=model?.led?.helix?[.52,1,.43]:fan?[.3,-1,.3]:[.25,1,1.9];
+  if($('workshop-view')?.value==='led')direction=model?.led?.mountView==='wavePlinth'?[.22,-1.2,1.95]:model?.led?.helix?[.52,1,.43]:fan?[.3,-1,.3]:[.25,1,1.9];
   if(side==='back')direction=[0,-.05,-1];
   if(side==='front')direction=[0,-.05,1];
   fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,photo?.86:id==='lamp'?.78:.6);
@@ -491,7 +491,7 @@ async function build(params,version){
       id==='lamp'&&next.oversized.length?'Отдельные детали крупнее 260 мм. Уменьшите модель или вынос крыши: '+[...new Set(next.oversized)].join(', ')+'.':'',
       next.tooLarge?'Раскладка выходит за пределы стола 260 мм. Разнесите детали по отдельным столам.':'',
       next.split?'Стыкуйте секции А и Б до установки накладок. Зазор замка 0,2 мм.':'',
-      next.led?(next.led.helix?'':'Лента 8–10 мм в канале '+(next.led.width?next.led.width+' × '+next.led.depth:'10,5')+' мм ')+next.led.location+'. '+(next.led.exit?'Жёлтым показана лента, голубым — провод и выход сзади.':'Вырез под провод отключён.'):'',
+      next.led?(next.led.helix?'':(next.led.stripWidth?'Лента '+next.led.stripWidth+' мм, ниша ':'Лента 8–10 мм в канале ')+(next.led.width?next.led.width+' × '+next.led.depth:'10,5')+' мм ')+next.led.location+'. '+(next.led.exit?'Жёлтым показана лента, голубым — провод и выход сзади.':'Вырез под провод отключён.'):'',
       id==='lamp'&&next.led?'Свет рассчитан от трассы LED; яркость и рассеивание предварительные.':'',
       next.note
     ].filter(Boolean).join(' ');
@@ -746,9 +746,9 @@ function windingMesh(points,{radius,pitch}){
   return geometry;
 }
 
-function showRoute({points,vertical,cable,exit,helix}){
+function showRoute({points,vertical,cable,exit,helix,mountView,stripWidth=10,stripThickness=1}){
   function mark(geometry,color,name){
-    const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,depthTest:!!helix&&name==='LED'}));
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,depthTest:mountView==='wavePlinth'||!!helix&&name==='LED'}));
     mesh.name=name;
     mesh.renderOrder=10;
     group.add(mesh);
@@ -756,14 +756,14 @@ function showRoute({points,vertical,cable,exit,helix}){
   if(helix)mark(windingMesh(points,helix),'#ffcf47','LED');
   else for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i];
-    const dims=b.map((v,j)=>v!==a[j]?Math.abs(v-a[j])+(points.length>2?10:0):(j===(vertical?1:2)?1:10));
+    const dims=b.map((v,j)=>v!==a[j]?Math.abs(v-a[j])+(points.length>2?10:0):(j===(vertical?1:2)?stripThickness:stripWidth));
     mark(new THREE.BoxGeometry(...dims).translate(...b.map((v,j)=>(v+a[j])/2)),'#ffcf47','LED');
   }
   if(exit){
     const route=new THREE.CurvePath();
     for(let i=1;i<cable.length;i++)route.add(new THREE.LineCurve3(
       new THREE.Vector3(...cable[i-1]),new THREE.Vector3(...cable[i])));
-    mark(new THREE.TubeGeometry(route,48,1.45,8,false),'#28ddff','Провод');
+    mark(new THREE.TubeGeometry(route,48,mountView==='wavePlinth'?1:1.45,8,false),'#28ddff','Провод');
     mark(new THREE.SphereGeometry(3).translate(...exit),'#28ddff','Выход');
   }
 }
@@ -772,9 +772,10 @@ function renderModel(){
   if(!model) return;
   const view=$('workshop-view')?.value??'assembly';
   const guide=view==='guide',photo=view==='photo';
+  const waveMount=view==='led'&&model.led?.mountView==='wavePlinth';
   const selected=lampPartPicker?.value;
   const printPart=view==='print'&&selected?model.stl[Number(selected)]:null;
-  const parts=view==='led'?model.view.filter(p=>/^(Стойка LED|Муфта LED|Основание|Опора|Задняя крышка|Верхняя плита|Арочный фасад|Торцевая|Нижняя обвязка)/.test(p.name)):
+  const parts=view==='led'?model.view.filter(p=>(waveMount&&p.name==='Нижняя крышка основания')||/^(Стойка LED|Муфта LED|Основание|Опора|Задняя крышка|Верхняя плита|Арочный фасад|Торцевая|Нижняя обвязка)/.test(p.name)):
     printPart?[centerPrintPart(printPart)]:(view==='exploded'?model.exploded:
     view==='assembly'||guide||photo?model.view:null)||(platePicker?model.parts.filter(onPlate):model.parts);
   const lighting=id==='lamp'&&view!=='print'&&view!=='led';
@@ -800,9 +801,10 @@ function renderModel(){
     const emission=id!=='lamp'&&view!=='print'&&part.emission;
     const Material=diffuser?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
     const satin=part.color==='#a6aeb8';
+    const translucentCover=waveMount&&part.name==='Основание с арочными прорезями';
     const mesh=new THREE.Mesh(geometry,new Material({
-      color:part.color,metalness:diffuser?0:satin?.5:id==='lamp'?.18:0,roughness:diffuser?.45:satin?.36:id==='lamp'?.62:.58,transparent:diffuser||part.opacity!==undefined,opacity:diffuser?.92:(part.opacity??1),
-      depthWrite:!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
+      color:part.color,metalness:diffuser?0:satin?.5:id==='lamp'?.18:0,roughness:diffuser?.45:satin?.36:id==='lamp'?.62:.58,transparent:translucentCover||diffuser||part.opacity!==undefined,opacity:translucentCover?.24:diffuser?.92:(part.opacity??1),
+      depthWrite:!translucentCover&&!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
       emissive:diffuser?(photo?'#ffdcaa':part.color):emission||(part.glow&&id!=='lamp'?'#ffaf51':'#000000'),emissiveIntensity:diffuser?1.38:emission?1.7:part.glow&&id!=='lamp'?.42:0
     }));
     if(fan&&['#b88b4a','#c99b56'].includes(part.color)){
@@ -821,7 +823,7 @@ function renderModel(){
     if(lampInspector){mesh.userData.partKey=lampMeshNode(part);mesh.userData.partLabel=mesh.name;}
     mesh.userData.travel=part.travel??0;
     if(id==='lamp'){
-      mesh.castShadow=!diffuser;
+      mesh.castShadow=!translucentCover&&!diffuser;
       mesh.receiveShadow=!diffuser;
     }
     group.add(mesh);
@@ -1030,7 +1032,7 @@ try{
     });
     const style=query.get('style');
     if(id==='lamp'){
-      if(query.get('view')==='photo')$('workshop-view').value='photo';
+      if(['photo','led'].includes(query.get('view')))$('workshop-view').value=query.get('view');
       const selected=Object.hasOwn(lampStyles,style)?style:'deco';
       applyLampStyle(selected);
     }

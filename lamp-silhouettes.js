@@ -1,4 +1,4 @@
-import {japaneseLamp} from './lamp-japanese.js?v=2';
+import {japaneseLamp} from './lamp-japanese.js?v=3';
 import {fujiLamp} from './lamp-fuji.js?v=refine-six-1';
 import {needsJoint} from './lamp-plates.js';
 import {lineRoute,straightTrack} from './lamp-routing.js';
