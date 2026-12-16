@@ -15,7 +15,7 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=showroom-top-1"></script>
+  <script type="module" src="workshop-cad.js?v=pagoda-beds-1"></script>
 <style>
 #lamp-assembly:not([hidden]){display:grid;min-width:0;gap:.45rem;padding:.7rem;background:#1f242d}
 #lamp-assembly input[type=range]{width:100%;margin:0}
@@ -37,6 +37,8 @@
       <details class="lamp-style-picker" id="lamp-style-picker">
         <summary>Выберите форму лампы</summary>
         <div class="lamp-choices">
+          <button type="button" class="lamp-choice" data-lamp-style="wave" aria-pressed="false"><img src="assets/lighting/wave-card.svg" width="480" height="320" loading="lazy" decoding="async" alt="" style="object-position:58% center"><strong>Сэйгайха · волна</strong><span>Три гребня и веерный узор</span></button>
+          <button type="button" class="lamp-choice" data-lamp-style="torii" aria-pressed="false"><img src="assets/lighting/torii-card.svg" width="480" height="320" loading="lazy" decoding="async" alt="" style="object-position:59% center"><strong>Тории</strong><span>Красные ворота и подвесной свет</span></button>
           <button type="button" class="lamp-choice" data-lamp-style="deco" aria-pressed="false">
             <img src="assets/lighting/artdeco-reference.webp" width="500" height="375" loading="lazy" decoding="async" alt="">
             <strong>Арт-деко · веер</strong>
@@ -97,8 +99,6 @@
             <strong>Киберпанк</strong>
             <span>Рёбра и решётки</span>
           </button>
-          <button type="button" class="lamp-choice" data-lamp-style="wave" aria-pressed="false"><img src="assets/lighting/wave-card.svg" width="480" height="320" loading="lazy" decoding="async" alt="" style="object-position:58% center"><strong>Сэйгайха · волна</strong><span>Три гребня и веерный узор</span></button>
-          <button type="button" class="lamp-choice" data-lamp-style="torii" aria-pressed="false"><img src="assets/lighting/torii-card.svg" width="480" height="320" loading="lazy" decoding="async" alt="" style="object-position:59% center"><strong>Тории</strong><span>Красные ворота и подвесной свет</span></button>
           <button type="button" class="lamp-choice" data-lamp-style="pagodaLantern" aria-pressed="false"><img src="assets/lighting/pagoda-card.svg" width="480" height="360" loading="lazy" decoding="async" alt="" style="object-position:50% center"><strong>Пагода · фонарь</strong><span>Высокий фонарь с двухъярусным карнизом</span></button>
           <button type="button" class="lamp-choice" data-lamp-style="decoTower" aria-pressed="false"><img src="assets/lighting/deco-card.svg" width="480" height="270" loading="lazy" decoding="async" alt="" style="object-position:50% center"><strong>Арт-деко · башня</strong><span>Ступенчатый корпус и расходящиеся лучи</span></button>
         </div>

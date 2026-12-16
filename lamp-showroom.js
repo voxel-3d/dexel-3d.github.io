@@ -132,13 +132,15 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   const status=document.createElement('output');status.setAttribute('aria-live','polite');
   hud.append(list,overview,open,status);toolbar.append(hud);
   const slots=new Map(),hitList=[];
-  for(const [i,[key,label]] of styles.entries()){
+  const featured=new Set(['wave','torii','pagodaLantern','decoTower']);
+  const shelfOrder=[...styles.filter(([key])=>!featured.has(key)),...styles.filter(([key])=>featured.has(key))];
+  for(const [key,label] of styles)list.add(new Option(label,key));
+  for(const [i,[key,label]] of shelfOrder.entries()){
     const x=(i%4-1.5)*220,z=firstShelf+Math.floor(i/4)*shelfGap;
     const holder=new THREE.Group();holder.position.set(x,displayY,z+1);scene.add(holder);
     const stand=block(146,105,3,x,displayY,z+1.4,edge);
     stand.userData.showroomKey=key;hitList.push(stand);
     slots.set(key,{key,label,holder,stand,size:new THREE.Vector3(110,75,125),ready:false,failed:false});
-    list.add(new Option(label,key));
   }
   let shown=false,chosen=null,loading=false,frame=0,timer=0,version=0,down=null;
   const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;

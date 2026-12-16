@@ -452,7 +452,7 @@ document.getElementById('copy-brief').addEventListener('click',async()=>{const a
 
 const toolHashes=new Map([
   ['#viewer','stl-viewer-dialog'], ['#stl','stl-viewer-dialog'], ['#stl-viewer','stl-viewer-dialog'],
-  ['#cdek-delivery','cdek-dialog'], ['#pricing-details','pricing-dialog'],
+  ['#cdek-delivery','cdek-dialog'], ['#pricing-details','pricing-dialog'], ['#quick-quote','quick-quote-dialog'],
   ['#request','order-dialog'], ['#ask-question','question-dialog'], ['#print-link','print-link-dialog']
 ]);
 let hashDialog;
@@ -479,6 +479,7 @@ window.addEventListener('DOMContentLoaded',followHomeHash,{once:true});
 document.querySelectorAll('[data-legal-dialog]').forEach(link=>link.addEventListener('click',event=>{
   if (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
+  if(link.closest('#quick-quote-dialog')&&link.dataset.legalDialog!=='quick-quote-dialog')link.closest('dialog').close();
   openLegalDialog(document.getElementById(link.dataset.legalDialog));
 }));
 function setOrderType(value){
@@ -496,7 +497,10 @@ document.addEventListener('click',event=>{
   event.preventDefault();
   if(dialogId==='order-dialog'){
     setOrderType(link.dataset.orderType);
-    if(link.id==='calc-order-link')document.getElementById('request-extras').open=true;
+    if(link.id==='calc-order-link'){
+      link.closest('#quick-quote-dialog')?.close();
+      document.getElementById('request-extras').open=calcProduct.selectedOptions[0].dataset.minimum==='true';
+    }
   }
   openLegalDialog(document.getElementById(dialogId));
 });
@@ -518,7 +522,7 @@ document.querySelectorAll('.legal-dialog').forEach(dialog=>{
         history.replaceState(history.state,'',window.location.pathname+window.location.search);
       }
     });
-    dialog.querySelectorAll('a[href="#request"]').forEach(link=>link.addEventListener('click',()=>dialog.close()));
+    dialog.querySelectorAll('a[href="#request"]:not(#calc-order-link)').forEach(link=>link.addEventListener('click',event=>{if(!event.defaultPrevented)dialog.close();}));
   }
 });
 
@@ -535,12 +539,23 @@ const rubles=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
 const calcResultLabel=document.getElementById('calc-result-label');
 const calcOrderCaption=document.getElementById('calc-order-caption');
 const calcMore=document.getElementById('quick-quote-more');
+const calcLampField=document.getElementById('calc-lamp-field');
+const calcLampStyle=document.getElementById('calc-lamp-style');
+document.querySelectorAll('[data-quote-step]').forEach(button=>button.addEventListener('click',()=>{
+  const count=Number(calcQuantity.value)||1;
+  calcQuantity.value=String(Math.max(1,Math.min(10000,count+Number(button.dataset.quoteStep))));
+  calcQuantity.dispatchEvent(new Event('input',{bubbles:true}));
+}));
 function updatePriceEstimate(){
   const option=calcProduct.selectedOptions[0];
   const startsFrom=option.dataset.minimum==='true';
-  calcDimensions.hidden=!startsFrom;
-  calcOrderCaption.textContent=startsFrom?'Запросить точную цену':'Перенести в заявку';
-  calcResultLabel.textContent=startsFrom?'Стартовая цена':'Ориентир за заказ';
+  const isLamp=option.dataset.quoteOnly==='true';
+  const requestQuote=startsFrom||isLamp;
+  calcLampField.hidden=!isLamp;
+  calcDimensions.hidden=!requestQuote;
+  calcTotal.toggleAttribute('data-unpriced',isLamp);
+  calcOrderCaption.textContent=requestQuote?'Запросить точную цену':'Перенести в заявку';
+  calcResultLabel.textContent=isLamp?'Смета на светильник':startsFrom?'Стартовая цена':'Ориентир за заказ';
   const count=Number(calcQuantity.value);
   if(!Number.isInteger(count)||count<1){
     calcTotal.textContent='—';
@@ -551,16 +566,16 @@ function updatePriceEstimate(){
   }
   const quantity=Math.min(count,10000);
   if(quantity!==count)calcQuantity.value=String(quantity);
-  const factor=startsFrom?1:Number(calcMaterial.value);
-  const basePrice=Number(option.value);
+  const factor=requestQuote?1:Number(calcMaterial.value);
+  const basePrice=isLamp?0:Number(option.value);
   const unitPrice=Math.round(basePrice*factor);
-  calcTotal.textContent=(startsFrom?'от ':'')+rubles.format(unitPrice*quantity)+' ₽';
+  calcTotal.textContent=isLamp?'По запросу':(startsFrom?'от ':'')+rubles.format(unitPrice*quantity)+' ₽';
   const material=calcMaterial.selectedOptions[0].dataset.material;
   const unit=option.dataset.priceUnit==='набор'?'набор':'шт.';
-  calcFormula.textContent=startsFrom
+  calcFormula.textContent=requestQuote
     ? rubles.format(quantity)+' '+unit+' · '+material
     : rubles.format(unitPrice)+' ₽ / '+unit+' · '+rubles.format(quantity)+' '+unit+' · '+material;
-  calcNote.textContent=startsFrom
+  calcNote.textContent=isLamp?'Стоимость зависит от модели, размера и комплектации. Уточним после заявки.':startsFrom
     ? 'Цена зависит от модели. Опишите задачу или приложите STL в заявке.'
     : 'Точную цену подтвердим до печати.';
   calcOrderLink.removeAttribute('aria-disabled');
@@ -576,8 +591,10 @@ calcOrderLink.addEventListener('click',event=>{
   const option=calcProduct.selectedOptions[0];
   const quantity=Math.min(count,10000);
   const startsFrom=option.dataset.minimum==='true';
+  const isLamp=option.dataset.quoteOnly==='true';
+  const requestQuote=startsFrom||isLamp;
   const dimensions=calcDimensionInputs.map(input=>input.value.trim());
-  const hasDimensions=startsFrom&&dimensions.some(Boolean);
+  const hasDimensions=requestQuote&&dimensions.some(Boolean);
   if(hasDimensions && !calcDimensionInputs.every(input=>input.value&&input.checkValidity())){
     event.preventDefault();calcMore.open=true;
     const invalid=calcDimensionInputs.find(input=>!input.value||!input.checkValidity());
@@ -588,26 +605,27 @@ calcOrderLink.addEventListener('click',event=>{
   const typeSelect=document.getElementById('type');
   typeSelect.value=option.dataset.requestType;
   document.getElementById('qty').value=String(quantity);
-  const factor=startsFrom?1:Number(calcMaterial.value);
-  const unitPrice=Math.round(Number(option.value)*factor);
+  const factor=requestQuote?1:Number(calcMaterial.value);
+  const unitPrice=isLamp?0:Math.round(Number(option.value)*factor);
   const itemsTotal=unitPrice*quantity;
-  const amount=(startsFrom?'от ':'')+rubles.format(itemsTotal)+' ₽';
+  const amount=isLamp?'стоимость по запросу':'ориентир '+(startsFrom?'от ':'')+rubles.format(itemsTotal)+' ₽';
+  const lampChoice=isLamp&&calcLampStyle.value?', модель «'+calcLampStyle.value+'»':'';
   const materialText=', пластик '+calcMaterial.selectedOptions[0].dataset.material;
   const dimensionsText=hasDimensions?', размеры '+dimensions.join(' × ')+' см':'';
-  const estimateLine='Расчёт в калькуляторе: '+option.textContent.split(' — ')[0]+', количество '+quantity+materialText+dimensionsText+'; ориентир '+amount+'. Прошу подтвердить итоговую стоимость.';
+  const estimateLine='Расчёт в калькуляторе: '+option.textContent.split(' — ')[0]+', количество '+quantity+materialText+lampChoice+dimensionsText+'; '+amount+'. Прошу подтвердить итоговую стоимость.';
   const line=[estimateLine,personalizationLine()].filter(Boolean).join('\n');
   if(!appendOrderDetails(line,calculatorSummary)){event.preventDefault();return}
   calculatorSummary=line;
   orderMaterial.value=calcMaterial.selectedOptions[0].dataset.material;
-  appliedOrderEstimate=startsFrom?null:{item:typeSelect.value,quantity,material:orderMaterial.value,total:itemsTotal};
+  appliedOrderEstimate=requestQuote?null:{item:typeSelect.value,quantity,material:orderMaterial.value,total:itemsTotal};
   calculatorApplied=true;
-  calculatedItemsTotal=startsFrom?null:itemsTotal;
+  calculatedItemsTotal=requestQuote?null:itemsTotal;
   const paymentAmountField=document.getElementById('payment-amount');
   if(paymentAmountField){
-    paymentAmountField.readOnly=!startsFrom;
-    paymentAmountField.value=startsFrom?'':String(itemsTotal+(selectedDelivery?selectedDelivery.price:0));
+    paymentAmountField.readOnly=!requestQuote;
+    paymentAmountField.value=requestQuote?'':String(itemsTotal+(selectedDelivery?selectedDelivery.price:0));
     const hint=document.getElementById('payment-base-hint');
-    if(hint)hint.textContent=startsFrom?'Калькулятор показывает цену «от». Введите согласованную с мастером полную стоимость заказа.':'Полная стоимость подставлена из калькулятора и включает выбранную доставку СДЭК.';
+    if(hint)hint.textContent=requestQuote?'Введите согласованную с мастером стоимость заказа.':'Полная стоимость подставлена из калькулятора и включает выбранную доставку СДЭК.';
     syncPaymentSummary();
   }
 });

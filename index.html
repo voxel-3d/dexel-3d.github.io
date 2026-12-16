@@ -64,7 +64,7 @@
 }
 </script>
 
-<link rel="stylesheet" href="style.css?v=home-estimate-1"><link rel="stylesheet" href="quick-quote.css?v=1"><script src="app.js?v=quick-quote-1" defer></script>
+<link rel="stylesheet" href="style.css?v=home-estimate-1"><link rel="stylesheet" href="quick-quote.css?v=modal-1"><script src="app.js?v=quick-quote-modal-1" defer></script>
 <script src="questions.js" defer></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -368,46 +368,9 @@
 <article class="price-card"><span class="price-index">02 / РЕЛЬЕФ</span><h3>Индивидуальный шеврон</h3><p>Объёмная форма с деталями</p><div class="price-value">650 <small>₽ / шт.</small></div></article>
 <article class="price-card"><span class="price-index">03 / ДЛЯ ДОМА</span><h3>Набор подставок</h3><p>База + 4 подстаканника</p><div class="price-value">250 <small>₽ / набор</small></div></article>
 <article class="price-card price-card-custom"><span class="price-index">04 / ПО ВАШЕЙ МОДЕЛИ</span><h3>Индивидуальная модель</h3><p>Расчёт по размерам и файлу</p><div class="price-value">от 200 <small>₽</small></div></article>
-</div><div class="price-calculator quick-quote" aria-labelledby="calculator-title">
-<div class="calculator-heading"><h3 id="calculator-title">Быстрый расчёт</h3><p>Выберите изделие и количество. По умолчанию считаем для PETG.</p></div>
-<div class="calculator-options">
-<div class="calculator-form">
-<div class="calc-product-field"><label for="calc-product">Изделие</label><select id="calc-product"><option value="120" data-unit="шт." data-price-unit="штуку" data-request-type="Брелок">Именной брелок</option><option value="650" data-unit="шт." data-price-unit="штуку" data-request-type="Именной шеврон">Индивидуальный шеврон</option><option value="250" data-unit="набора" data-price-unit="набор" data-request-type="Предмет для дома">Набор подставок</option><option value="200" data-minimum="true" data-unit="шт." data-price-unit="штуку" data-request-type="Печать по моей модели">Печать по вашей модели</option></select></div>
-<div><label for="calc-quantity">Количество</label><input id="calc-quantity" type="number" min="1" max="10000" step="1" value="1" inputmode="numeric"></div>
-<details class="quick-quote-more" id="quick-quote-more"><summary>Материал и детали заказа</summary><div><label for="calc-material">Пластик</label><select id="calc-material" aria-describedby="calc-material-hint"><option value="1" data-material="PETG">PETG — базовая цена</option><option value="1.1" data-material="ABS">ABS — +10%</option><option value="1.2" data-material="PLA">PLA — +20%</option></select></div>
-<p class="material-hint" id="calc-material-hint"></p>
-<div id="calc-dimensions" class="calc-dimensions" hidden><span class="calc-field-title">Размеры модели, см (необязательно)</span><div class="calc-dimension-fields"><label>Длина<input id="calc-length" type="number" min="0.1" max="300" step="0.1" placeholder="Длина"></label><label>Ширина<input id="calc-width" type="number" min="0.1" max="300" step="0.1" placeholder="Ширина"></label><label>Высота<input id="calc-height" type="number" min="0.1" max="300" step="0.1" placeholder="Высота"></label></div></div>
-<div id="personalizer" class="personalizer" hidden>
-  <h4>Предпросмотр надписи и цветов</h4>
-  <label for="personal-text">Позывной, фамилия или номер</label>
-  <input id="personal-text" maxlength="18" placeholder="Например, СОКОЛ">
-  <div class="personalizer-colors">
-    <label for="personal-base">Цвет основы<select id="personal-base"></select></label>
-    <label for="personal-letters">Цвет букв<select id="personal-letters"></select></label>
-  </div>
-  <svg viewBox="0 0 360 100" role="img" aria-label="Предпросмотр изделия">
-    <defs><mask id="keyring-mask"><rect width="360" height="100" fill="white"/><circle id="keyring-hole" cx="35" cy="50" r="8" fill="black"/></mask></defs>
-    <rect id="personal-shape" x="10" y="12" width="340" height="76" rx="15" stroke-width="1.5" mask="url(#keyring-mask)"/>
-    <text id="personal-preview" x="190" y="50" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="750" font-size="24" lengthAdjust="spacingAndGlyphs"></text>
-  </svg>
-</div>
-</details>
-</div>
-</div>
-<div class="calc-result">
-  <h4 id="calc-result-label">Ориентир за заказ</h4>
-  <output id="calc-total" for="calc-product calc-material calc-quantity" aria-live="polite">120 ₽</output>
-  <p class="calc-formula" id="calc-formula">За 1 шт. · PETG</p>
-  <p class="calculator-note" id="calc-note">Точную сумму подтвердим после согласования заказа.</p>
-  <div class="calculator-cta">
-    <p>Доставка не включена.</p>
-    <a class="button amber-primary" id="calc-order-link" href="#request" aria-haspopup="dialog"><span id="calc-order-caption">Перенести в заявку</span> <span aria-hidden="true">→</span></a>
-  </div>
-</div>
-<div class="price-tool-links" aria-label="Инструменты расчёта">
-  <a class="button button-outline" href="#cdek-delivery" data-legal-dialog="cdek-dialog" aria-haspopup="dialog">Рассчитать доставку СДЭК →</a>
-  <a class="button button-outline" href="#pricing-details" data-legal-dialog="pricing-dialog" aria-haspopup="dialog">Из чего складывается цена?</a>
-</div>
+</div><div class="quick-quote-launch">
+  <div><h3>Сколько будет стоить ваш заказ?</h3><p>Сравните материалы и количество. Для своей модели можно запросить точную смету.</p></div>
+  <a id="open-quick-quote" class="button amber-primary" href="#quick-quote" data-legal-dialog="quick-quote-dialog" aria-haspopup="dialog">Быстрый расчёт <span aria-hidden="true">→</span></a>
 </div>
 </section>
 
@@ -609,6 +572,53 @@
 <p class="cdek-hint">Если не знаете вес или габариты, оставьте заявку — уточним параметры перед расчётом.</p><button class="button cdek-submit" type="submit">Узнать тарифы СДЭК <span>↗</span></button><p class="cdek-status" id="cdek-status" role="status" aria-live="polite">Проверяем подключение к API СДЭК…</p>
 </form><div id="cdek-rates" class="cdek-rates" aria-live="polite" hidden></div>
 </section></div>
+</dialog>
+<dialog id="quick-quote-dialog" class="legal-dialog tool-dialog" aria-labelledby="calculator-title">
+  <div class="legal-dialog-head"><span class="eyebrow">DEXEL 3D / СМЕТА</span><button class="legal-close" type="button" aria-label="Закрыть калькулятор">×</button></div>
+<div class="price-calculator quick-quote" aria-labelledby="calculator-title">
+<div class="calculator-heading"><h3 id="calculator-title">Быстрый расчёт</h3><p>Выберите изделие и количество. По умолчанию считаем для PETG.</p></div>
+<div class="calculator-options">
+<div class="calculator-form">
+<div class="calc-product-field"><label for="calc-product">Изделие</label><select id="calc-product"><option value="120" data-unit="шт." data-price-unit="штуку" data-request-type="Брелок">Именной брелок</option><option value="650" data-unit="шт." data-price-unit="штуку" data-request-type="Именной шеврон">Индивидуальный шеврон</option><option value="250" data-unit="набора" data-price-unit="набор" data-request-type="Предмет для дома">Набор подставок</option><option value="200" data-minimum="true" data-unit="шт." data-price-unit="штуку" data-request-type="Печать по моей модели">Печать по вашей модели</option><option value="lamp" data-quote-only="true" data-request-type="Интерьерный светильник">Интерьерный светильник</option></select></div>
+<div><label for="calc-quantity">Количество</label><div class="quote-stepper"><button type="button" data-quote-step="-1" aria-label="Уменьшить количество">−</button><input id="calc-quantity" type="number" min="1" max="10000" step="1" value="1" inputmode="numeric"><button type="button" data-quote-step="1" aria-label="Увеличить количество">+</button></div></div>
+<div class="quote-lamp-choice" id="calc-lamp-field" hidden><label for="calc-lamp-style">Модель лампы</label><select id="calc-lamp-style">
+<option value="">Выберу позже</option><option>Сэйгайха · волна</option><option>Тории</option><option>Пагода · фонарь</option><option>Арт-деко · башня</option><option>Арт-деко · веер</option><option>Ширма Сёдзи</option><option>Норен</option><option>Фудзи</option><option>Оригами</option><option>Пагода</option><option>Бамбук</option><option>Цуки · луна</option><option>Модульная башня</option><option>Готическая башня</option><option>Биоморфный свет</option><option>Киберпанк</option>
+</select></div>
+<details class="quick-quote-more" id="quick-quote-more"><summary>Материал и детали заказа</summary><div><label for="calc-material">Пластик</label><select id="calc-material" aria-describedby="calc-material-hint"><option value="1" data-material="PETG">PETG — базовая цена</option><option value="1.1" data-material="ABS">ABS — +10%</option><option value="1.2" data-material="PLA">PLA — +20%</option></select></div>
+<p class="material-hint" id="calc-material-hint"></p>
+<div id="calc-dimensions" class="calc-dimensions" hidden><span class="calc-field-title">Размеры модели, см (необязательно)</span><div class="calc-dimension-fields"><label>Длина<input id="calc-length" type="number" min="0.1" max="300" step="0.1" placeholder="Длина"></label><label>Ширина<input id="calc-width" type="number" min="0.1" max="300" step="0.1" placeholder="Ширина"></label><label>Высота<input id="calc-height" type="number" min="0.1" max="300" step="0.1" placeholder="Высота"></label></div></div>
+<div id="personalizer" class="personalizer" hidden>
+  <h4>Предпросмотр надписи и цветов</h4>
+  <label for="personal-text">Позывной, фамилия или номер</label>
+  <input id="personal-text" maxlength="18" placeholder="Например, СОКОЛ">
+  <div class="personalizer-colors">
+    <label for="personal-base">Цвет основы<select id="personal-base"></select></label>
+    <label for="personal-letters">Цвет букв<select id="personal-letters"></select></label>
+  </div>
+  <svg viewBox="0 0 360 100" role="img" aria-label="Предпросмотр изделия">
+    <defs><mask id="keyring-mask"><rect width="360" height="100" fill="white"/><circle id="keyring-hole" cx="35" cy="50" r="8" fill="black"/></mask></defs>
+    <rect id="personal-shape" x="10" y="12" width="340" height="76" rx="15" stroke-width="1.5" mask="url(#keyring-mask)"/>
+    <text id="personal-preview" x="190" y="50" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-weight="750" font-size="24" lengthAdjust="spacingAndGlyphs"></text>
+  </svg>
+</div>
+</details>
+</div>
+</div>
+<div class="calc-result">
+  <h4 id="calc-result-label">Ориентир за заказ</h4>
+  <output id="calc-total" for="calc-product calc-material calc-quantity" aria-live="polite">120 ₽</output>
+  <p class="calc-formula" id="calc-formula">За 1 шт. · PETG</p>
+  <p class="calculator-note" id="calc-note">Точную сумму подтвердим после согласования заказа.</p>
+  <div class="calculator-cta">
+    <p>Доставка не включена.</p>
+    <a class="button amber-primary" id="calc-order-link" href="#request" aria-haspopup="dialog"><span id="calc-order-caption">Перенести в заявку</span> <span aria-hidden="true">→</span></a>
+  </div>
+</div>
+<div class="price-tool-links" aria-label="Инструменты расчёта">
+  <a class="button button-outline" href="#cdek-delivery" data-legal-dialog="cdek-dialog" aria-haspopup="dialog">Рассчитать доставку СДЭК →</a>
+  <a class="button button-outline" href="#pricing-details" data-legal-dialog="pricing-dialog" aria-haspopup="dialog">Из чего складывается цена?</a>
+</div>
+</div>
 </dialog>
 <dialog id="pricing-dialog" class="legal-dialog tool-dialog" aria-labelledby="pricing-title">
   <div class="legal-dialog-head"><span class="eyebrow">РАСЧЁТ / СТОИМОСТЬ</span><button class="legal-close" type="button" aria-label="Закрыть">×</button></div>
