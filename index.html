@@ -64,7 +64,7 @@
 }
 </script>
 
-<link rel="stylesheet" href="style.css?v=home-estimate-1"><script src="app.js?v=portfolio-v5" defer></script>
+<link rel="stylesheet" href="style.css?v=home-estimate-1"><script src="app.js?v=order-draft-1" defer></script>
 <script src="questions.js" defer></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -76,7 +76,7 @@
 <script src="legal.js?v=2" defer></script>
 <meta property="og:locale" content="ru_RU">
 <link rel="stylesheet" href="studio-tools.css?v=hero-copy-1">
-<script src="studio-home.js?v=amber-1" defer></script>
+<script src="studio-home.js?v=order-draft-1" defer></script>
 <link rel="stylesheet" href="amber-studio.css?v=home-estimate-1">
 <link rel="stylesheet" href="lamp-style-cards.css">
 <style>
@@ -84,6 +84,7 @@
 #works-editor form[hidden] { display: none; }
 #works-editor .request-actions { justify-content: space-between; }
 #works-editor label { font-size: 14px; }
+#cad-draft-discard[hidden] { display:none !important; }
 #works-editor :is(input,textarea,select) { margin: 4px 0 10px; min-width: 0; }
 </style>
 </head>
@@ -459,7 +460,7 @@
   <p id="order-stl-name" class="form-note"></p>
   <button id="order-stl-download" class="button button-outline" type="button">Скачать STL</button>
   <button id="order-stl-remove" class="button button-outline" type="button">Убрать файл</button>
-</div><details class="prepay-box"><summary>Оплата согласованного заказа через ЮKassa</summary><p>Выберите формат оплаты. Для точной сметы сумма подставится автоматически; согласованную стоимость можно указать вручную.</p><div class="payment-mode-options" role="radiogroup" aria-label="Формат оплаты"><label class="payment-mode-option"><input type="radio" name="payment-mode-main" value="50" checked><span><strong>Предоплата 50%</strong><small>Для запуска заказа в печать</small></span></label><label class="payment-mode-option"><input type="radio" name="payment-mode-main" value="100"><span><strong>Полная оплата 100%</strong><small>Оплатить весь заказ сразу</small></span></label></div><div class="form-row"><div><label for="payment-amount">Полная стоимость заказа, ₽</label><input id="payment-amount" type="number" min="1" max="300000" step="1" inputmode="numeric" placeholder="Введите согласованную сумму" aria-describedby="payment-base-hint payment-mode-summary"></div><div><label for="payment-email">E-mail для чека</label><input id="payment-email" class="ym-disable-keys" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" aria-describedby="payment-status"></div></div><p id="payment-base-hint" class="payment-base-hint">Укажите согласованную стоимость заказа. Если вы использовали калькулятор, итог появится здесь автоматически.</p><p id="payment-mode-summary" class="payment-mode-summary" aria-live="polite"></p><button id="create-payment" type="button" class="button">Онлайн через ЮKassa (Карта / СБП) <span>↗</span></button><p id="payment-status" class="form-note" role="status" aria-live="polite"></p></details></details><button type="submit" class="button">Отправить заявку <span>→</span></button><a id="model-delivery-link" class="text-link" href="#cdek-delivery" data-legal-dialog="cdek-dialog" hidden>Рассчитать СДЭК по размерам модели →</a><p id="order-status" class="form-note order-status" role="status" aria-live="polite"></p><p class="form-note">Заявка сразу отправится в мастерскую — свяжемся с вами для подтверждения деталей.</p><div id="brief-result" hidden><label for="brief-text">Ваш запрос готов</label><textarea id="brief-text" class="ym-disable-keys" rows="7" readonly></textarea><button id="copy-brief" class="text-link" type="button">Скопировать текст →</button><p id="copy-status" role="status"></p></div></form>
+</div><details class="prepay-box"><summary>Оплата согласованного заказа через ЮKassa</summary><p>Выберите формат оплаты. Для точной сметы сумма подставится автоматически; согласованную стоимость можно указать вручную.</p><div class="payment-mode-options" role="radiogroup" aria-label="Формат оплаты"><label class="payment-mode-option"><input type="radio" name="payment-mode-main" value="50" checked><span><strong>Предоплата 50%</strong><small>Для запуска заказа в печать</small></span></label><label class="payment-mode-option"><input type="radio" name="payment-mode-main" value="100"><span><strong>Полная оплата 100%</strong><small>Оплатить весь заказ сразу</small></span></label></div><div class="form-row"><div><label for="payment-amount">Полная стоимость заказа, ₽</label><input id="payment-amount" type="number" min="1" max="300000" step="1" inputmode="numeric" placeholder="Введите согласованную сумму" aria-describedby="payment-base-hint payment-mode-summary"></div><div><label for="payment-email">E-mail для чека</label><input id="payment-email" class="ym-disable-keys" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" aria-describedby="payment-status"></div></div><p id="payment-base-hint" class="payment-base-hint">Укажите согласованную стоимость заказа. Если вы использовали калькулятор, итог появится здесь автоматически.</p><p id="payment-mode-summary" class="payment-mode-summary" aria-live="polite"></p><button id="create-payment" type="button" class="button">Онлайн через ЮKassa (Карта / СБП) <span>↗</span></button><p id="payment-status" class="form-note" role="status" aria-live="polite"></p></details></details><button type="submit" class="button">Отправить заявку <span>→</span></button><a id="model-delivery-link" class="text-link" href="#cdek-delivery" data-legal-dialog="cdek-dialog" hidden>Рассчитать СДЭК по размерам модели →</a><p id="order-status" class="form-note order-status" role="status" aria-live="polite"></p><button id="cad-draft-discard" class="button button-outline" type="button" hidden>Удалить черновик модели</button><p class="form-note">Заявка сразу отправится в мастерскую — свяжемся с вами для подтверждения деталей.</p><div id="brief-result" hidden><label for="brief-text">Ваш запрос готов</label><textarea id="brief-text" class="ym-disable-keys" rows="7" readonly></textarea><button id="copy-brief" class="text-link" type="button">Скопировать текст →</button><p id="copy-status" role="status"></p></div></form>
 </dialog>
 <dialog id="question-dialog" class="legal-dialog tool-dialog request-modal" aria-labelledby="question-dialog-title">
   <div class="legal-dialog-head"><span class="eyebrow">ОБРАТНАЯ СВЯЗЬ</span><button class="legal-close" type="button" aria-label="Закрыть окно">✕</button></div>

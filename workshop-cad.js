@@ -1,5 +1,5 @@
 import {minAssembledLampHeight,lampMinDimensions,constrainLampDimensions,assembledLampHeight as lampHeight,growShortLamp} from './lamp-min-height.js?v=1';
-import {createLampShowroom} from './lamp-showroom.js?v=3';
+import {createLampShowroom} from './lamp-showroom.js?v=4';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
 import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=height-200-3';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js?v=all-plates-1';
-import {sendCADOrder} from './cad-order.js';
+import {sendCADOrder} from './cad-order.js?v=order-draft-1';
 import {parseSVG} from './chevron-emblems.js';
 import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=height150-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';

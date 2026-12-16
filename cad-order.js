@@ -19,11 +19,34 @@ async function transaction(mode,action) {
   } finally { db.close(); }
 }
 
+const DRAFT_KEY='dexel-cad-order';
+const DRAFT_TTL=24*60*60*1000;
+
+export function currentCADOrder() {
+  try {return JSON.parse(sessionStorage.getItem(DRAFT_KEY));}
+  catch {return null;}
+}
+
+export async function discardCADOrder(id) {
+  // Clear the session pointer synchronously, but never clear a newer draft.
+  if (currentCADOrder()?.id===id) sessionStorage.removeItem(DRAFT_KEY);
+  await transaction('readwrite',store=>store.delete(id));
+}
+
+export async function readCADOrder(id) {
+  return transaction('readonly',store=>store.get(id));
+}
+
 export async function sendCADOrder(description,material,file,quantity,contact,orderType) {
-  const id = crypto.randomUUID();
+  const now=Date.now();
+  const id = 'draft-'+now+'-'+crypto.randomUUID();
+  const previous=currentCADOrder();
+  // Remove expired files even when their tab was closed before submission.
+  await transaction('readwrite',store=>store.delete(IDBKeyRange.bound('draft-','draft-'+(now-DRAFT_TTL)+'-')));
   await transaction('readwrite',store=>store.put(file,id));
   try {
-    sessionStorage.setItem('dexel-cad-order',JSON.stringify({id,description,material,quantity,contact,orderType}));
+    sessionStorage.setItem(DRAFT_KEY,JSON.stringify({id,description,material,quantity,contact,orderType,expiresAt:now+DRAFT_TTL}));
+    if(previous?.id) void discardCADOrder(previous.id).catch(()=>{});
     location.href='./?from=cad#request';
   } catch (error) {
     await transaction('readwrite',store=>store.delete(id));

@@ -49,34 +49,63 @@
 
   if (new URL(location.href).searchParams.get('from') === 'cad') {
     (async () => {
-      const storageKey = 'dexel-cad-order';
-      const order = JSON.parse(sessionStorage.getItem(storageKey));
-      if (!order?.id) return;
-      const {takeCADOrder} = await import('./cad-order.js?v=sign-1');
-      const file = await takeCADOrder(order.id);
-      if (file) {
-        const prepared = {file,summary:order.description,orderType:order.orderType};
-        const brief = document.getElementById('brief-form');
-        brief.dispatchEvent(new CustomEvent('voxel:prepare-stl',{detail:prepared}));
-        if ([1,2,4,5,6,10].includes(order.quantity)) {
-          const quantity=document.getElementById('qty');
-          quantity.value=order.quantity;
-          quantity.dispatchEvent(new Event('input',{bubbles:true}));
-        }
-        if (['PETG','PLA','ABS'].includes(order.material)) document.getElementById('order-material').value=order.material;
-        if (typeof order.contact==='string'&&order.contact.trim()) {
-          const field=document.getElementById('contact');
-          if (!field.value.trim()) field.value=order.contact.slice(0,field.maxLength);
-        }
-        if (prepared.error) document.getElementById('order-status').textContent=prepared.error;
-        goToOrder();
+      const {currentCADOrder,readCADOrder,discardCADOrder} = await import('./cad-order.js?v=order-draft-1');
+      const order=currentCADOrder();
+      const brief=document.getElementById('brief-form');
+      const status=document.getElementById('order-status');
+      const discardButton=document.getElementById('cad-draft-discard');
+      const cleanURL=()=>{
+        const destination=new URL(location.href);
+        if(destination.searchParams.get('from')!=='cad')return;
+        destination.searchParams.delete('from');
+        history.replaceState(history.state,'',destination);
+      };
+      if(!order?.id){cleanURL();return;}
+      if(order.expiresAt&&order.expiresAt<=Date.now()){
+        void discardCADOrder(order.id).catch(()=>{});
+        cleanURL();status.textContent='Срок хранения черновика истёк. Создайте заявку из генератора ещё раз.';
+        goToOrder();return;
       }
-      sessionStorage.removeItem(storageKey);
-      const destination = new URL(location.href);
-      destination.searchParams.delete('from');
-      history.replaceState(history.state,'',destination);
+      const file=await readCADOrder(order.id);
+      if(!file){
+        void discardCADOrder(order.id).catch(()=>{});
+        cleanURL();status.textContent='Черновик недоступен. Создайте заявку из генератора ещё раз.';
+        goToOrder();return;
+      }
+      const prepared={file,summary:order.description,orderType:order.orderType,cadOrderId:order.id};
+      brief.dispatchEvent(new CustomEvent('voxel:prepare-stl',{detail:prepared}));
+      if ([1,2,4,5,6,10].includes(order.quantity)) {
+        const quantity=document.getElementById('qty');
+        quantity.value=order.quantity;
+        quantity.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      if (['PETG','PLA','ABS'].includes(order.material)) document.getElementById('order-material').value=order.material;
+      if (typeof order.contact==='string'&&order.contact.trim()) {
+        const field=document.getElementById('contact');
+        if (!field.value.trim()) field.value=order.contact.slice(0,field.maxLength);
+      }
+      const discard=()=>{
+        if(currentCADOrder()?.id!==order.id)return;
+        void discardCADOrder(order.id).catch(()=>{});
+        cleanURL();discardButton.hidden=true;
+      };
+      brief.addEventListener('voxel:discard-cad-draft',discard,{once:true});
+      brief.addEventListener('voxel:order-accepted',discard,{once:true});
+      discardButton.hidden=!!prepared.attached;
+      discardButton.addEventListener('click',()=>{
+        if(document.querySelector('#brief-form button[type=submit]').disabled)return;
+        const details=document.getElementById('details');
+        if(details.value===prepared.summary||details.value.startsWith(prepared.summary+'\n\n')){
+          details.value=details.value.slice(prepared.summary.length).trim();
+        }
+        status.textContent='';
+        discard();
+      });
+      if (prepared.error) status.textContent=prepared.error;
+      goToOrder();
     })().catch(()=>{
       document.getElementById('order-status').textContent='Не удалось прикрепить макет. Вернитесь в генератор и скачайте STL.';
+      goToOrder();
     });
   }
 

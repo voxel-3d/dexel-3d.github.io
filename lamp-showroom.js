@@ -98,11 +98,18 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     .lamp-showroom-active .suite-preview{display:flex;flex-direction:column;width:100%;min-width:0}
     .lamp-showroom-active .suite-scene{height:clamp(255px,calc(100dvh - 158px),1080px);flex:none;touch-action:none}
     .lamp-showroom-active .suite-scene canvas{touch-action:none}
-    .suite-camera.is-showroom>:not(.lamp-showroom-exit){display:none!important}
-    .lamp-showroom-list{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;min-width:0;padding:.5rem .75rem .6rem;background:#18191b;border-top:1px solid #44362c}
+    .suite-camera.is-showroom{justify-content:flex-start;flex-wrap:wrap;gap:.45rem .7rem}
+    .suite-camera.is-showroom>:not(.lamp-showroom-exit):not(.lamp-showroom-list){display:none!important}
+    .lamp-showroom-list{display:flex;flex:1 1 32rem;gap:.45rem;align-items:center;flex-wrap:wrap;min-width:0}
     .lamp-showroom-list[hidden],.lamp-showroom-exit[hidden],.lamp-showroom-enter[hidden]{display:none!important}
     .lamp-showroom-list select{max-width:100%;min-width:0;color:#ffebda;background:#2c231e;padding:.42rem;border:1px solid #aa8565;border-radius:.35rem}
-    .lamp-showroom-list output{flex-basis:100%;font-size:.83rem;color:#ffe1b8;max-width:100%;overflow-wrap:anywhere}
+    .lamp-showroom-list button{white-space:normal;max-width:100%}
+    .lamp-showroom-list output{flex:1 1 14rem;font-size:.83rem;color:#ffe1b8;min-width:0;max-width:100%;overflow-wrap:anywhere}
+    @media(max-width:600px){
+      .lamp-showroom-list{flex-basis:100%}
+      .lamp-showroom-list select{flex:1 1 10rem}
+      .lamp-showroom-list output{flex-basis:100%}
+    }
     .lamp-showroom-fade{position:absolute;inset:0;z-index:35;pointer-events:none;background:#130f0e;opacity:0;transition:opacity .2s ease}
     @media(max-width:600px){.lamp-showroom-active .suite-scene{height:clamp(255px,calc(100dvh - 203px),640px)}}
     @media(prefers-reduced-motion:reduce){.lamp-showroom-fade{transition:none}}
@@ -115,7 +122,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   const shade=document.createElement('div');shade.className='lamp-showroom-fade';shade.setAttribute('aria-hidden','true');
   if(getComputedStyle(viewport).position==='static')viewport.style.position='relative';
   viewport.append(shade);
-  const hud=document.createElement('div');hud.className='lamp-showroom-list';hud.hidden=true;
+  const hud=document.createElement('div');hud.className='lamp-showroom-list';hud.hidden=true;hud.setAttribute('role','group');hud.setAttribute('aria-label','Управление стеллажом');
   const list=document.createElement('select');list.setAttribute('aria-label','Выбрать лампу');list.append(new Option('Общий вид стеллажа',''));
   const open=button('Настроить размеры и вырезы',()=>{
     if(!chosen?.ready)return;
@@ -123,7 +130,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   });open.disabled=true;
   const overview=button('К стеллажу',()=>choose(null));
   const status=document.createElement('output');status.setAttribute('aria-live','polite');
-  hud.append(list,overview,open,status);viewport.after(hud);
+  hud.append(list,overview,open,status);toolbar.append(hud);
   const slots=new Map(),hitList=[];
   for(const [i,[key,label]] of styles.entries()){
     const x=(i%4-1.5)*220,z=firstShelf+Math.floor(i/4)*shelfGap;

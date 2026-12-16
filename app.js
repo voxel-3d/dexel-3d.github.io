@@ -159,6 +159,7 @@ let attachedModel=null;
 let modelSummary='';
 let calculatorSummary='';
 let uploadedModel=null;
+const discardCADHandoff=()=>briefForm.dispatchEvent(new Event('voxel:discard-cad-draft'));
 
 function appendOrderDetails(line, previousLine){
   const field=document.getElementById('details');
@@ -215,6 +216,7 @@ briefForm.addEventListener('voxel:prepare-stl',event=>{
     return;
   }
 
+  if(!prepared.cadOrderId) discardCADHandoff();
   removeOrderModel();
   details.value=next;
   if(typeof prepared.colorName==='string'&&prepared.colorName.trim()){
@@ -273,18 +275,23 @@ document.getElementById('project-brief-file')?.addEventListener('change',async e
 projectModelInput?.addEventListener('change',()=>{
   const file=projectModelInput.files[0];
   if(!file)return;
-  removeOrderModel();
   if(!/\.stl$/i.test(file.name)||!file.size||file.size>ORDER_MODEL_LIMIT){
     orderStatus.textContent='Выберите непустой STL размером до 15 МБ.';
     return;
   }
+  discardCADHandoff();
+  removeOrderModel();
   attachedModel=file;
   orderModelName.textContent=file.name+' · файл загрузится при отправке заявки';
   orderModelPanel.hidden=false;
   orderStatus.textContent='';
 });
 
-document.getElementById('order-stl-remove').addEventListener('click',removeOrderModel);
+document.getElementById('order-stl-remove').addEventListener('click',()=>{
+  if(orderSubmitButton.disabled)return;
+  discardCADHandoff();
+  removeOrderModel();
+});
 document.getElementById('order-stl-download').addEventListener('click',()=>{
   if(!attachedModel)return;
   const url=URL.createObjectURL(attachedModel);
@@ -419,6 +426,7 @@ briefForm.addEventListener('submit',async event=>{
     void import('./order-storage.js?v=1')
       .then(({saveWebsiteOrder})=>saveWebsiteOrder(orderRecord))
       .catch(error=>console.error('Не удалось подключить запись заявки в Supabase.',error?.name));
+    briefForm.dispatchEvent(new Event('voxel:order-accepted'));
     reachMetrikaGoal('order_submit');
     orderStatus.textContent='Заявка отправлена! Мы получили её на почту и скоро свяжемся с вами.';
     orderStatus.className='form-note order-status is-success';
