@@ -15,7 +15,7 @@ export function createLampGizmo({scene,viewport,canvas,camera,controls,group,get
     const mesh=new THREE.Mesh(new THREE.SphereGeometry(3,14,10),material);
     mesh.renderOrder=30;mesh.userData={axis,sign};handles.add(mesh);
   }
-  let drag=null;
+  let drag=null, previewFrame=0;
   function active(){return ['assembly','exploded'].includes(getView())&&enabled();}
   function parameter(node,axis){
     if(node==='roof')return axis==='z'?'roofRise':'roofOverhang';
@@ -41,7 +41,7 @@ export function createLampGizmo({scene,viewport,canvas,camera,controls,group,get
       mesh.scale.setScalar(Math.max(.75,camera.position.distanceTo(center)/520));
     }
     handles.updateMatrixWorld(true);
-    if(drag)refreshBadge(drag.input.valueAsNumber);
+    if(drag)refreshBadge(drag.value);
     draw();
   }
   function project(e){
@@ -63,10 +63,20 @@ export function createLampGizmo({scene,viewport,canvas,camera,controls,group,get
     const normal=camera.getWorldDirection(new THREE.Vector3());
     plane.setFromNormalAndCoplanarPoint(normal,mesh.position);
     if(!rays.ray.intersectPlane(plane,hit)||1-normal[axis]**2<.12)return;
-    drag={id:e.pointerId,axis,sign,key,input,start:input.valueAsNumber,from:hit[axis],factor:1-normal[axis]**2,wasEnabled:controls.enabled};
+    const node=getNode(),start=input.valueAsNumber;
+    const buttons=[...document.querySelectorAll('#workshop-stl,#workshop-3mf,#workshop-all-plates,#workshop-order')];
+    if(buttons.some(b=>b.disabled))return;
+    const meshes=group.children.filter(part=>part.isMesh&&part.visible&&part.userData.partKey&&
+      (node==='all'||part.userData.partKey===node)).map(part=>({
+        part,position:part.position.clone(),scale:part.scale.clone()
+      }));
+    drag={id:e.pointerId,axis,sign,key,input,start,value:start,original:input.value,
+      from:hit[axis],factor:1-normal[axis]**2,wasEnabled:controls.enabled,
+      meshes,buttons,mid:box.getCenter(new THREE.Vector3()),extent:box.getSize(new THREE.Vector3()),floor:box.min.z};
     controls.enabled=false;
+    buttons.forEach(b=>b.disabled=true);
     canvas.setPointerCapture(e.pointerId);
-    badge.hidden=false;refreshBadge(drag.start);consume(e);
+    badge.hidden=false;refreshBadge(start);consume(e);
   },true);
   function refreshBadge(value){
     const {input,start,key}=drag;
@@ -81,6 +91,23 @@ export function createLampGizmo({scene,viewport,canvas,camera,controls,group,get
     badge.textContent=label+': '+value.toFixed(1)+' мм ('+(delta>=0?'+':'')+delta.toFixed(1)+')'+
       (oversize?' · Проверьте раскладку: габарит больше рабочей зоны.':'');
   }
+  function preview(d){
+    const axes=d.axis==='z'?['z']:['x','y'];
+    for(const {part,position,scale} of d.meshes){
+      if(part.parent!==group)continue;
+      for(const axis of axes){
+        const anchor=axis==='z'?d.floor:d.mid[axis];
+        const span=Math.max(.1,d.extent[axis]);
+        const delta=d.value-d.start;
+        const ratio=Math.max(.05,d.key==='bottom'
+          ? 1+delta/Math.max(.1,d.start)
+          : 1+delta*(d.key==='roofOverhang'?2:1)/span);
+        part.position[axis]=anchor+(position[axis]-anchor)*ratio;
+        part.scale[axis]=scale[axis]*ratio;
+      }
+    }
+    sync();
+  }
   canvas.addEventListener('pointermove',e=>{
     if(!drag){canvas.style.cursor=pick(e)?'grab':'';return;}
     if(e.pointerId!==drag.id)return;
@@ -88,25 +115,42 @@ export function createLampGizmo({scene,viewport,canvas,camera,controls,group,get
     if(rays.ray.intersectPlane(plane,hit)){
       const {input,start,axis,sign,key,from,factor}=drag;
       const delta=sign*(hit[axis]-from)/factor*(key==='roofOverhang'||axis==='z'?1:2);
-      const step=e.shiftKey?.1:.5;
       const min=input.min===''?-Infinity:Number(input.min),max=input.max===''?Infinity:Number(input.max);
-      const value=Math.max(min,Math.min(max,Math.round((start+delta)/step)*step));
-      if(input.valueAsNumber!==value){
-        input.dataset.gizmoPrecision='true';
+      const value=Math.max(min,Math.min(max,Math.round((start+delta)*10)/10));
+      if(drag.value!==value){
+        drag.value=value;
         input.value=value.toFixed(1);
-        input.dispatchEvent(new Event('input',{bubbles:true}));
+        if(!previewFrame)previewFrame=requestAnimationFrame(()=>{
+          previewFrame=0;
+          if(drag)preview(drag);
+        });
       }
-      refreshBadge(value);
     }
     canvas.style.cursor=drag.axis==='z'?'ns-resize':'ew-resize';
     consume(e);
   },true);
   function end(e){
     if(drag?.id!==e.pointerId)return;
-    controls.enabled=drag.wasEnabled;
+    const finished=drag;
+    const commit=e.type==='pointerup'&&finished.value!==finished.start;
+    if(previewFrame)cancelAnimationFrame(previewFrame);
+    previewFrame=0;
+    if(commit)preview(finished);
+    else for(const {part,position,scale} of finished.meshes){
+      part.position.copy(position);part.scale.copy(scale);
+    }
+    controls.enabled=finished.wasEnabled;
     drag=null;badge.hidden=true;canvas.style.cursor='';
     if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
     if(e.type!=='lostpointercapture')consume(e);
+    finished.buttons.forEach(b=>b.disabled=false);
+    if(commit){
+      finished.input.dataset.gizmoPrecision='true';
+      // Commit once. Until the CAD result arrives the old meshes are preview-only.
+      finished.input.dispatchEvent(new Event('input',{bubbles:true}));
+    }else{
+      finished.input.value=finished.original;
+    }
     sync();
   }
   canvas.addEventListener('pointerup',end,true);
