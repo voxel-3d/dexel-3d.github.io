@@ -778,7 +778,8 @@ function renderModel(){
       ledDiffuser(mesh.material,model.params.wall,photo?model.params.architecture:null);
       if(photo&&power>0)mesh.material.color.multiplyScalar(.30);
       mesh.material.roughness=.65;
-      mesh.material.opacity=.87;
+      mesh.material.opacity=photo?.995:.87;
+      if(photo&&['origami','tsuki'].includes(model.params.architecture))mesh.material.emissiveIntensity*=1.55;
     }
     mesh.name=part.name??'';
     if(lampInspector){mesh.userData.partKey=lampMeshNode(part);mesh.userData.partLabel=mesh.name;}
