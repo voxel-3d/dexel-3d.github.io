@@ -12,7 +12,7 @@ import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
 import {lampExamples,lampFromPrompt,lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=coil1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=coil1';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=coil2';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=coil1';

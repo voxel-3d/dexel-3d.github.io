@@ -1,8 +1,9 @@
-import {tieredPagoda} from './lamp-tiered.js?v=coil1';
+import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
+import {tieredPagoda} from './lamp-tiered.js?v=coil2';
 import {lineRoute,straightTrack} from './lamp-routing.js';
 import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js';
-import {basicPagoda} from './lamp-basic-pagoda.js';
-import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset} from './lamp-architecture.js';
+import {basicPagoda} from './lamp-basic-pagoda.js?v=coil2';
+import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset} from './lamp-architecture.js?v=coil2';
 import {single,tau} from './workshop-solid.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -167,7 +168,12 @@ export function lamp(m,p,art,wasm){
   const ratio=p.profile==='polygon'?Math.cos(Math.PI/p.sides):1;
   const bottom=Math.max(p.bottom,p.socket==='strip'?54:p.mount+60,(p.mount+2*(p.wall+6))/ratio);
   const params={...p,bottom,floor:0,flatCollar:6,roundDock:true};
+  const spindle=p.architecture==='pagoda'&&p.socket==='strip';
   const rings=vesselRings({...params,floor:.25});
+  if(spindle){
+    // Leave clearance for the strip even with a narrow custom waist.
+    for(const ring of rings.radii)for(let i=0;i<ring.length;i++)ring[i]=Math.max(ring[i],p.wall+16.5);
+  }
   const shadeRings=p.architecture==='bio'?{
     ...rings,radii:rings.radii.map((ring,i)=>ring.map(value=>value+petalOffset(p,rings.heights[i])))
   }:rings;
@@ -192,9 +198,9 @@ export function lamp(m,p,art,wasm){
     m.slice(outerGuide,collar+.05,floor-.05),m.slice(insideGuide,collar+.05,floor-.05)]);
 
   const through=['e27','e14'].includes(p.socket);
-  const trackY=Math.max(inner-13,p.socket==='strip'?0:socketRadius+9);
+  const trackY=spindle?cableY:Math.max(inner-13,p.socket==='strip'?0:socketRadius+9);
   const length=2*Math.sqrt((inner-3.5)**2-(trackY+5.25)**2);
-  const track=straightTrack(m,length,trackY,floor);
+  const track=spindle?null:straightTrack(m,length,trackY,floor);
   const recess=p.socket==='strip'?track:
     m.combine([track,m.cylinder(socketRadius+.25,floor+collar+.5,through?-.2:floor-.95)]);
 
@@ -219,10 +225,11 @@ export function lamp(m,p,art,wasm){
   const notch=m.profile([[-2,-.14],[2,-.14],[2,3],[0,5],[-2,3]],run);
   const outlet=p.wire?m.move(m.rotate(notch,[0,0,90]),[0,trackY+run/2,0]):null;
   const cablePort=p.wire?m.move(m.cylinder(2.25,floor+.15,-.1),[0,trackY,0]):null;
-  const base=m.clipped(deck,[recess,...(cablePort?[cablePort]:[]),...slots,...(outlet&&!p.feet?[outlet]:[])]);
+  const base=m.clipped(spindle?spindleSeat(m,deck,floor):deck,[...(recess?[recess]:[]),...(cablePort?[cablePort]:[]),...slots,...(outlet&&!p.feet?[outlet]:[])]);
   const lifted=m.move(m.rotate(shade,[0,0,21]),[0,0,floor]);
   const result=lampArchitecture(m,wasm,p,clearance,shade,lifted,base,floor);
   const lift=p.feet?6:0;
+  if(spindle)return withSpindle(m,p,result,lift+floor,lift+floor+p.height-5,[0,rear,lift?lift/2:1.5]);
   const led=lineRoute(length,trackY,lift+floor-1.2,p.wire?[0,rear,lift?lift/2:1.5]:null,'внутри основания вдоль хорды');
   if(p.wire)led.cable=[[0,trackY,lift+floor-1.2],[0,trackY,lift?lift/2:1.5],led.exit];
   return {...result,led};

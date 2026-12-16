@@ -291,7 +291,7 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const customNote=(p.manualWall?'Ручной рисунок печатайте вместе с матовой панелью, гладкой стороной вниз. ':'')+
     (p.customRoof?'Ярусы разложены отдельно. Шаг увеличивается автоматически при крутом скате, повороте или сдвиге. Соберите ярусы снизу вверх и склейте по плоским торцам. ':'')+
     (p.accessories?.some(item=>item.enabled)?'Обвес печатается отдельно. Примерьте детали в выбранных точках и приклейте плоскими площадками. ':'');
-  return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной. Для LED-ленты используйте площадку у основания или периметр корпуса.'};
+  return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+'Рассеиватель на байонете. Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'+(p.architecture==='pagoda'?'':' Для LED-ленты используйте площадку у основания или периметр корпуса.')};
 }
 export function lampFootprint(m,p,apothem){
   return p.plinth==='round'?m.disk(apothem/Math.cos(Math.PI/p.sides)):polygon(m,apothem,p.sides);

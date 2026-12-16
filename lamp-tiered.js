@@ -1,22 +1,6 @@
 import {rect,single} from './workshop-solid.js';
 import {grilleSection} from './lamp-grilles.js';
-
-// Distance along the developed cylinder fixes both the winding angle
-// and the spacing. Choose a ready-made length in 50 mm increments.
-function winding(radius,start,end,exit,port){
-  const rise=end-start,circumference=2*Math.PI*radius;
-  const length=50*Math.floor(Math.hypot(rise,rise*circumference/11.5)/50);
-  const turns=Math.sqrt(length**2-rise**2)/circumference;
-  const pitch=rise/turns,count=Math.ceil(turns*96);
-  const points=Array.from({length:count+1},(_,i)=>{
-    const a=2*Math.PI*turns*i/count;
-    return [-radius*Math.sin(a),radius*Math.cos(a),start+rise*i/count];
-  });
-  const cable=exit?[points[0],[0,port,start-2],[0,port,exit[2]],exit]:null;
-  return {points,cable,exit,helix:{radius,pitch,turns,length},
-    location:'Лента 8–10 мм, длина '+length+' мм. Намотайте с тыльной стороны вверх диодами наружу, без резки и пайки. '+
-      'Число витков — '+turns.toFixed(2)+', шаг '+pitch.toFixed(1)+' мм, радиус стойки 13 мм'};
-}
+import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
 
 // Window and roof panels are built face down in XY. Only the assembly transforms tilt
 // the four identical roof leaves; the print meshes retain a flat underside.
@@ -48,14 +32,12 @@ export function tieredPagoda(m,p){
     add(m.slice(p.wire&&i===2&&!p.feet?m.subtract(side,outlet):side,skin),'Опора цоколя '+(i+1),
       face(i,radius-skin,0),-12,i,14);
   }
-  const spindle=13,bore=spindle-skin,port=17.5,base=foot+skin;
-  const tube=(r,h)=>m.subtract(m.cylinder(r,h),m.cylinder(r-skin,h+2,-1));
+  const base=foot+skin;
   const slots=[-1,1].map(s=>m.slice(m.round(3,w*.52,1,s*Math.max(16,w*.31),0),2,-.2));
-  if(p.wire)slots.push(m.move(m.cylinder(2.25,2,-.2),[0,port,0]));
+  if(p.wire)slots.push(m.move(m.cylinder(2.25,2,-.2),[0,cableY,0]));
   const deck=m.clipped(m.slice(square(radius+1),skin),slots);
   const lip=m.slice(ring(radius-.6,1.2),1.25,skin-.05);
-  const socket=m.move(tube(bore-.2,4.1),[0,0,skin-.1]);
-  add(m.combine([deck,lip,socket]),'Основание · посадка стойки LED',raise(foot),0);
+  add(spindleSeat(m,m.combine([deck,lip]),skin),'Основание · посадка стойки LED',raise(foot),0);
 
   let z=base,lightArea=0,top;
   // Leave room to slide the tiers over an already wrapped spindle.
@@ -144,16 +126,6 @@ export function tieredPagoda(m,p){
       label+'верхний пояс',raise(z),lift+28);
     z+=skin;
   }
-  // Print upright. Tall custom bodies use a flush butt joint with
-  // an internal locating sleeve, keeping the winding surface continuous.
-  const count=Math.ceil((top-base)/230),span=(top-base)/count;
-  for(let i=0;i<count;i++){
-    const at=base+i*span;
-    add(tube(spindle,span),'Стойка LED · '+(i+1),raise(at),5+24*i);
-    if(i)add(tube(bore-.2,16),'Муфта LED · '+i,raise(at-8),17+24*(i-1));
-  }
-  const exit=p.wire?[0,radius,p.feet?foot*.46:foot-2.25]:null;
-  const led=winding(spindle+.6,base+6,top-6,exit,port);
   const lift=n*48;
   for(let i=0;i<4;i++){
     const r=w*[.112,.089,.08,.07][i],height=w*(i?.032:.063);
@@ -172,5 +144,7 @@ export function tieredPagoda(m,p){
     m.loft(square(neck),w*.156,[.54,.54],w*.014)]);
   add(finial,'Шпиль · конус',raise(z),lift+34);
   add(m.loft(square(w*.034),w*.046,[.08,.08]),'Шпиль · пик',raise(z+w*.17),lift+40);
-  return {groups,view,exploded,lightArea,led,note:'Склейте боковины цоколя. '+(p.wire?'Выведите провод через задний вырез. ':'')+(count>1?'Склейте секции стойки на внутренней муфте. ':'')+'Вклейте стойку на кольцо основания и намотайте ленту до установки ярусов. Окна вклейте за переплётом. Скаты печатайте рёбрами вверх, склейте по диагональным кромкам и посадите на наклонные пояса. Собирайте снизу вверх.'};
+  const note='Склейте боковины цоколя. Окна вклейте за переплётом. Скаты печатайте рёбрами вверх, склейте по диагональным кромкам и посадите на наклонные пояса. Собирайте снизу вверх.';
+  return withSpindle(m,p,{groups,view,exploded,lightArea,note},base,top,
+    [0,radius,p.feet?foot*.46:foot-2.25]);
 }

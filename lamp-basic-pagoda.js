@@ -1,3 +1,4 @@
+import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
 import {lineRoute,trackWidth} from './lamp-routing.js';
 import {rect,single} from './workshop-solid.js';
 import {basicRoof} from './lamp-basic-roof.js';
@@ -35,9 +36,9 @@ function baseParts(m,p,k,d,add){
   const deck=m.slice(shoulder,3);
   const recess=m.cylinder(p.mount*.5+.3,3.2,-.1);
   const radius=Math.max(6,49.5*k-13);
-  const ledTrack=m.section(rect(2*radius,trackWidth,0,radius));
-  const ledSeat=m.slice(ledTrack,1.1,2);
-  const wireCuts=p.wire?[m.move(m.cylinder(2.25,3.2,-.1),[-radius-3,radius,0])]:[];
+  const strip=p.socket==='strip';
+  const port=strip?[0,cableY,0]:[-radius-3,radius,0];
+  const wireCuts=p.wire?[m.move(m.cylinder(2.25,3.2,-.1),port)]:[];
   for(let side=0;side<4;side++){
     for(const i of [-1,1]){
       const oval=m.round(25*k,2.4,.8,i*17*k,51*k);
@@ -46,7 +47,9 @@ function baseParts(m,p,k,d,add){
     const socket=chamfer(m,7.5*k+.26,.85*k,50*k,50*k);
     wireCuts.push(m.rotate(m.slice(socket,1,2.1),[0,0,90*side]));
   }
-  add(single(m.clipped(deck,[ledSeat,...(p.socket==='strip'?[]:[recess]),...wireCuts]),'Основание · посадочная плита',p.body),
+  if(!strip)wireCuts.push(recess,m.slice(m.section(rect(2*radius,trackWidth,0,radius)),1.1,2));
+  const plate=m.clipped(deck,wireCuts);
+  add(single(strip?spindleSeat(m,plate,3):plate,'Основание · посадочная плита',p.body),
     [0,0,d+18],[0,0,7]);
   for(let i=0;i<4;i++){
     const a=90*i;
@@ -101,7 +104,8 @@ function walls(m,p,k,base,add){
     const shoe=chamfer(m,7.5*k,taper*k);
     const plug=m.move(m.slice(shoe,.82,-.8),[50*k,50*k,0]);
     const ramp=m.move(m.loft(shoe,k,[1/taper,1/taper]),[50*k,50*k,0]);
-    const leg=m.subtract(m.combine([m.slice(post,h-k,k),plug,ramp]),m.slice(grooves,h+1.1,-.9));
+    // Keep the locating plug whole below the panes so the two grooves cannot split the post.
+    const leg=m.subtract(m.combine([m.slice(post,h-k,k),plug,ramp]),m.slice(grooves,h+.1));
     add(single(m.rotate(leg,[0,0,angle]),'Угловая стойка '+(i+1),p.body),[0,0,base],[x*25,y*25,8]);
     const face=s=>onFace(m,s,faceRadius,base,i);
     const proposed=p.manualWall?wallDesign(m,p.manualWall,i,windowWidth/2,h):
@@ -147,9 +151,6 @@ export function basicPagoda(m,p,wasm,customCrown){
     }
   }
   baseParts(m,p,k,foot,add);
-  const radius=Math.max(6,49.5*k-13);
-  const led=lineRoute(2*radius,radius,base-1,p.wire?[0,61*k,foot+1.5]:null,'по прямой без пайки и разрезов');
-  if(p.wire)led.cable=[led.points[0],[-radius-3,radius,base-1],[-radius-3,radius,foot+1.5],led.exit];
   const lightArea=walls(m,p,k,base,add);
   let topHeight,topX=0;
   if(p.customRoof||p.roof!=='pagoda'){
@@ -176,5 +177,11 @@ export function basicPagoda(m,p,wasm,customCrown){
     const {place,explode}=mountAccessory(m,item,p,anchors,parts,surfaces);
     add(parts,place,explode);
   }
-  return {groups,view,exploded,lightArea,led,note:'Печатайте окна и накладки плашмя. Вставьте матовые панели в пазы, закрепите стойки и примеряйте крышу без клея на стыке с корпусом. Соберите секции самой крыши отдельно. LED-ленту уложите на площадку вдоль основания.'};
+  const note='Печатайте окна и накладки плашмя. Вставьте матовые панели в пазы, закрепите стойки и примеряйте крышу без клея на стыке с корпусом. Соберите секции самой крыши отдельно.';
+  const model={groups,view,exploded,lightArea,note};
+  if(p.socket==='strip')return withSpindle(m,p,model,base,cap-2,[0,61*k,foot+1.5],13);
+  const radius=Math.max(6,49.5*k-13);
+  const led=lineRoute(2*radius,radius,base-1,p.wire?[0,61*k,foot+1.5]:null,'по прямой без пайки и разрезов');
+  if(p.wire)led.cable=[led.points[0],[-radius-3,radius,base-1],[-radius-3,radius,foot+1.5],led.exit];
+  return {...model,led};
 }
