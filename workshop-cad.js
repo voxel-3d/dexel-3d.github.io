@@ -1,12 +1,12 @@
-import {minAssembledLampHeight,lampMinDimensions,constrainLampDimensions,assembledLampHeight as lampHeight,growShortLamp} from './lamp-min-height.js?v=1';
-import {createLampShowroom} from './lamp-showroom.js?v=5';
+import {minAssembledLampHeight,lampMinDimensions,constrainLampDimensions,assembledLampHeight as lampHeight,growShortLamp} from './lamp-min-height.js?v=shoji-400-1';
+import {createLampShowroom} from './lamp-showroom.js?v=scale-1';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
 import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=height-200-3';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
-import {setupLampAssembly} from './lamp-assembly.js?v=2';
+import {setupLampAssembly} from './lamp-assembly.js?v=shoji-steps-1';
 import {setupLampCustomEditor} from './lamp-custom-editor.js?v=tailored-2';
 import {grillePreview} from './lamp-grilles.js';
-import {isSilhouette} from './lamp-silhouettes.js?v=shoji-closed-5';
+import {isSilhouette} from './lamp-silhouettes.js?v=shoji-400-1';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -15,14 +15,14 @@ import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js?v=all-plates-1';
 import {sendCADOrder} from './cad-order.js?v=order-draft-1';
 import {parseSVG} from './chevron-emblems.js';
-import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=height150-1';
+import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=lamp-presets-3';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=pagoda-ref-1';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=lamp-shapes-3';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
 import {layout} from './workshop-solid.js?v=lamp-editor-2';
-import {battery,cable,gridfinity,pegboard} from './workshop-storage.js';
+import {battery,cable,gridfinity,pegboard} from './workshop-storage.js?v=pegboard-floor-1';
 import {badgeArtwork,cookie,deskBadge,stand} from './workshop-products.js';
 import {adapter,maze,tube} from './workshop-mechanics.js';
 
@@ -100,7 +100,7 @@ const grid=new THREE.GridHelper(260,26,0x8d7344,platePicker?0x75818c:0x39404a);
 grid.rotation.x=Math.PI/2;
 grid.position.z=-.03;
 scene.add(grid);
-if(id==='lamp'){
+if(id==='lamp'||id==='pegboard'){
   for(const r of [125,130]){
     const corners=[[-r,-r],[r,-r],[r,r],[-r,r]].map(([x,y])=>new THREE.Vector3(x,.01,y));
     grid.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corners),
@@ -298,6 +298,16 @@ function presetsSection(){
   form.append(container);
 }
 if(id==='lamp'){
+  const lampPicker=$('lamp-style-picker');
+  // Only the summary toggles the list. Preserve the user's choice on re-entry
+  // without resetting it on geometry rebuilds or when the style changes.
+  try {
+    lampPicker.open=sessionStorage.getItem('dexel-lamp-style-picker')!=='closed';
+  }catch{}
+  lampPicker.addEventListener('toggle',()=>{
+    try {sessionStorage.setItem('dexel-lamp-style-picker',lampPicker.open?'open':'closed');}
+    catch{}
+  });
   for(const button of lampStyleButtons){
     button.addEventListener('click',()=>{
       applyLampStyle(button.dataset.lampStyle);
@@ -392,7 +402,7 @@ function setView(side){
   if(lampShowroom?.active){requestDraw();return;}
   const view=$('workshop-view')?.value,printing=view==='print',photo=view==='photo';
   const architecture=model?.params.architecture;
-  camera.fov=photo?31:architecture==='pagoda'?17:42;
+  camera.fov=photo?(architecture==='pagodaLantern'?23:31):architecture==='pagoda'?17:42;
   camera.updateProjectionMatrix();
   const fan=id==='lamp'&&model?.params.architecture==='deco';
   let direction=id==='lamp'?[.64,-1.45,.42]:[.86,-1.34,.83];
@@ -419,13 +429,13 @@ function setView(side){
   if(photo) direction=({
     deco:[.81,-1.85,.48],fuji:[.26,-2,.29],shoji:[-.32,-2,.25],
     noren:[.62,-1.75,.64],origami:[-.52,-1.83,.47],bamboo:[.36,-2,.24],
-    tsuki:[.21,-2,.28],pagoda:[.80,-1.8,.23],modular:[.67,-1.79,.25],
+    tsuki:[.21,-2,.28],pagoda:[.80,-1.8,.23],pagodaLantern:[.07,-1,.19],modular:[.67,-1.79,.25],
     gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24],wave:[-.84,-1.95,.36]
   })[architecture]??direction;
   if($('workshop-view')?.value==='led')direction=model?.led?.mountView==='wavePlinth'?[.22,-1.2,1.95]:model?.led?.helix?[.52,1,.43]:fan?[.3,-1,.3]:[.25,1,1.9];
   if(side==='back')direction=[0,-.05,-1];
   if(side==='front')direction=[0,-.05,1];
-  fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,photo?.86:id==='lamp'?.78:.6);
+  fitVisibleMeshes(camera,controls,group,direction,sceneElement.clientWidth,sceneElement.clientHeight,photo?(architecture==='pagodaLantern'?.9:.86):id==='lamp'?.78:.6);
   if(id==='lamp'){
     // Separate the warm reflection and the tabletop on low-precision depth buffers.
     camera.near=model?.params.architecture==='pagoda'?6:2;
@@ -636,7 +646,7 @@ function sampleLightStrip(route,maximum=STRIP_SAMPLES){
   }
   return {length,points};
 }
-const referenceRGB=[[0,0x008dff],[.21,0x008dff],[.40,0xff087a],[.68,0xff087a],[.85,0xff9718],[1,0xffb72c]];
+const referenceRGB=[[0,0x00c5ff],[.27,0x00a8ff],[.40,0xf00092],[.67,0xff0090],[.84,0xff8600],[1,0xffb13b]];
 function stripTint(mode,t){
   if(mode==='pagoda-photo'){
     const i=Math.max(0,referenceRGB.findIndex(([stop])=>stop>=t)-1);
@@ -703,6 +713,8 @@ function configureStrip(route,mode,power,showEmitter){
 // intensity at 60°. The PETG layer uses a soft scattering approximation,
 // anchored by the observed loss of LED dots at 20 mm through a 0.8 mm wall.
 function ledDiffuser(material,wall,photoStyle,enclosed=false){
+  const referenceContrast={value:photoStyle==='pagodaLantern'?.78:1};
+  const referenceZone={value:Number(photoStyle==='pagodaLantern')};
   const photoBounce={value:enclosed?.48:(({origami:.88,tsuki:.78,noren:.48,deco:.32,shoji:.28,wave:.75})[photoStyle]??(photoStyle?.2:0))};
   const wallMm={value:Math.max(.4,Math.min(3,Number(wall)||.8))};
   material.customProgramCacheKey=()=> 'physical-led-diffuser-1';
@@ -710,6 +722,8 @@ function ledDiffuser(material,wall,photoStyle,enclosed=false){
     shader.uniforms.stripGain=stripGain;
     shader.uniforms.stripWallMm=wallMm;
     shader.uniforms.stripPhotoBounce=photoBounce;
+    shader.uniforms.stripContrast=referenceContrast;
+    shader.uniforms.stripZone=referenceZone;
     shader.uniforms.stripPositions=stripPositions;
     shader.uniforms.stripDirections=stripDirections;
     shader.uniforms.stripWeights=stripWeights;
@@ -718,7 +732,7 @@ function ledDiffuser(material,wall,photoStyle,enclosed=false){
       '#include <project_vertex>',
       '#include <project_vertex>\n vStripPoint=(modelMatrix*vec4(transformed,1.0)).xyz;'
     );
-    shader.fragmentShader='varying vec3 vStripPoint;\n uniform float stripGain,stripWallMm,stripPhotoBounce;\n uniform vec3 stripPositions[24],stripDirections[24],stripTints[24];\n uniform float stripWeights[24];\n'+shader.fragmentShader.replace(
+    shader.fragmentShader='varying vec3 vStripPoint;\n uniform float stripGain,stripWallMm,stripPhotoBounce,stripContrast,stripZone;\n uniform vec3 stripPositions[24],stripDirections[24],stripTints[24];\n uniform float stripWeights[24];\n'+shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n'+
       'vec3 fromStrip=vec3(0.0);\n'+
@@ -728,9 +742,10 @@ function ledDiffuser(material,wall,photoStyle,enclosed=false){
       'float direction=max(dot(ray*inversesqrt(d2),stripDirections[i]),0.0);\n'+
       'float direct=direction*225.0/(d2+125.0*stripWallMm);\n'+
       'float bounce=stripPhotoBounce*620.0/(d2+4100.0);\n'+
-      'fromStrip+=stripTints[i]*(stripWeights[i]*(direct+bounce));\n'+
+      'float locality=mix(1.0,exp(-abs(ray.z)/28.0),stripZone);\n'+
+      'fromStrip+=stripTints[i]*(stripWeights[i]*(direct+bounce)*locality);\n'+
       '}\n'+
-      'totalEmissiveRadiance*=stripGain*exp(-0.2*max(0.0,stripWallMm-0.8))*(vec3(1.0)-exp(-fromStrip));'
+      'totalEmissiveRadiance*=stripGain*exp(-0.2*max(0.0,stripWallMm-0.8))*(vec3(1.0)-exp(-fromStrip*stripContrast));'
     );
   };
 }
@@ -877,6 +892,7 @@ function renderModel(){
   if(!model) return;
   const view=$('workshop-view')?.value??'assembly';
   const guide=view==='guide',photo=view==='photo';
+  if(id==='pegboard')grid.visible=view==='print';
   const pagodaPhoto=photo&&model.params.architecture==='pagodaLantern';
   overviewLayout=view==='print'&&allBeds()?bedLayout(model.plateCount):null;
   renderBedOverview();
@@ -925,7 +941,7 @@ function renderModel(){
     if(diffuser){
       // Emission is calculated from the strip; the housing never glows on its own.
       ledDiffuser(mesh.material,model.params.wall,photo?model.params.architecture:null,model.led?.enclosed);
-      if(photo&&power>0)mesh.material.color.multiplyScalar(.30);
+      if(photo&&power>0)mesh.material.color.multiplyScalar(pagodaPhoto?.11:.30);
       mesh.material.roughness=.65;
       mesh.material.opacity=photo?.995:.87;
       if(photo&&['origami','tsuki'].includes(model.params.architecture))mesh.material.emissiveIntensity*=1.55;

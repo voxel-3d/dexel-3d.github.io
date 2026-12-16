@@ -21,6 +21,18 @@ export function assemblyCategory(name){
   return 4;
 }
 
+// Each Shoji module contains its two faces, diffuser, side returns and
+// cap. Move it as one piece and seat the three modules one at a time.
+function shojiAssemblyStep(name){
+  const match=/^(?:(?:Рама|Рассеиватель) · Секция Сёдзи|Боковина ширмы|Задник Сёдзи с двумя стойками|Карниз Сёдзи) ([123])$/.exec(name);
+  return match?Number(match[1])-1:-1;
+}
+const shojiModules=[
+  ['Левая секция','Соберите левую секцию и вставьте её передние и задние стойки в левые пазы.'],
+  ['Средняя секция','Вставьте стойки высокой средней секции в центральные пазы.'],
+  ['Правая секция','Установите правую секцию в оставшиеся пазы и проверьте подсветку.']
+];
+
 export function setupLampAssembly({panel,draw,camera,controls,glow}){
   const progress=panel.querySelector('input[type=range]');
   const note=panel.querySelector('output');
@@ -107,16 +119,23 @@ export function setupLampAssembly({panel,draw,camera,controls,glow}){
     setup(meshes,led){
       stop();active=true;
       const chunks=groups.map(([title,,note])=>({title,note,meshes:[]}));
+      const sections=shojiModules.map(([title,note])=>({title,note,meshes:[]}));
+      const shoji=[1,2,3].every(i=>meshes.some(mesh=>mesh.name==='Рама · Секция Сёдзи '+i));
       for(const mesh of meshes){
         mesh.geometry.computeBoundingBox();
         const {min,max}=mesh.geometry.boundingBox;
         mesh.userData.assemblyRise=(max.z-min.z)*.35;
         mesh.userData.assemblyFocus=(max.z+min.z)/2;
         mesh.userData.assemblyLight=mesh.material.emissiveIntensity??0;
-      if(route(mesh))mesh.userData.assemblyRouteDepthTest=mesh.material.depthTest!==false;
-        chunks[assemblyCategory(mesh.name)].meshes.push(mesh);
+        if(route(mesh))mesh.userData.assemblyRouteDepthTest=mesh.material.depthTest!==false;
+        const module=shoji?shojiAssemblyStep(mesh.name):-1;
+        if(module>=0){
+          mesh.userData.assemblyRise=38;
+          sections[module].meshes.push(mesh);
+        }else chunks[assemblyCategory(mesh.name)].meshes.push(mesh);
       }
-      steps=chunks.filter((group,i)=>group.meshes.length||(i===1&&led));
+      const ordered=shoji?[...chunks.slice(0,2),...sections,...chunks.slice(2)]:chunks;
+      steps=ordered.filter((group,i)=>group.meshes.length||(i===1&&led));
       dots.replaceChildren(...steps.map((step,i)=>{
         const b=document.createElement('button');b.type='button';b.dataset.step=String(i);
         b.textContent=String(i+1);b.title=step.title;b.setAttribute('aria-label','Шаг '+(i+1)+': '+step.title);return b;

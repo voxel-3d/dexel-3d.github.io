@@ -11,7 +11,8 @@ export function lampMinDimensions(p={}){
   switch(style){
     case 'wave':height=187;break;
     case 'torii':height=197;break;
-    case 'shoji':case 'origami':height=feet?190:192;break;
+    case 'shoji':height=feet?189:192;break;
+    case 'origami':height=feet?190:192;break;
     case 'noren':height=feet?189:192;break;
     case 'fuji':height=feet?189:194;break;
     case 'bamboo':height=feet?191:194;break;

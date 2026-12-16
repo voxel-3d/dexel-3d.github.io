@@ -152,6 +152,17 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     }
     open.disabled=!chosen?.ready;
   }
+  // Rack slots share one real-world scale. An unusually large model can
+  // reduce the common scale, but cannot shrink independently of its peers.
+  let rackScale=.47;
+  function fitToShelf(slot){
+    const {size,center,bottom}=slot.metrics;
+    slot.holder.scale.setScalar(rackScale);
+    for(const mesh of slot.holder.children)mesh.position.set(-center.x,-center.y,-bottom+3/rackScale);
+    slot.size.copy(size).multiplyScalar(rackScale);
+    slot.stand.scale.x=Math.max(1,(slot.size.x+4)/146);
+    slot.stand.scale.y=Math.max(1,(slot.size.y+4)/105);
+  }
   function register(slot,result){
     const bounds=new THREE.Box3();
     const route=result.led?.points;
@@ -176,12 +187,14 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       slot.holder.add(mesh);hitList.push(mesh);
     }
     if(bounds.isEmpty())throw new Error('Empty model');
-    bounds.getSize(slot.size);
-    const center=bounds.getCenter(new THREE.Vector3());
-    const s=Math.min(1,160/Math.max(slot.size.x,1),115/Math.max(slot.size.y,1),maxModelHeight/Math.max(slot.size.z,1));
-    slot.holder.scale.setScalar(s);
-    for(const mesh of slot.holder.children)mesh.position.set(-center.x,-center.y,-bounds.min.z+3/s);
-    slot.size.multiplyScalar(s);slot.ready=true;
+    const size=bounds.getSize(new THREE.Vector3());
+    slot.metrics={size,center:bounds.getCenter(new THREE.Vector3()),bottom:bounds.min.z};
+    const nextScale=Math.min(rackScale,192/Math.max(size.x,1),115/Math.max(size.y,1),maxModelHeight/Math.max(size.z,1));
+    if(nextScale<rackScale){
+      rackScale=nextScale;
+      for(const loaded of slots.values())if(loaded.metrics)fitToShelf(loaded);
+    }else fitToShelf(slot);
+    slot.ready=true;
   }
   async function queue(){
     if(loading)return;loading=true;

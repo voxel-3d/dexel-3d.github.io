@@ -114,8 +114,10 @@ export function pegboard(m,p){
       }
     }
     const solid=m.clipped(m.combine([m.slice(panel,t),...tabs,...spacers]),holes);
+    const upright=m.rotate(solid,[-90,0,0]);
+    const display=m.move(upright,[0,0,-upright.boundingBox().min[2]]);
     return {groups:[single(solid,'Перфопанель',p.body),...extras],
-      view:single(m.rotate(solid,[-90,0,0]),'Перфопанель',p.body),
+      view:single(display,'Перфопанель',p.body),
       note:p.screws?'Потай рассчитан под саморез Ø4 мм. Проставки печатаются заодно с панелью.':''};
 
   }

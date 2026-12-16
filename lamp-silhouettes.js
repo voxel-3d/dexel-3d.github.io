@@ -235,7 +235,7 @@ export function silhouetteLamp(m,p){
   const groups=[],view=[],exploded=[],slots=[];
   const w=p.bottom,h=p.height,wall=p.wall;
   const depth=p.architecture==='origami'?Math.max(45,w*.66):Math.min(72,Math.max(44,w*.31));
-  const lift=p.feet?5:0,baseHeight=lift?4.6:7,deck=lift+baseHeight;
+  const lift=p.feet?5:0,baseHeight=lift?(p.architecture==='shoji'?4.8:4.6):7,deck=lift+baseHeight;
   const frameDepth=1.2,rail=Math.min(3,Math.max(1.6,w*.012));
   function part(solid,name,color,place,glow=false,offset=[0,0,0]){
     const printable=single(solid,name,color);

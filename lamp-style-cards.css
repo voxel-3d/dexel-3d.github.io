@@ -115,6 +115,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .55rem;
   margin: .65rem 0;
+  max-height: min(36dvh, 23rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  padding: .18rem .32rem .25rem .18rem;
+  scrollbar-color: #7d654b #1d1b19;
 }
 .lamp-choice {
   position: relative;
@@ -137,6 +143,7 @@
   object-fit: cover;
   border-radius: 9px 9px 0 0;
 }
+[data-lamp-style="pagodaLantern"] img { object-fit: contain; background: #2a2524; }
 .lamp-choice strong, .lamp-choice span {
   padding-inline: .5rem;
   overflow-wrap: anywhere;
