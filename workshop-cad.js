@@ -17,7 +17,7 @@ import {sendCADOrder} from './cad-order.js?v=order-draft-1';
 import {parseSVG} from './chevron-emblems.js';
 import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=lamp-presets-3';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=lamp-shapes-3';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=deco-ref-1';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
@@ -430,7 +430,7 @@ function setView(side){
     deco:[.81,-1.85,.48],fuji:[.26,-2,.29],shoji:[-.32,-2,.25],
     noren:[.62,-1.75,.64],origami:[-.52,-1.83,.47],bamboo:[.36,-2,.24],
     tsuki:[.21,-2,.28],pagoda:[.80,-1.8,.23],pagodaLantern:[.07,-1,.19],modular:[.67,-1.79,.25],
-    gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24],wave:[-.84,-1.95,.36]
+    decoTower:[1.15,-1.73,.32],gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24],wave:[-.84,-1.95,.36]
   })[architecture]??direction;
   if($('workshop-view')?.value==='led')direction=model?.led?.mountView==='wavePlinth'?[.22,-1.2,1.95]:model?.led?.helix?[.52,1,.43]:fan?[.3,-1,.3]:[.25,1,1.9];
   if(side==='back')direction=[0,-.05,-1];
@@ -713,9 +713,9 @@ function configureStrip(route,mode,power,showEmitter){
 // intensity at 60°. The PETG layer uses a soft scattering approximation,
 // anchored by the observed loss of LED dots at 20 mm through a 0.8 mm wall.
 function ledDiffuser(material,wall,photoStyle,enclosed=false){
-  const referenceContrast={value:photoStyle==='pagodaLantern'?.78:1};
+  const referenceContrast={value:photoStyle==='pagodaLantern'?.78:photoStyle==='decoTower'?.72:1};
   const referenceZone={value:Number(photoStyle==='pagodaLantern')};
-  const photoBounce={value:enclosed?.48:(({origami:.88,tsuki:.78,noren:.48,deco:.32,shoji:.28,wave:.75})[photoStyle]??(photoStyle?.2:0))};
+  const photoBounce={value:enclosed?.48:(({origami:.88,tsuki:.78,noren:.48,deco:.32,shoji:.28,wave:.75,decoTower:.34})[photoStyle]??(photoStyle?.2:0))};
   const wallMm={value:Math.max(.4,Math.min(3,Number(wall)||.8))};
   material.customProgramCacheKey=()=> 'physical-led-diffuser-1';
   material.onBeforeCompile=shader=>{
@@ -907,7 +907,7 @@ function renderModel(){
   const fan=id==='lamp'&&model.params.architecture==='deco';
   clearMeshes();
   if(id==='lamp'){
-    const tower=['modular','gothic','bio','cyber'].includes(model.params.architecture);
+    const tower=['modular','gothic','bio','cyber','decoTower'].includes(model.params.architecture);
     photoWall.visible=photo;
     photoRack.visible=photo;
     if(photo)loadPhotoRack();

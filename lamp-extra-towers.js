@@ -162,32 +162,64 @@ export function extraTower(m,p){
     const part={solid:pose(solid),name,color,glow};
     view.push(part);exploded.push({...part,solid:m.move(part.solid,offset)});
   }
-  const plinth=r+10,z=6.8,capZ=z+h;
-  const inside=r-1.4,step=outer=>m.subtract(sq(outer),sq(inside));
-  const foot=m.combine([m.slice(step(plinth),2.35),m.slice(step(plinth-2),2.35,2.3),
-    m.slice(step(plinth-4),2.24,4.6)]);
-  const rear=m.box(11,plinth-cableY+1,7.1,0,(plinth+cableY)/2+.2,0);
-  add(m.clipped(foot,p.wire?[rear]:[]),'Ступени цоколя',raise(0),[0,0,-12]);
-  const seat=m.slice(sq(r+4),t),register=m.slice(ring(r-t-d-.2,1.2),2,.95),port=m.box(7,4.5,2,0,cableY,-.25);
-  add(spindleSeat(m,m.combine([m.clipped(seat,p.wire?[port]:[]),register]),t),'Основание · ввод кабеля',raise(z-t));
+  const plinth=r+15,z=11,transom=Math.max(7,Math.min(11,.12*w)),capZ=z+h+transom;
+  const inside=r-2.1,step=outer=>m.subtract(sq(outer),sq(inside));
+  const foot=m.combine([m.slice(step(plinth),3),m.slice(step(plinth-3.1),2.72,2.95),
+    m.slice(step(plinth-6.2),2.72,5.62),m.slice(step(plinth-9.2),2.71,8.29)]);
+  const rear=m.box(9,plinth-cableY+1,7.2,0,(plinth+cableY)/2+.2,-.25);
+  add(m.clipped(foot,p.wire?[rear]:[]),'Четырёхступенчатый цоколь',raise(0),[0,0,-12]);
+  // The deck nests inside the hollow steps instead of occupying the same rim.
+  const seat=m.slice(sq(r+4),t),register=m.slice(ring(r-t-d-.3,1.2),1.8,1.16);
+  const port=m.box(7,4.5,2,0,cableY,-.25);
+  add(spindleSeat(m,m.combine([m.clipped(seat,p.wire?[port]:[]),register]),t),'Основание · ввод кабеля',raise(z));
   for(let side=0;side<4;side++){
-    const s=r-(side%2?t:0),edge=Math.max(2.4,w*.055),open=s-edge,length=2*s;
-    const grille=[m.subtract(bar(length,h,0,h/2),bar(2*open,h-2*edge,0,h/2))];
-    {
-      for(const invert of [false,true]){
-        const v=q=>invert?h-q:q,low=v(edge-.4),high=v(h*.29);
-        grille.push(bar(length,1.05,0,high));
-        for(const x of [-open,-open*.66,-open*.33,0,open*.33,open*.66,open])grille.push(ray(m,0,low,x,high));
+    const s=r-(side%2?t+.08:0),edge=Math.max(2.7,w*.047),open=s-edge,length=2*s,frameH=h+transom;
+    const grille=[m.subtract(bar(length,frameH,0,frameH/2),
+      m.sectionUnion([bar(2*open,h-2*edge,0,h/2),bar(2*open,transom-edge*.78,0,h+transom/2)]))];
+    const stroke=Math.max(1.05,w*.017);
+    const line=(u,v,a,b,th=stroke)=>ray(m,u,v,a,b,th);
+    // Mirrored stepped fans at each end of the tall opening. The outside V,
+    // double apex and three bent rays remain actual extrusions.
+    for(const upper of [false,true]){
+      const root=upper?h*.765:h*.18,dy=upper?h*.20:h*.165,dir=upper?1:-1;
+      const at=t=>root+dir*dy*t;
+      for(const sign of [-1,1]){
+        const v=(x,t)=>[x*open*sign,at(t)];
+        const out=[v(0,0),v(.99,.88)],inner=[v(0,.27),v(.62,.85)];
+        grille.push(line(...out[0],...out[1]),line(...inner[0],...inner[1]));
+        const chains=[
+          [v(.12,.25),v(.30,.90),v(.50,.83),v(.43,.62)],
+          [v(.05,.28),v(.10,.99),v(.28,.99),v(.25,.68)],
+          [v(.26,.35),v(.50,.69),v(.68,.63),v(.57,.48)]
+        ];
+        for(const chain of chains)for(let k=1;k<chain.length;k++)grille.push(line(...chain[k-1],...chain[k],stroke*.86));
       }
-      for(const x of [-open*.82,open*.82])grille.push(bar(1,h,x,h/2));
+      grille.push(m.section([[0,at(.2)],[open*.245,at(.46)],[0,at(.65)],[-open*.245,at(.46)]]));
     }
-    const a=side*Math.PI/2,offset=[Math.sin(a)*23,-Math.cos(a)*23,12];
-    add(m.slice(m.sectionUnion(grille),t),'Каркас · '+(side+1),face(side,r,z),offset);
-    add(m.slice(bar(2*open+1,h-2*edge+1,0,h/2),d),'Рассеиватель · '+(side+1),face(side,r-t,z),[offset[0]*1.55,offset[1]*1.55,24],true);
+    for(const x of [-open*.69,-open*.44,open*.44,open*.69])grille.push(bar(stroke*.85,h,x,h/2));
+    for(const sign of [-1,1])for(const f of [.465,.502]){
+      grille.push(bar(open*.52,stroke*.76,sign*open*.765,h*f));
+    }
+    const front=m.slice(m.sectionUnion(grille),t);
+    // Buttressed black jambs with raised, inset vertical accents, as on the
+    // reference, printed together with each side instead of loose trim.
+    const relief=[];
+    for(const sign of [-1,1])for(const [mid,span] of [[h*.097,h*.163],[h*.902,h*.178]]){
+      const x=sign*(s-edge*.63),width=edge*1.29;
+      relief.push(m.slice(bar(width,span,x,mid),.95,t-.12));
+      relief.push(m.slice(bar(width*.31,span*.80,x-sign*width*.09,mid),.48,t+.72));
+    }
+    const a=side*Math.PI/2,offset=[Math.sin(a)*22,-Math.cos(a)*22,12];
+    add(m.combine([front,...relief]),'Каркас · '+(side+1),face(side,r,z+t),offset);
+    add(m.slice(bar(2*open+.85,h-2*edge+.7,0,h/2),d),'Рассеиватель · '+(side+1),face(side,r-d,z+t),[offset[0]*1.55,offset[1]*1.55,24],true);
+    add(m.slice(bar(2*open+.65,transom-edge*.77,0,h+transom/2),d),
+      'Рассеиватель · верхняя фрамуга '+(side+1),face(side,r-d,z+t),[offset[0]*1.55,offset[1]*1.55,38],true);
   }
-  add(m.slice(ring(r-t-d-.2,1.2),2),'Верхний фиксатор стенок',raise(capZ-2),[0,0,35]);
-  const roofTop=capZ+3.5;
-  add(m.combine([m.slice(sq(r+6),1.2),m.slice(sq(r+3),1.2,1.15),m.slice(sq(r),1.2,2.3)]),'Ступенчатое навершие',raise(capZ),[0,0,48]);
+  add(m.slice(ring(r-t-d-.35,1.2),1.8),'Верхний фиксатор стенок',raise(capZ+t-1.8),[0,0,36]);
+  const roofTop=capZ+t+8.8;
+  add(m.combine([m.slice(sq(r+1.6),2.35),m.slice(sq(r-2.3),2.28,2.30),
+    m.slice(sq(r-6.2),2.23,4.53),m.slice(sq(r-9.7),2.17,6.70)]),
+    'Крыша · четыре ступени',raise(capZ+t),[0,0,48]);
   const original=view.slice(),anchors={bottom:z,cap:capZ,roofRadius:r+3,roofTop,roofX:0,baseTop:z,baseRadius:plinth,face:r};
   for(const item of p.accessories??[])if(item.enabled){
     const parts=accessoryParts(m,item).map(part=>item.material==='same'?part:{...part,material:item.material});
@@ -197,6 +229,8 @@ export function extraTower(m,p){
       const solid=place(part.solid); view.push({...part,solid});exploded.push({...part,solid:m.move(solid,explode)});
     }
   }
-  return withSpindle(m,p,{groups,view,exploded,lightArea:4*w*h,note:
-    'Вставьте четыре рассеивателя за рамами. Закрепите рамы в основании и верхнем фиксаторе, затем установите крышу.'},z,capZ-2,p.wire?[0,plinth,2.25]:null);
+  const tower=withSpindle(m,p,{groups,view,exploded,lightArea:4*w*h,note:
+    'Вставьте четыре больших и четыре верхних рассеивателя за рамами. Закрепите рамы между цоколем и верхним фиксатором, затем установите крышу.'},z+t,capZ-1,p.wire?[0,plinth,2.25]:null);
+  if(tower.led)tower.led.enclosed=true;
+  return tower;
 }
