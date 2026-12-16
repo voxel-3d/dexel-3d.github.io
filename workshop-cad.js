@@ -2,7 +2,6 @@ import {createLampGizmo} from './lamp-gizmo.js?v=1';
 import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=1';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
 import {setupLampAssembly} from './lamp-assembly.js?v=1';
-import {fujiRelief} from './lamp-fuji.js?v=light12';
 import {setupLampCustomEditor} from './lamp-custom-editor.js';
 import {grillePreview} from './lamp-grilles.js';
 import {isSilhouette} from './lamp-silhouettes.js?v=shoji-grille-1';
@@ -28,7 +27,10 @@ import {adapter,maze,tube} from './workshop-mechanics.js';
 const builders={'vase-planter':vasePlanter,lamp,'drawer-cabinet':cabinet,'headphone-stand':headphoneStand,'universal-stand':universalStand,gridfinity,pegboard,'battery-sd':battery,'cable-spool':cable,stand,'adapter-funnel':adapter,
   'badge-table':deskBadge,'cookie-cutter':cookie,'maze-box':maze,'tube-connector':tube};
 const id=document.body.dataset.workshop;
-const tool=tools[id];
+const sourceTool=tools[id];
+const tool=id==='lamp'?{...sourceTool,fields:sourceTool.fields.map(field=>field.id==='glowMode'
+  ? {...field,value:'dled',options:{dled:'Белая · DLED 9924',...field.options}}
+  : field)}:sourceTool;
 const $=id=>document.getElementById(id);
 const readouts=['workshop-stl','workshop-3mf','workshop-all-plates','workshop-order'].map($).filter(Boolean);
 const materials=id==='lamp'?commonFields.map(field=>{
@@ -59,11 +61,11 @@ const camera=new THREE.PerspectiveCamera(42,1,.1,2500);
 camera.up.set(0,0,1);
 camera.position.set(170,-215,175);
 scene.background=new THREE.Color(0x121419);
-scene.add(group,new THREE.HemisphereLight(0xffefd7,0x444a58,2.4));
+scene.add(group,new THREE.HemisphereLight(id==='lamp'?0xe8edfa:0xffefd7,0x444a58,id==='lamp'?.75:2.4));
 for(const [color,intensity,position] of [
   [0xffe6c2,2.25,[90,-65,160]],[0xb6d5f1,1.35,[-80,85,110]]
 ]){
-  const lamp=new THREE.DirectionalLight(color,intensity);
+  const lamp=new THREE.DirectionalLight(id==='lamp'?0xe9efff:color,id==='lamp'?intensity*.28:intensity);
   lamp.position.set(...position);
   if(id==='lamp'&&color===0xffe6c2){
     lamp.position.multiplyScalar(3);
@@ -210,7 +212,7 @@ function markLampStyle(style){
 
 function applyLampStyle(style,overrides={}){
   const defaults=Object.fromEntries(fields.map(field=>[field.id,field.value]));
-  applyPreset({...defaults,...lampStyles[style],...overrides},style);
+  applyPreset({...defaults,...lampStyles[style],glowMode:'dled',accent:'#ffffff',...overrides},style);
 }
 
 function applyPreset(params,style=params.architecture){
@@ -340,7 +342,7 @@ function fieldValue(field){
 }
 
 function drawScene(){
-  if(studio&&(lampLight.intensity>0||floorGlow.visible)) studio.render();
+  if(studio&&stripGain.value>0) studio.render();
   else if(renderer) renderer.render(scene,plateControls?.enabled?plateCamera:camera);
 }
 const requestDraw=renderWhileVisible(drawScene);
@@ -434,6 +436,7 @@ function showError(message){
   $('workshop-support').textContent='';
   readouts.forEach(button=>button.disabled=true);
   model=null;
+  if(id==='lamp')configureStrip(null,'off',0,false);
   clearMeshes();
   requestDraw();
 }
@@ -502,6 +505,7 @@ async function build(params,version){
       next.tooLarge?'Раскладка выходит за пределы стола 260 мм. Разнесите детали по отдельным столам.':'',
       next.split?'Стыкуйте секции А и Б до установки накладок. Зазор замка 0,2 мм.':'',
       next.led?(next.led.helix?'':'Лента 8–10 мм в канале '+(next.led.width?next.led.width+' × '+next.led.depth:'10,5')+' мм ')+next.led.location+'. '+(next.led.exit?'Жёлтым показана лента, голубым — провод и выход сзади.':'Вырез под провод отключён.'):'',
+      id==='lamp'&&next.led?'Свет рассчитан от трассы LED; яркость и рассеивание предварительные.':'',
       next.note
     ].filter(Boolean).join(' ');
     readouts.forEach(button=>button.disabled=false);
@@ -512,67 +516,127 @@ async function build(params,version){
     showError(error.message||'Геометрию не удалось построить.');
   }
 }
-const luminousColors={amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#12d6e8',rgb:'#38bfff'};
-const lampLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
-const rimLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
-const spillLight=id==='lamp'?new THREE.PointLight('#ffad55',0):null;
-function radialMap(stops){
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=256;
-  const ctx=canvas.getContext('2d');
-  const gradient=ctx.createRadialGradient(128,128,0,128,128,128);
-  for(const [offset,color] of stops)gradient.addColorStop(offset,color);
-  ctx.fillStyle=gradient;
-  ctx.fillRect(0,0,256,256);
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  return texture;
-}
+const STRIP_SAMPLES=24, LED_PITCH=1000/60;
+const stripColors={dled:'#fff9f3',amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#12d6e8',rgb:'#38bfff'};
+const stripGain={value:0};
+const stripWeights={value:new Float32Array(STRIP_SAMPLES)};
+const stripPositions={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vector3())};
+const stripDirections={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vector3())};
+const stripTints={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Color())};
+const ledLights=[];
+let stripDriver=0,stripFixture=null,stripShape=null;
+const palette=[0x219dff,0xbf4fff,0xff6694,0xffc145];
 
-const creamMap=id==='lamp'?radialMap([[0,'#fff0c8'],[.25,'#ffecb4'],[.56,'#ffcb8a'],[1,'#dca478']]):null;
-const pagodaWindow=id==='lamp'?radialMap([[0,'#ffeaac'],[.3,'#ffcf79'],[.74,'#ffad54'],[1,'#da7833']]):null;
-const eaveBounce=id==='lamp'?radialMap([[0,'#ffb04e'],[.45,'#a74a12'],[1,'#000000']]):null;
-
-// Project the amber reflection onto the soffit and the lintel directly
-// beneath it. Unlit faces sample the black corner of the texture.
-function shadeEave(geometry,material,{side,r,outer,top,edge},brightness,color){
-  const {position,normal}=geometry.attributes;
-  const uv=new Float32Array(position.count*2);
-  for(let i=0;i<position.count;i++){
-    if(outer && normal.getZ(i)>-.8)continue;
-    const x=position.getX(i),y=position.getY(i);
-    const depth=side%2?x:y;
-    const distance=outer?(Math.abs(depth)-r)/(1.65*(outer-r)):
-      (top-position.getZ(i))/(edge*2.7);
-    uv[2*i]=.5+(side%2?y:x)/(2.7*r);
-    uv[2*i+1]=.5+distance;
+// DLED 9924: 60 emitters/m. Group neighbouring emitters only for the preview
+// shader budget; share the same CAD route and emit toward the actual aperture.
+function sampleLightStrip(route,maximum=STRIP_SAMPLES){
+  const vertices=(route?.points??[]).map(p=>new THREE.Vector3(...p));
+  const lengths=vertices.slice(1).map((b,i)=>b.distanceTo(vertices[i]));
+  const length=lengths.reduce((sum,n)=>sum+n,0);
+  if(!Number.isFinite(length)||length<1)return {length:0,points:[]};
+  const diodes=Math.max(1,Math.round(length/LED_PITCH)),groups=Math.min(maximum,diodes);
+  const points=[];
+  let cursor=0,offset=0;
+  for(let i=0;i<groups;i++){
+    const start=Math.floor(i*diodes/groups),end=Math.floor((i+1)*diodes/groups),weight=end-start;
+    const t=(start+end)/(2*diodes),run=t*length;
+    while(cursor+1<lengths.length&&offset+lengths[cursor]<run){offset+=lengths[cursor++];}
+    const position=vertices[cursor].clone().lerp(vertices[cursor+1],lengths[cursor]?(run-offset)/lengths[cursor]:0);
+    const direction=route.helix?new THREE.Vector3(position.x,position.y,0).normalize():
+      route.vertical?new THREE.Vector3(0,-1,0):new THREE.Vector3(0,0,1);
+    points.push({position,direction,weight,t});
   }
-  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-  material.emissiveMap=eaveBounce;
-  material.emissive.set(color);
-  material.emissiveIntensity=brightness*(outer?.82:.32);
+  return {length,points};
 }
-const floorGlow=id==='lamp'?new THREE.Mesh(new THREE.PlaneGeometry(1,1),
-  new THREE.MeshBasicMaterial({
-    map:radialMap([[0,'#ffd899'],[.46,'#ffb96499'],[1,'#ff9b4200']]),
-    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
-    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
-  })):null;
-
-function lightFan(geometry,material,origin,params){
-  const points=geometry.attributes.position;
-  const uv=new Float32Array(points.count*2);
-  for(let i=0;i<points.count;i++){
-    uv[2*i]=.5+points.getX(i)/(params.bottom*1.16);
-    uv[2*i+1]=.5+(points.getZ(i)-origin)/(params.height*2.06);
+function stripTint(mode,t){
+  if(mode!=='rgb')return new THREE.Color(stripColors[mode]??stripColors.dled);
+  const at=t*(palette.length-1),index=Math.min(palette.length-2,Math.floor(at));
+  return new THREE.Color(palette[index]).lerp(new THREE.Color(palette[index+1]),at-index);
+}
+function setStripPower(power){
+  stripGain.value=power*stripDriver;
+  for(const light of ledLights)light.intensity=power*light.userData.flux;
+  if(stripShape)stripShape.visible=power>0;
+}
+function configureStrip(route,mode,power,showEmitter){
+  if(!stripFixture)return;
+  stripFixture.clear();
+  if(stripShape){
+    stripShape.traverse(node=>{if(node.isMesh){node.geometry.dispose();node.material.dispose();}});
+    stripShape=null;
   }
-  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-  material.emissive.set(0xffffff);
-  material.emissiveMap=creamMap;
-  material.roughness=.85;
-  material.emissiveIntensity*=.86;
+  stripWeights.value.fill(0);
+  for(const light of ledLights){light.userData.flux=0;light.intensity=0;}
+  const sample=sampleLightStrip(route);
+  stripDriver=sample.length>0?1:0;
+  if(!stripDriver){setStripPower(0);return;}
+  sample.points.forEach(({position,direction,weight,t},i)=>{
+    stripPositions.value[i].copy(position).addScaledVector(direction,.5);
+    stripDirections.value[i].copy(direction);
+    stripTints.value[i].copy(stripTint(mode,t));
+    stripWeights.value[i]=weight;
+  });
+  const fixtures=sampleLightStrip(route,ledLights.length).points;
+  fixtures.forEach(({position,direction,weight,t},i)=>{
+    const light=ledLights[i];
+    light.position.copy(position).addScaledVector(direction,.8);
+    light.target.position.copy(position).addScaledVector(direction,70);
+    light.color.copy(stripTint(mode,t));
+    // Three.js distances in this scene are in millimetres. Preview exposure
+    // remains relative, not a measured lux value, until a sample is calibrated.
+    light.userData.flux=weight*82;
+  });
+  if(showEmitter){
+    stripShape=new THREE.Group();
+    const add=(geometry,t)=>{
+      const material=new THREE.MeshBasicMaterial({color:stripTint(mode,t),side:THREE.DoubleSide});
+      stripShape.add(new THREE.Mesh(geometry,material));
+    };
+    if(route.helix)add(windingMesh(route.points,route.helix),.5);
+    else for(let i=1;i<route.points.length;i++){
+      const a=new THREE.Vector3(...route.points[i-1]),b=new THREE.Vector3(...route.points[i]);
+      const along=b.clone().sub(a);if(along.lengthSq()<.001)continue;
+      const geom=new THREE.BoxGeometry(along.length(),route.vertical?1:7,route.vertical?7:1);
+      const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1,0,0),along.normalize());
+      geom.applyQuaternion(q).translate(...a.lerp(b,.5).toArray());
+      add(geom,(i-.5)/(route.points.length-1));
+    }
+    stripFixture.add(stripShape);
+  }
+  setStripPower(power);
 }
 
+// Finite LED emitters with the specified 120° beam interpreted as half
+// intensity at 60°. The PETG layer uses a soft scattering approximation,
+// anchored by the observed loss of LED dots at 20 mm through a 0.8 mm wall.
+function ledDiffuser(material,wall){
+  const wallMm={value:Math.max(.4,Math.min(3,Number(wall)||.8))};
+  material.customProgramCacheKey=()=> 'physical-led-diffuser-1';
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.stripGain=stripGain;
+    shader.uniforms.stripWallMm=wallMm;
+    shader.uniforms.stripPositions=stripPositions;
+    shader.uniforms.stripDirections=stripDirections;
+    shader.uniforms.stripWeights=stripWeights;
+    shader.uniforms.stripTints=stripTints;
+    shader.vertexShader='varying vec3 vStripPoint;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\n vStripPoint=(modelMatrix*vec4(transformed,1.0)).xyz;'
+    );
+    shader.fragmentShader='varying vec3 vStripPoint;\n uniform float stripGain,stripWallMm;\n uniform vec3 stripPositions[24],stripDirections[24],stripTints[24];\n uniform float stripWeights[24];\n'+shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n'+
+      'vec3 fromStrip=vec3(0.0);\n'+
+      'for(int i=0;i<24;i++){\n'+
+      'vec3 ray=vStripPoint-stripPositions[i];\n'+
+      'float d2=max(dot(ray,ray),1.0);\n'+
+      'float direction=max(dot(ray*inversesqrt(d2),stripDirections[i]),0.0);\n'+
+      'fromStrip+=stripTints[i]*(stripWeights[i]*direction*225.0/(d2+125.0*stripWallMm));\n'+
+      '}\n'+
+      'totalEmissiveRadiance*=stripGain*exp(-0.2*max(0.0,stripWallMm-0.8))*(vec3(1.0)-exp(-fromStrip));'
+    );
+  };
+}
 function woodGrain(){
   const size=128,bytes=new Uint8Array(size*size*4);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -590,102 +654,26 @@ function woodGrain(){
   map.needsUpdate=true;
   return map;
 }
-if(lampLight){
+if(id==='lamp'){
+  stripFixture=new THREE.Group();
+  scene.add(stripFixture);
+  for(let i=0;i<6;i++){
+    const light=new THREE.SpotLight(0xffffff,0,0,Math.PI*.42,.63,2);
+    light.userData.flux=0;
+    light.castShadow=i===1||i===4;
+    light.shadow.mapSize.set(128,128);
+    light.shadow.camera.near=2;
+    light.shadow.camera.far=300;
+    light.shadow.bias=-.00015;
+    scene.add(light,light.target);
+    ledLights.push(light);
+  }
   const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#442e20',roughness:.83,metalness:.03,map:woodGrain()}));
   bed.receiveShadow=true;
   bed.position.z=-.22;
   scene.fog=new THREE.FogExp2(0x121419,.00058);
-  floorGlow.visible=false;
-  scene.add(bed,lampLight,rimLight,spillLight,floorGlow);
+  scene.add(bed);
 }
-const amberTexture=id==='lamp'?verticalGlow([
-  [0,0xffcb76],[.22,0xffe6ae],[.58,0xffd798],[1,0xe9a560]
-]):null;
-function verticalGlow(stops){
-  const levelCount=128;
-  const bytes=new Uint8Array(levelCount*4);
-  let stop=0;
-  for(let i=0;i<levelCount;i++){
-    const v=i/(levelCount-1);
-    while(stop+1<stops.length-1&&v>stops[stop+1][0])stop++;
-    const [start,a]=stops[stop], [end,b]=stops[stop+1];
-    const blend=(v-start)/(end-start);
-    for(let j=0;j<3;j++){
-      const channel=16-8*j;
-      const low=(a>>channel)&255,high=(b>>channel)&255;
-      bytes[i*4+j]=Math.round(low+(high-low)*blend);
-    }
-    bytes[i*4+3]=255;
-  }
-  return new THREE.DataTexture(bytes,1,levelCount);
-}
-const rainbowTexture=id==='lamp'?verticalGlow([
-  [0,0x18b8ff],[.32,0x3b82f6],[.40,0xd946ef],[.65,0xec4899],[.73,0xff8a1e],[1,0xffc145]
-]):null;
-const cyanTexture=id==='lamp'?verticalGlow([[0,0x00a8cc],[.55,0x12d6e8],[1,0x00a8cc]]):null;
-for(const texture of [rainbowTexture,amberTexture,cyanTexture].filter(Boolean)){
-  texture.colorSpace=THREE.SRGBColorSpace;
-  texture.minFilter=texture.magFilter=THREE.LinearFilter;
-  texture.needsUpdate=true;
-}
-
-function applyDiffuserGradient(geometry,material,texture){
-  const points=geometry.attributes.position;
-  geometry.computeBoundingBox();
-  const {min,max}=geometry.boundingBox;
-  const coordinates=new Float32Array(points.count*2);
-  for(let i=0;i<points.count;i++){
-    coordinates[i*2]=.5;
-    const along=(points.getZ(i)-min.z)/Math.max(1,max.z-min.z);
-    const edge=.5/texture.image.height;
-    coordinates[i*2+1]=edge+(1-2*edge)*along;
-  }
-  geometry.setAttribute('uv',new THREE.BufferAttribute(coordinates,2));
-  material.emissive.set('#ffffff');
-  material.emissiveMap=texture;
-}
-
-// Sample the lower ridge in global panel coordinates so the light wash
-// remains continuous across seams and follows the hill in front of it.
-function reliefMap(layer){
-  const n=512,bytes=new Uint8Array(n*n*4);
-  for(let i=0;i<n;i++){
-    const [lower,upper]=fujiRelief(layer,i/(n-1));
-    for(let j=0;j<n;j++){
-      const dz=Math.max(0,j/(n-1)-lower);
-      const rim=Math.min(1,Math.max(0,(upper-j/(n-1))/.035));
-      const spread=layer==='middle'?.15:.205;
-      const fade=rim*rim*(3-2*rim)*Math.exp(-Math.pow(dz/spread,1.7));
-      const k=(j*n+i)*4;
-      bytes[k]=255*Math.pow(fade,.58);
-      bytes[k+1]=183*Math.pow(fade,.76);
-      bytes[k+2]=95*Math.pow(fade,1.08);
-      bytes[k+3]=255;
-    }
-  }
-  const map=new THREE.DataTexture(bytes,n,n);
-  map.colorSpace=THREE.SRGBColorSpace;
-  map.minFilter=map.magFilter=THREE.LinearFilter;
-  map.needsUpdate=true;
-  return map;
-}
-const slopeMaps={};
-function lightSlope(geometry,material,part,params,brightness,color){
-  const pos=geometry.attributes.position;
-  const uv=new Float32Array(pos.count*2);
-  for(let i=0;i<pos.count;i++){
-    uv[i*2]=pos.getX(i)/params.bottom+.5;
-    // Only the front of a ridge catches the wash from the slit below.
-    uv[i*2+1]=geometry.attributes.normal.getY(i)<-.99?(pos.getZ(i)-part.deck)/params.height:1;
-  }
-  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-  material.emissiveMap=slopeMaps[part.ridge]??=reliefMap(part.ridge);
-  material.emissive.set(params.glowMode==='amber'?'#ffffff':color);
-  material.emissiveIntensity=brightness*1.12;
-  material.roughness=.88;
-  material.metalness=.05;
-}
-
 // Offset across the strip perpendicular to its centreline on the
 // unrolled cylinder. A single indexed ribbon keeps the rear turns hidden.
 function windingMesh(points,{radius,pitch}){
@@ -736,85 +724,46 @@ function renderModel(){
   const parts=view==='led'?model.view.filter(p=>/^(Стойка LED|Муфта LED|Основание|Опора|Задняя крышка|Верхняя плита|Арочный фасад|Торцевая|Нижняя обвязка)/.test(p.name)):
     printPart?[centerPrintPart(printPart)]:(view==='exploded'?model.exploded:
     view==='assembly'||guide?model.view:null)||(platePicker?model.parts.filter(onPlate):model.parts);
-  const lampBrightness=id==='lamp'&&view!=='print'&&view!=='led'&&model.params.glowMode!=='off'?model.params.brightness/100:0;
+  const lighting=id==='lamp'&&view!=='print'&&view!=='led';
+  const power=lighting&&model.params.glowMode!=='off'?model.params.brightness/100:0;
   const fan=id==='lamp'&&model.params.architecture==='deco';
-  const fuji=model.params.architecture==='fuji';
-  const pagoda=model.params.architecture==='pagoda';
-  const glowColor=luminousColors[model.params.glowMode]??'#ffaf51';
   clearMeshes();
+  if(id==='lamp')configureStrip(lighting?model.led:null,model.params.glowMode,guide?0:power,!guide);
   for(const part of parts){
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(part.positions,3));
     geometry.computeVertexNormals();
     const diffuser=id==='lamp'&&part.glow&&view!=='print';
-    const emission=view!=='print'&&part.emission;
+    const emission=id!=='lamp'&&view!=='print'&&part.emission;
     const Material=diffuser?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
     const satin=part.color==='#a6aeb8';
     const mesh=new THREE.Mesh(geometry,new Material({
       color:part.color,metalness:diffuser?0:satin?.5:id==='lamp'?.18:0,roughness:diffuser?.45:satin?.36:id==='lamp'?.62:.58,transparent:diffuser||part.opacity!==undefined,opacity:diffuser?.92:(part.opacity??1),
       depthWrite:!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
-      emissive:emission|| (part.glow?glowColor:'#000000'),emissiveIntensity:emission?lampBrightness*1.7:part.glow?(id==='lamp'?lampBrightness*1.35:.42):0
+      emissive:diffuser?part.color:emission||(part.glow&&id!=='lamp'?'#ffaf51':'#000000'),emissiveIntensity:diffuser?1.38:emission?1.7:part.glow&&id!=='lamp'?.42:0
     }));
     if(fan&&['#b88b4a','#c99b56'].includes(part.color)){
       mesh.material.metalness=.65;
       mesh.material.roughness=.35;
     }
-    if((part.eave||part.lintel)&&view==='assembly'){
-      mesh.material.roughness=.83;
-      mesh.material.metalness=.07;
-      if(lampBrightness)shadeEave(geometry,mesh.material,part.eave??part.lintel,lampBrightness,
-        model.params.glowMode==='amber'?'#ffffff':glowColor);
-    }
-    if(part.ridge&&view==='assembly'&&lampBrightness){
-      lightSlope(geometry,mesh.material,part,model.params,lampBrightness,glowColor);
-    }
-    if(diffuser&&lampBrightness){
-      mesh.material.color.multiplyScalar(.045);
-      const gradient={rgb:rainbowTexture,amber:amberTexture,turquoise:cyanTexture}[model.params.glowMode];
-      if((pagoda||['shoji','tsuki','noren','modular','cyber','gothic'].includes(model.params.architecture))&&model.params.glowMode==='amber'){
-        geometry.computeBoundingBox();
-        const {min,max}=geometry.boundingBox;
-        const pos=geometry.attributes.position,uv=new Float32Array(pos.count*2);
-        const axis=max.x-min.x>max.y-min.y?'x':'y';
-        for(let i=0;i<pos.count;i++){
-          uv[2*i]=((axis==='x'?pos.getX(i):pos.getY(i))-min[axis])/(max[axis]-min[axis]);
-          const level=(pos.getZ(i)-min.z)/(max.z-min.z);
-          if(!pagoda)uv[2*i]=.5+(uv[2*i]-.5)*.64;
-          uv[2*i+1]=pagoda?level:model.params.architecture==='shoji'?.35+level*.63:.12+level*.76;
-        }
-        geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-        mesh.material.emissiveMap=pagoda?pagodaWindow:creamMap;
-        mesh.material.emissive.set('#ffffff');
-        mesh.material.emissiveIntensity=lampBrightness*(pagoda?1.4:1.13);
-        mesh.material.roughness=.92;
-      }else if(fuji&&model.params.glowMode==='amber'){
-        mesh.material.emissive.set('#ffce89');
-        mesh.material.emissiveIntensity=lampBrightness*1.01;
-        mesh.material.roughness=.92;
-      }else if(fan&&model.params.glowMode==='amber')lightFan(geometry,mesh.material,part.glowOrigin,model.params);
-      else if(gradient)applyDiffuserGradient(geometry,mesh.material,gradient);
+    if(diffuser){
+      // Emission is calculated from the strip; the housing never glows on its own.
+      ledDiffuser(mesh.material,model.params.wall);
+      mesh.material.roughness=.65;
+      mesh.material.opacity=.87;
     }
     mesh.name=part.name??'';
     if(lampInspector){mesh.userData.partKey=lampMeshNode(part);mesh.userData.partLabel=mesh.name;}
     mesh.userData.travel=part.travel??0;
-    if(lampLight){
+    if(id==='lamp'){
       mesh.castShadow=!diffuser;
       mesh.receiveShadow=!diffuser;
     }
     group.add(mesh);
   }
-  if(lampLight){
-    const {bottom,feet}=model.params;
+  if(id==='lamp'){
     grid.visible=view==='print';
     if((view==='led'||guide)&&model.led)showRoute(model.led);
-    // Diffusers supply the visible colour. A broad floor reflection
-    // replaces the two sharp hotspots on the front rail.
-    lampLight.intensity=rimLight.intensity=spillLight.intensity=0;
-    floorGlow.visible=(fan||feet)&&lampBrightness>0&&view==='assembly';
-    floorGlow.scale.set(bottom*(pagoda?2.14:fuji?1.24:1.55),pagoda?bottom*2.1:fuji?Math.max(145,bottom*.54):bottom*.76,1);
-    floorGlow.position.set(0,pagoda?-bottom*.26:fuji?-30:-bottom*.097,-.14);
-    floorGlow.material.opacity=Math.min(1,lampBrightness*(fuji?.84:.92));
-    floorGlow.material.color.set(model.params.glowMode==='amber'?(pagoda?'#ffbc74':fuji?'#ffdaac':fan?'#ffffff':'#ffb96e'):glowColor);
     platePicker.closest('label').hidden=view!=='print';
     lampPartPicker.closest('label').hidden=view!=='print';
     $('workshop-stl').textContent=printPart?'Скачать STL детали':'Скачать STL';
@@ -999,7 +948,7 @@ try{
     }
     if(id==='lamp')assemblyGuide=setupLampAssembly({
       panel:$('lamp-assembly'),draw:requestDraw,camera,controls,
-      glow:enabled=>{floorGlow.visible=enabled&&model.params.glowMode!=='off';}
+      glow:enabled=>setStripPower(enabled&&model.params.glowMode!=='off'?model.params.brightness/100:0)
     });
     new ResizeObserver(resize).observe(sceneElement);
     resize();
