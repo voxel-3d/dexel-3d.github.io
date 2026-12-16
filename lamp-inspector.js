@@ -68,6 +68,7 @@ export function createLampInspector({form,sections,scene,viewport,group,camera,v
     content.setAttribute('role','tabpanel');content.setAttribute('aria-labelledby',button.id);
     tabButtons[key]=button;tabPanels[key]=content;
     tabs.append(button);panel.append(content);
+    if(key==='size')content.append(el('p','','Минимальная высота лампы в сборе: 200 мм.'));
     if(key==='part')content.append(detailPrompt,detailLabel,detailActions);
     if(key==='holes')content.append(addCut);
   }

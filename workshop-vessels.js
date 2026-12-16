@@ -4,7 +4,7 @@ import {industrialTower} from './lamp-industrial.js?v=refine-six-1';
 import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
 import {tieredPagoda} from './lamp-tiered.js?v=ref-shape-1';
 import {lineRoute,straightTrack} from './lamp-routing.js';
-import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js?v=beam-4';
+import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js?v=shoji-closed-5';
 import {basicPagoda} from './lamp-basic-pagoda.js?v=refine-six-1';
 import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset,referenceBio,bioRibbonPhase} from './lamp-architecture.js?v=bio-feet-2';
 import {single,tau} from './workshop-solid.js';

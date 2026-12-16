@@ -1,11 +1,12 @@
+import {minAssembledLampHeight,lampMinDimensions,constrainLampDimensions,assembledLampHeight as lampHeight,growShortLamp} from './lamp-min-height.js?v=1';
 import {createLampShowroom} from './lamp-showroom.js?v=3';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
-import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=tailored-2';
+import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=height-200-3';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
 import {setupLampAssembly} from './lamp-assembly.js?v=2';
 import {setupLampCustomEditor} from './lamp-custom-editor.js?v=tailored-2';
 import {grillePreview} from './lamp-grilles.js';
-import {isSilhouette} from './lamp-silhouettes.js?v=beam-4';
+import {isSilhouette} from './lamp-silhouettes.js?v=shoji-closed-5';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -16,7 +17,7 @@ import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
 import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=height150-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=tailored-light-4';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=shoji-closed-5';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
@@ -314,7 +315,7 @@ function fieldValue(field){
 
 function drawScene(){
   if(lampShowroom?.active){lampShowroom.render(renderer);return;}
-  if(studio&&stripGain.value>0) studio.render();
+  if(studio&&stripGain.value>0&&!model?.led?.enclosed) studio.render();
   else if(renderer) renderer.render(scene,plateControls?.enabled?plateCamera:camera);
 }
 const requestDraw=renderWhileVisible(drawScene);
@@ -430,7 +431,7 @@ function requestBuild(){
     const tower=['pagodaLantern','decoTower'].includes(style);
     const minWidth=tower?56:['modular','cyber'].includes(style)?52:48;
     $('bottom').min=minWidth;
-    $('bottom').max=wide?400:tower?200:210;
+    $('bottom').max=wide?400:style==='tsuki'?230:tower?200:210;
     if(document.activeElement!==$('bottom')){
       $('bottom').value=Math.min(Number($('bottom').max),Math.max(minWidth,$('bottom').valueAsNumber));
     }
@@ -442,6 +443,16 @@ function requestBuild(){
   if(id==='lamp')params.basicPagoda=params.basicPagoda&&params.architecture==='pagoda'&&params.sides===4;
   if(id==='lamp'&&params.socket==='strip')params.mount=lampSocketSizes.strip;
   if(readLampCustom)Object.assign(params,readLampCustom(params));
+  if(id==='lamp'){
+    const {height,bottom}=lampMinDimensions(params);
+    const heightField=$('height'),widthField=$('bottom');
+    heightField.min=Math.max(Number(heightField.min),height);
+    widthField.min=Math.max(Number(widthField.min),bottom);
+    Object.assign(params,constrainLampDimensions(params));
+    for(const input of [widthField,heightField]){
+      if(document.activeElement!==input&&Number(input.value)!==params[input.id])input.value=params[input.id];
+    }
+  }
   for(const field of tool.fields){
     if(field.when) $(field.id).closest('label').hidden=!field.when(params);
     if(field.type==='range') $(field.id).closest('label').firstElementChild.textContent=field.label+' · '+params[field.id];
@@ -459,13 +470,31 @@ function requestBuild(){
   }
   if(wasm&&!document.hidden) pending=setTimeout(()=>build(params,version),75);
 }
+function buildAtMinimum(p,holes=[]){
+  let params=constrainLampDimensions(p);
+  for(let trial=0;trial<4;trial++){
+    const result=layout(wasm,lamp,params,null,holes);
+    if(lampHeight(result.view)>=minAssembledLampHeight-.0001)return {result,params};
+    const grown=growShortLamp(params,result.view);
+    if(!grown)break;
+    params=grown;
+  }
+  throw new Error('В текущей конфигурации высота в сборе меньше 200 мм. Увеличьте высоту корпуса или измените крышу.');
+}
 async function build(params,version){
   try{
     let artwork=svg;
     if(id==='badge-table') artwork=await badgeArtwork(params);
     if(version!==revision||document.hidden) return;
     buildNeeded=false;
-    const next=layout(wasm,builders[id],params,artwork,id==='lamp'?holeUI?.holes():undefined);
+    let next;
+    if(id==='lamp'){
+      const ensured=buildAtMinimum(params,holeUI?.holes()??[]);
+      next=ensured.result;params=ensured.params;
+      for(const field of [$('height'),$('bottom')]){
+        if(document.activeElement!==field&&Number(field.value)!==params[field.id])field.value=params[field.id];
+      }
+    }else next=layout(wasm,builders[id],params,artwork);
     const weight=(next.massVolume!=null?next.massVolume*density[params.material]:
       next.stl.reduce((sum,part)=>sum+Math.abs(part.volume)*density[part.material||params.material],0))/1000;
     const first=!fitted;
@@ -590,7 +619,9 @@ function configureStrip(route,mode,power,showEmitter){
     light.color.copy(stripTint(mode,t));
     // Three.js distances in this scene are in millimetres. Preview exposure
     // remains relative, not a measured lux value, until a sample is calibrated.
-    light.userData.flux=weight*82;
+    // In a closed light chamber its LEDs do not act as floor spotlights.
+    // The light that leaves the lamp is the transmitted panel light.
+    light.userData.flux=route.enclosed?0:weight*82;
   });
   if(showEmitter){
     stripShape=new THREE.Group();
@@ -612,8 +643,8 @@ function configureStrip(route,mode,power,showEmitter){
 // Finite LED emitters with the specified 120° beam interpreted as half
 // intensity at 60°. The PETG layer uses a soft scattering approximation,
 // anchored by the observed loss of LED dots at 20 mm through a 0.8 mm wall.
-function ledDiffuser(material,wall,photoStyle){
-  const photoBounce={value:({origami:.88,tsuki:.78,noren:.48,deco:.32,shoji:.28,wave:.75})[photoStyle]??(photoStyle?.2:0)};
+function ledDiffuser(material,wall,photoStyle,enclosed=false){
+  const photoBounce={value:enclosed?.48:(({origami:.88,tsuki:.78,noren:.48,deco:.32,shoji:.28,wave:.75})[photoStyle]??(photoStyle?.2:0))};
   const wallMm={value:Math.max(.4,Math.min(3,Number(wall)||.8))};
   material.customProgramCacheKey=()=> 'physical-led-diffuser-1';
   material.onBeforeCompile=shader=>{
@@ -828,7 +859,7 @@ function renderModel(){
     }
     if(diffuser){
       // Emission is calculated from the strip; the housing never glows on its own.
-      ledDiffuser(mesh.material,model.params.wall,photo?model.params.architecture:null);
+      ledDiffuser(mesh.material,model.params.wall,photo?model.params.architecture:null,model.led?.enclosed);
       if(photo&&power>0)mesh.material.color.multiplyScalar(.30);
       mesh.material.roughness=.65;
       mesh.material.opacity=photo?.995:.87;
@@ -983,6 +1014,7 @@ async function exportModel(type){
     feedback.textContent=error.message||'Не удалось подготовить файл.';
   }
 }
+if(id==='lamp')for(const el of [$('height'),$('bottom')])el.addEventListener('blur',requestBuild);
 $('workshop-stl').onclick=()=>exportModel('stl');
 $('workshop-all-plates')?.addEventListener('click',()=>exportModel('all-plates'));
 $('workshop-3mf').onclick=()=>exportModel('3mf');
@@ -994,7 +1026,7 @@ $('workshop-back')?.addEventListener('click',()=>setView('back'));
 function sampleLamp(key){
   const params={...Object.fromEntries(fields.map(f=>[f.id,f.value])),...lampStyles[key],glowMode:'amber'};
   if(params.socket==='strip')params.mount=lampSocketSizes.strip;
-  return layout(wasm,lamp,params,null);
+  return buildAtMinimum(params).result;
 }
 
 const query=new URLSearchParams(location.search);

@@ -20,8 +20,8 @@ function bar(m,a,b,width){
 
 function shoji(s){
   const {m,w,h,rail}=s;
-  // The screens share one open lower passage. Side returns stop above
-  // the strip and the three lids reflect stray light back into the panes.
+  // A solid lower apron hides the tape; the two side returns meet the
+  // pedestal so the only intentional optical exit is through the panels.
   const gap=.4,front=-7,back=9;
   for(const [i,[center,share,rise]] of [[-.36,.28,.74],[0,.44,1],[.36,.28,.81]].entries()){
     const x=center*w,width=share*w-gap,top=h*rise,bottom=Math.max(6,h*.105);
@@ -44,7 +44,8 @@ function shoji(s){
       }
       motif.push(bar(m,points[0],points[2],.85),bar(m,[cx,bottom],[cx,top],.85));
     }
-    const legs=[],rearLegs=[];
+    const apron=m.round(width,bottom+.42,.12,x,(bottom+.42)/2);
+    const legs=[apron],rearLegs=[apron];
     for(const side of [-1,1]){
       const root=x+side*(width-leg)/2;
       legs.push(m.round(leg,bottom+4,.15,root,(bottom-2)/2));
@@ -52,8 +53,9 @@ function shoji(s){
       rearLegs.push(m.round(leg,bottom+4,.15,root,(bottom-2)/2));
       s.slot(leg,root,back,1);
       const span=back-front-s.frameDepth;
-      s.part(m.box(span,H,1,0,H/2),'Боковина ширмы '+(i+1),s.p.body,
-        solid=>m.move(m.rotate(solid,[90,0,90]),[x+side*(width-1)/2-.5,back-span/2,s.deck+bottom]),
+      const outer=(i===0&&side<0)||(i===2&&side>0),start=outer?0:bottom;
+      s.part(m.box(span+.03,top-start,1,0,(top-start)/2),'Боковина ширмы '+(i+1),s.p.body,
+        solid=>m.move(m.rotate(solid,[90,0,90]),[x+side*(width-1)/2-.5,back-span/2,s.deck+start]),
         false,[side*6,7,10]);
     }
     s.screen(frame,'Секция Сёдзи '+(i+1),front,m.sectionUnion(motif),false,legs);
@@ -221,7 +223,7 @@ const builders={shoji,noren,origami,bamboo,tsuki};
 const assemblyNotes={
   noren:'Приклейте боковины к основанию и перекладине. Приклейте верхние кромки полотен под перекладиной.',
   origami:'Соедините грани по рёбрам изнутри и приклейте нижние грани к основанию. Верхняя крышка закрывает сборку.',
-  shoji:'Вставьте передние и задние стойки в два ряда пазов. Четыре опоры основания установите попарно спереди и сзади.',
+  shoji:'Вставьте передние и задние стойки в два ряда пазов. Наклейте ленту внутри основания за нижней планкой. Боковины доведите до основания, чтобы свет не выходил через щели.',
   tsuki:'Вставьте обе опоры диска в отдельные пазы основания. Посадите диск на обе полки, установите дугу и закрепите диск ободом.',
   bamboo:'Приклейте рассеиватели за световыми щелями и установите пластины в пазы.',
 };
@@ -271,8 +273,8 @@ export function silhouetteLamp(m,p){
   const baseDepth=screenLamp?32:folded?depth*.58+12:depth+8;
   const baseWidth=folded?w*.51+12:moon?w*.72+8:w+12;
   const base=m.round(baseWidth,baseDepth,moon?baseDepth/2:3);
-  const y=screenLamp?.5:moon||curtain?Math.min(22,baseDepth/2-6):raised?14:0;
-  const length=folded?w*.34:curtain?w*.76:moon?w*.36:raised?w*.65:w-8;
+  const y=screenLamp?3.7:moon||curtain?Math.min(22,baseDepth/2-6):raised?14:0;
+  const length=folded?w*.34:curtain?w*.76:moon?w*.36:raised?w*.65:screenLamp?w-15:w-8;
   const x=moon?w*.45*.29:0,feed=stalk?0:x-length/2;
   const cableY=raised?y+4:y;
   const exit=p.wire?[feed,baseDepth/2,lift?lift/2:1.5]:null;
@@ -318,13 +320,15 @@ export function silhouetteLamp(m,p){
     cuts.push(straightTrack(m,length,y,baseHeight));
     const sections=Math.ceil(length/123),segment=length/sections;
     for(let i=0;i<sections;i++){
-      const support=tiltedTrack(m,segment-.12,y,deck-1.2,folded?55:15);
+      const angle=folded?55:Math.max(7,Math.min(25,Math.atan2(y+5.25,h*.43)*180/Math.PI));
+      const support=tiltedTrack(m,segment-.12,y,deck-1.2,angle);
       const x=-length/2+segment*(i+.5);
       part(support.solid,'Держатель LED · наклонная площадка '+(i+1),p.body,
         solid=>m.move(solid,[x,0,0]),false,[0,0,10]);
       if(i===0){
         led.points=led.points.map(([x])=>[x,support.y,support.z]);
         led.direction=support.direction;
+        if(screenLamp)led.enclosed=true;
         led.location='на наклонной площадке в основании, диодами к рассеивателю';
       }
     }
