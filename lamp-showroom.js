@@ -23,7 +23,9 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),material);
     mesh.position.set(x,y,z);scene.add(mesh);return mesh;
   }
-  const rows=Math.ceil(styles.length/4),shelfY=108,shelfGap=175,rackHeight=rows*shelfGap+110,deskY=-326;
+  const rows=Math.ceil(styles.length/4),firstShelf=12,shelfGap=178,shelfY=108;
+  const displayY=shelfY-47,maxModelHeight=142,rackBottom=-15,deskY=-326;
+  const rackTop=firstShelf+(rows-1)*shelfGap+maxModelHeight+28,rackHeight=rackTop-rackBottom;
   block(1900,24,rackHeight+200,0,shelfY+165,(rackHeight+100)/2,wall);
   block(1900,1800,24,0,-350,-116,edge);
   for(let x=-900;x<=900;x+=28)block(9,13,rackHeight+140,x,shelfY+148,rackHeight/2+30,slats);
@@ -31,16 +33,17 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   block(905,25,57,0,deskY-140,-38,edge);
   for(const x of [-407,407])for(const y of [deskY-135,deskY+125])block(34,47,100,x,y,-76,metal);
   for(let row=0;row<rows;row++){
-    const z=12+shelfGap*row;
+    const z=firstShelf+shelfGap*row;
     block(940,220,18,0,shelfY,z-9,wood);
-    block(936,18,27,0,shelfY-109,z-11,edge);
+    block(936,16,15,0,shelfY-109,z-8,edge);
     if(row){
       block(916,7,3,0,shelfY+75,z-20,lightBar);
       const lamp=new THREE.PointLight(0xffb367,39000,580,2);
       lamp.position.set(0,shelfY+53,z-25);scene.add(lamp);
     }
   }
-  for(const x of [-463,463])block(16,222,rackHeight,x,shelfY,(rackHeight-25)/2,metal);
+  block(946,225,13,0,shelfY,rackTop-6.5,edge);
+  for(const x of [-463,463])block(16,222,rackHeight,x,shelfY,(rackTop+rackBottom)/2,metal);
   scene.add(new THREE.HemisphereLight(0xffecd8,0x4c4151,2.03));
   for(const [x,y,z,power] of [[-440,-660,660,130000],[455,-680,630,105000],[0,-770,321,57000]]){
     const light=new THREE.PointLight(0xffe1bc,power,1300,2);light.position.set(x,y,z);scene.add(light);
@@ -90,18 +93,18 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   scene.add(stageKey,stageKey.target);
   const style=document.createElement('style');
   style.textContent=`
-    .suite-layout.lamp-showroom-active{display:block!important}
+    .suite-layout.lamp-showroom-active{display:block!important;height:auto;min-height:0}
     .lamp-showroom-active .suite-settings,.lamp-showroom-active .suite-footer,.lamp-showroom-active #lamp-assembly,.lamp-showroom-active #lamp-photo-note{display:none!important}
-    .lamp-showroom-active .suite-preview{width:100%;min-width:0}
-    .lamp-showroom-active .suite-scene{height:clamp(380px,69vh,840px);touch-action:none}
+    .lamp-showroom-active .suite-preview{display:flex;flex-direction:column;width:100%;min-width:0}
+    .lamp-showroom-active .suite-scene{height:clamp(255px,calc(100dvh - 158px),1080px);flex:none;touch-action:none}
     .lamp-showroom-active .suite-scene canvas{touch-action:none}
     .suite-camera.is-showroom>:not(.lamp-showroom-exit){display:none!important}
-    .lamp-showroom-list{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;min-width:0;padding:.5rem}
+    .lamp-showroom-list{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;min-width:0;padding:.5rem .75rem .6rem;background:#18191b;border-top:1px solid #44362c}
     .lamp-showroom-list[hidden],.lamp-showroom-exit[hidden],.lamp-showroom-enter[hidden]{display:none!important}
     .lamp-showroom-list select{max-width:100%;min-width:0;color:#ffebda;background:#2c231e;padding:.42rem;border:1px solid #aa8565;border-radius:.35rem}
-    .lamp-showroom-list output{flex-basis:100%;font-size:.83rem;color:#ffe1b8;max-width:100%}
+    .lamp-showroom-list output{flex-basis:100%;font-size:.83rem;color:#ffe1b8;max-width:100%;overflow-wrap:anywhere}
     .lamp-showroom-fade{position:absolute;inset:0;z-index:35;pointer-events:none;background:#130f0e;opacity:0;transition:opacity .2s ease}
-    @media(max-width:600px){.lamp-showroom-active .suite-scene{height:clamp(390px,66vh,680px)}}
+    @media(max-width:600px){.lamp-showroom-active .suite-scene{height:clamp(255px,calc(100dvh - 203px),640px)}}
     @media(prefers-reduced-motion:reduce){.lamp-showroom-fade{transition:none}}
   `;
   document.head.append(style);
@@ -123,9 +126,9 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   hud.append(list,overview,open,status);viewport.after(hud);
   const slots=new Map(),hitList=[];
   for(const [i,[key,label]] of styles.entries()){
-    const x=(i%4-1.5)*220,z=12+Math.floor(i/4)*shelfGap;
-    const holder=new THREE.Group();holder.position.set(x,shelfY,z+1);scene.add(holder);
-    const stand=block(146,108,3,x,shelfY,z+1.4,edge);
+    const x=(i%4-1.5)*220,z=firstShelf+Math.floor(i/4)*shelfGap;
+    const holder=new THREE.Group();holder.position.set(x,displayY,z+1);scene.add(holder);
+    const stand=block(146,105,3,x,displayY,z+1.4,edge);
     stand.userData.showroomKey=key;hitList.push(stand);
     slots.set(key,{key,label,holder,stand,size:new THREE.Vector3(110,75,125),ready:false,failed:false});
     list.add(new Option(label,key));
@@ -166,7 +169,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     if(bounds.isEmpty())throw new Error('Empty model');
     bounds.getSize(slot.size);
     const center=bounds.getCenter(new THREE.Vector3());
-    const s=Math.min(1,160/Math.max(slot.size.x,1),115/Math.max(slot.size.y,1),146/Math.max(slot.size.z,1));
+    const s=Math.min(1,160/Math.max(slot.size.x,1),115/Math.max(slot.size.y,1),maxModelHeight/Math.max(slot.size.z,1));
     slot.holder.scale.setScalar(s);
     for(const mesh of slot.holder.children)mesh.position.set(-center.x,-center.y,-bounds.min.z+3/s);
     slot.size.multiplyScalar(s);slot.ready=true;
@@ -189,19 +192,19 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     camera.position.copy(position);aim.copy(target);camera.lookAt(aim);
   }
   function home(){
-    const target=new THREE.Vector3(0,shelfY,rackHeight*.415);
+    const target=new THREE.Vector3(0,shelfY,(rackTop+rackBottom)/2);
     // Keep the entire display visible while filling as much of the viewport as possible.
     // The shallow angle keeps the top lamps clear of the shelf above.
-    const direction=new THREE.Vector3(.075,-1,.14).normalize();
+    const direction=new THREE.Vector3(.065,-1,.055).normalize();
     const test=camera.clone(),corner=new THREE.Vector3();
     const base=target.clone();
     const fits=distance=>{
       test.position.copy(base).addScaledVector(direction,distance);test.lookAt(base);
       test.updateMatrixWorld(true);
-      for(const x of [-474,474])for(const y of [shelfY-113,shelfY+111]){
-        for(const z of [-17,12+(rows-1)*shelfGap+150]){
+      for(const x of [-474,474])for(const y of [shelfY-118,shelfY+114]){
+        for(const z of [rackBottom,rackTop]){
           corner.set(x,y,z).project(test);
-          if(Math.abs(corner.x)>.93||Math.abs(corner.y)>.94)return false;
+          if(Math.abs(corner.x)>.92||Math.abs(corner.y)>.92)return false;
         }
       }
       return true;
@@ -242,9 +245,9 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       card.position.set(-Math.max(58,size.x*.33),-Math.max(39,size.y/2+13),0);card.rotation.z=.16;
       ruler.position.set(5,-Math.max(83,size.y/2+43),0);ruler.rotation.z=-.09;
       stage.visible=true;scaleProps.visible=true;stageKey.visible=true;
-      const target=stagePos.clone().add(new THREE.Vector3(18,-12,Math.max(40,size.z*.48)));
+      const target=stagePos.clone().add(new THREE.Vector3(camera.aspect<1?35:18,-12,Math.max(40,size.z*.48)));
       const span=Math.max(231,size.x+125),aspect=Math.max(.45,camera.aspect);
-      const distance=Math.max(270,size.z*2.15,span*1.52/Math.min(1.33,aspect));
+      const distance=Math.max(270,size.z*2.15,span*(aspect<1?1.64:1.52)/Math.min(1.33,aspect));
       const angle=slot.key==='wave'?-.40:.39;
       placeCamera(target.clone().add(new THREE.Vector3(angle,-.96,.28).multiplyScalar(distance)),target);
       requestDraw();

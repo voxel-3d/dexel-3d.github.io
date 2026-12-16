@@ -1,4 +1,4 @@
-import {createLampShowroom} from './lamp-showroom.js?v=2';
+import {createLampShowroom} from './lamp-showroom.js?v=3';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
 import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=compact-tabs-1';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
@@ -14,7 +14,7 @@ import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js?v=all-plates-1';
 import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
-import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=refine-six-1';
+import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=height150-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
 import {lamp,vasePlanter} from './workshop-vessels.js?v=wave-2';
 import {cabinet} from './workshop-cabinet.js';
