@@ -1,11 +1,11 @@
 import {createLampShowroom} from './lamp-showroom.js?v=3';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
-import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=compact-tabs-1';
+import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=tailored-2';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
-import {setupLampAssembly} from './lamp-assembly.js?v=1';
-import {setupLampCustomEditor} from './lamp-custom-editor.js?v=annex-1';
+import {setupLampAssembly} from './lamp-assembly.js?v=2';
+import {setupLampCustomEditor} from './lamp-custom-editor.js?v=tailored-2';
 import {grillePreview} from './lamp-grilles.js';
-import {isSilhouette} from './lamp-silhouettes.js?v=wave-led-3';
+import {isSilhouette} from './lamp-silhouettes.js?v=beam-4';
 import {fitVisibleMeshes} from './cad-camera-fit.js';
 import {dimensionStepper} from './cad-steppers.js';
 import * as THREE from 'three';
@@ -16,7 +16,7 @@ import {sendCADOrder} from './cad-order.js';
 import {parseSVG} from './chevron-emblems.js';
 import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=height150-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=wave-led-3';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=tailored-light-4';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
@@ -517,6 +517,25 @@ const palette=[0x219dff,0xbf4fff,0xff6694,0xffc145];
 
 // DLED 9924: 60 emitters/m. Group neighbouring emitters only for the preview
 // shader budget; share the same CAD route and emit toward the actual aperture.
+function stripNormal(route,point){
+  return route.direction?new THREE.Vector3(...route.direction).normalize():route.helix?
+    new THREE.Vector3(point.x,point.y,0).normalize():route.vertical?new THREE.Vector3(0,-1,0):new THREE.Vector3(0,0,1);
+}
+function stripSegment(route,a,b){
+  const center=a.clone().lerp(b,.5),along=b.clone().sub(a),length=along.length();
+  if(length<.001)return null;
+  along.divideScalar(length);
+  const normal=stripNormal(route,center);
+  normal.addScaledVector(along,-normal.dot(along));
+  if(normal.lengthSq()<.001){
+    normal.copy(Math.abs(along.z)<.7?new THREE.Vector3(0,0,1):new THREE.Vector3(0,-1,0));
+    normal.addScaledVector(along,-normal.dot(along));
+  }
+  normal.normalize();
+  const width=new THREE.Vector3().crossVectors(normal,along).normalize();
+  return new THREE.BoxGeometry(length,route.stripWidth??7,route.stripThickness??1)
+    .applyMatrix4(new THREE.Matrix4().makeBasis(along,width,normal)).translate(...center.toArray());
+}
 function sampleLightStrip(route,maximum=STRIP_SAMPLES){
   const vertices=(route?.points??[]).map(p=>new THREE.Vector3(...p));
   const lengths=vertices.slice(1).map((b,i)=>b.distanceTo(vertices[i]));
@@ -530,8 +549,7 @@ function sampleLightStrip(route,maximum=STRIP_SAMPLES){
     const t=(start+end)/(2*diodes),run=t*length;
     while(cursor+1<lengths.length&&offset+lengths[cursor]<run){offset+=lengths[cursor++];}
     const position=vertices[cursor].clone().lerp(vertices[cursor+1],lengths[cursor]?(run-offset)/lengths[cursor]:0);
-    const direction=route.direction?new THREE.Vector3(...route.direction).normalize():route.helix?new THREE.Vector3(position.x,position.y,0).normalize():
-      route.vertical?new THREE.Vector3(0,-1,0):new THREE.Vector3(0,0,1);
+    const direction=stripNormal(route,position);
     points.push({position,direction,weight,t});
   }
   return {length,points};
@@ -583,11 +601,8 @@ function configureStrip(route,mode,power,showEmitter){
     if(route.helix)add(windingMesh(route.points,route.helix),.5);
     else for(let i=1;i<route.points.length;i++){
       const a=new THREE.Vector3(...route.points[i-1]),b=new THREE.Vector3(...route.points[i]);
-      const along=b.clone().sub(a);if(along.lengthSq()<.001)continue;
-      const geom=new THREE.BoxGeometry(along.length(),route.vertical?1:7,route.vertical?7:1);
-      const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1,0,0),along.normalize());
-      geom.applyQuaternion(q).translate(...a.lerp(b,.5).toArray());
-      add(geom,(i-.5)/(route.points.length-1));
+      const geom=stripSegment(route,a,b);
+      if(geom)add(geom,(i-.5)/(route.points.length-1));
     }
     stripFixture.add(stripShape);
   }
@@ -746,7 +761,8 @@ function windingMesh(points,{radius,pitch}){
   return geometry;
 }
 
-function showRoute({points,vertical,cable,exit,helix,mountView,stripWidth=10,stripThickness=1}){
+function showRoute(routeInfo){
+  const {points,cable,exit,helix,mountView}=routeInfo;
   function mark(geometry,color,name){
     const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,depthTest:mountView==='wavePlinth'||!!helix&&name==='LED'}));
     mesh.name=name;
@@ -755,9 +771,8 @@ function showRoute({points,vertical,cable,exit,helix,mountView,stripWidth=10,str
   }
   if(helix)mark(windingMesh(points,helix),'#ffcf47','LED');
   else for(let i=1;i<points.length;i++){
-    const a=points[i-1],b=points[i];
-    const dims=b.map((v,j)=>v!==a[j]?Math.abs(v-a[j])+(points.length>2?10:0):(j===(vertical?1:2)?stripThickness:stripWidth));
-    mark(new THREE.BoxGeometry(...dims).translate(...b.map((v,j)=>(v+a[j])/2)),'#ffcf47','LED');
+    const segment=stripSegment(routeInfo,new THREE.Vector3(...points[i-1]),new THREE.Vector3(...points[i]));
+    if(segment)mark(segment,'#ffcf47','LED');
   }
   if(exit){
     const route=new THREE.CurvePath();
@@ -775,7 +790,7 @@ function renderModel(){
   const waveMount=view==='led'&&model.led?.mountView==='wavePlinth';
   const selected=lampPartPicker?.value;
   const printPart=view==='print'&&selected?model.stl[Number(selected)]:null;
-  const parts=view==='led'?model.view.filter(p=>(waveMount&&p.name==='Нижняя крышка основания')||/^(Стойка LED|Муфта LED|Основание|Опора|Задняя крышка|Верхняя плита|Арочный фасад|Торцевая|Нижняя обвязка)/.test(p.name)):
+  const parts=view==='led'?model.view.filter(p=>(waveMount&&p.name==='Нижняя крышка основания')||/^(Стойка LED|Муфта LED|Держатель LED|Основание|Опора|Задняя крышка|Верхняя плита|Арочный фасад|Торцевая|Нижняя обвязка)/.test(p.name)):
     printPart?[centerPrintPart(printPart)]:(view==='exploded'?model.exploded:
     view==='assembly'||guide||photo?model.view:null)||(platePicker?model.parts.filter(onPlate):model.parts);
   const lighting=id==='lamp'&&view!=='print'&&view!=='led';
@@ -913,8 +928,8 @@ function description(current){
   });
   if(current.lightArea!=null)values.push('Открытая площадь окон · '+format.format(current.lightArea/100)+' см²');
   if(current.params.manualWall)values.push('Ручной рисунок · '+current.params.manualWall.cols+' × '+current.params.manualWall.rows);
-  const accessories=current.params.accessories?.filter(item=>item.enabled);
-  if(accessories?.length)values.push('Навесные элементы · '+accessories.length);
+  const accessories=current.view?.filter(item=>item.name.startsWith('Декор · '));
+  if(accessories?.length)values.push(...accessories.map(item=>item.name));
   if(id==='lamp')values.push('Корпус — '+current.params.body,'Рассеиватель — '+current.params.accent);
   let dimensions=current.dimensions;
   if(id==='lamp'&&current.view){

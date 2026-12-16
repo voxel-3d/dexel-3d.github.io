@@ -32,6 +32,13 @@
 .lamp-custom-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
 .lamp-custom-grid > * { min-width: 0; overflow-wrap: anywhere; }
 .lamp-custom-grid > button { white-space: normal; }
+.lamp-custom-grid > label:has(> input[name="accessory-enabled"]) {
+  grid-column: 1 / -1;
+  overflow-wrap: normal;
+}
+.lamp-custom-grid > label:has(> input[name="accessory-enabled"]) > input { grid-area: 1 / 1; }
+.lamp-custom-grid > label:has(> input[name="accessory-enabled"]) > span { grid-area: 1 / 2; min-width: 0; overflow-wrap: normal; }
+
 .lamp-wall-grid {
   display: grid; width: 100%; gap: 3px; margin-block: .6rem;
   grid-template-columns: repeat(var(--wall-columns), minmax(0, 1fr));

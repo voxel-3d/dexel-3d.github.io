@@ -1,6 +1,6 @@
 import {needsJoint} from './lamp-plates.js';
 import {single} from './workshop-solid.js';
-import {lineRoute} from './lamp-routing.js';
+import {lineRoute,tiltedTrack} from './lamp-routing.js?v=aim-1';
 
 // Shape-preserving cubic Hermite interpolation. Flat tangents at each
 // turning point keep the crater and the low foothills free of overshoot.
@@ -145,8 +145,19 @@ export function fujiLamp(m,p){
   // lead changes direction; the adhesive LED strip stays straight.
   const portX=-w/2-3;
   const exit=p.wire?[portX,halfDepth,foot+floor+1.5]:null;
-  const led=lineRoute(length,0,foot+floor,exit,
-    'одним куском до '+length+' мм, слева направо по собранному мосту без резки и пайки');
+  const sectionsCount=Math.ceil(length/123),sectionLength=length/sectionsCount;
+  let led;
+  for(let i=0;i<sectionsCount;i++){
+    const wedge=tiltedTrack(m,sectionLength-.12,0,foot+floor,35);
+    const x=-length/2+sectionLength*(i+.5),name='Держатель LED · наклон к склону '+(i+1);
+    groups.push(single(wedge.solid,name,p.body));
+    const mounted={solid:m.move(wedge.solid,[x,0,0]),name,color:p.body};
+    view.push(mounted);exploded.push({...mounted,solid:m.move(mounted.solid,[0,0,10])});
+    if(i===0){
+      led=lineRoute(length,wedge.y,wedge.z,exit,'по наклонной площадке, диодами к склону');
+      led.direction=wedge.direction;
+    }
+  }
   led.width=channel;
   led.depth=recess;
   if(exit){
@@ -183,5 +194,5 @@ export function fujiLamp(m,p){
     view.push({solid,name,color:p.body});
     exploded.push({solid:m.move(solid,[side*25,0,-23]),name,color:p.body});
   }
-  return {groups,view,exploded,led,note:'Печатайте панели плашмя. '+(plinthKeys||panelKeys?'Состыкуйте разрезанные детали по шипам с зазором 0,2 мм. ':'')+'Проклейте швы кожуха изнутри и оклейте заднюю стенку белой матовой светоотражающей плёнкой до вершины. Уложите ленту, вставьте кожух, матовый рассеиватель под кромку, склон и оба ряда холмов.'+(exit?' Выведите провод назад и приклейте крышку канала.':'')};
+  return {groups,view,exploded,led,note:'Печатайте панели плашмя. '+(plinthKeys||panelKeys?'Состыкуйте разрезанные детали по шипам с зазором 0,2 мм. ':'')+'Проклейте швы кожуха изнутри и оклейте заднюю стенку белой матовой светоотражающей плёнкой до вершины. Состыкуйте наклонные площадки, уложите ленту диодами к склону, вставьте кожух, матовый рассеиватель под кромку, склон и оба ряда холмов.'+(exit?' Выведите провод назад и приклейте крышку канала.':'')};
 }

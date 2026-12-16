@@ -1,7 +1,7 @@
-import {japaneseLamp} from './lamp-japanese.js?v=3';
-import {fujiLamp} from './lamp-fuji.js?v=refine-six-1';
+import {japaneseLamp} from './lamp-japanese.js?v=4';
+import {fujiLamp} from './lamp-fuji.js?v=beam-2';
 import {needsJoint} from './lamp-plates.js';
-import {lineRoute,straightTrack} from './lamp-routing.js';
+import {lineRoute,straightTrack,tiltedTrack} from './lamp-routing.js?v=aim-1';
 import {decoLamp} from './lamp-deco.js?v=ref-shape-1';
 import {single} from './workshop-solid.js';
 
@@ -314,7 +314,21 @@ export function silhouetteLamp(m,p){
       solid=>m.move(m.rotate(solid,[90,0,0]),[0,y+.9,deck]),false,[0,45,20]);
     led.vertical=true;
     led.points=[[feed,y,deck+z],[x+length/2,y,deck+z]];
-  }else cuts.push(straightTrack(m,length,y,baseHeight));
+  }else{
+    cuts.push(straightTrack(m,length,y,baseHeight));
+    const sections=Math.ceil(length/123),segment=length/sections;
+    for(let i=0;i<sections;i++){
+      const support=tiltedTrack(m,segment-.12,y,deck-1.2,folded?55:15);
+      const x=-length/2+segment*(i+.5);
+      part(support.solid,'Держатель LED · наклонная площадка '+(i+1),p.body,
+        solid=>m.move(solid,[x,0,0]),false,[0,0,10]);
+      if(i===0){
+        led.points=led.points.map(([x])=>[x,support.y,support.z]);
+        led.direction=support.direction;
+        led.location='на наклонной площадке в основании, диодами к рассеивателю';
+      }
+    }
+  }
   // A through port lets the cable pass below all panel seats. The
   // underside groove has a self-supporting pitched roof.
 
@@ -351,5 +365,5 @@ export function silhouetteLamp(m,p){
     part(m.slice(m.subtract(pad,m.inner(pad,1.2)),lift),'Опора основания',p.body,
       solid=>m.move(solid,[side*(folded?baseWidth*.39:moon?baseWidth*.38:w*.4),0,0]),false,[side*13,0,-11]);
   }
-  return {groups,view,exploded,led,note:(raised?'Приклейте ленту между бортиками задника до установки панелей. ':'')+assemblyNotes[p.architecture]+' Печатайте панели плашмя.'};
+  return {groups,view,exploded,led,note:(raised?'Приклейте ленту между бортиками задника до установки панелей. ':'Приклейте наклонную площадку в паз и направьте ленту к рассеивателю. ')+assemblyNotes[p.architecture]+' Печатайте панели плашмя.'};
 }

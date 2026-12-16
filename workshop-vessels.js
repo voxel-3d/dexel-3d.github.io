@@ -1,11 +1,12 @@
+import {attachTailoredAccessories} from './lamp-tailored-mount.js?v=1';
 import {extraTower} from './lamp-extra-towers.js?v=refine-six-1';
 import {industrialTower} from './lamp-industrial.js?v=refine-six-1';
 import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
 import {tieredPagoda} from './lamp-tiered.js?v=ref-shape-1';
 import {lineRoute,straightTrack} from './lamp-routing.js';
-import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js?v=wave-led-3';
+import {isSilhouette,silhouetteLamp} from './lamp-silhouettes.js?v=beam-4';
 import {basicPagoda} from './lamp-basic-pagoda.js?v=refine-six-1';
-import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset,referenceBio,bioRibbonPhase} from './lamp-architecture.js?v=refine-six-1';
+import {crown,lampArchitecture,lampFootprint,lampRegister,petalOffset,referenceBio,bioRibbonPhase} from './lamp-architecture.js?v=bio-feet-2';
 import {single,tau} from './workshop-solid.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -161,6 +162,10 @@ export function vasePlanter(m,p,art,wasm){
 }
 
 export function lamp(m,p,art,wasm){
+  const built=buildLamp(m,p,art,wasm);
+  return attachTailoredAccessories(m,p,built);
+}
+function buildLamp(m,p,art,wasm){
   if(['pagodaLantern','decoTower'].includes(p.architecture))return extraTower(m,p);
   if(['modular','cyber'].includes(p.architecture)&&p.sides===4&&p.pattern==='modular'&&
     p.profile==='polygon'&&p.plinth==='facets'&&p.socket==='strip'&&p.roof==='terrace'&&
@@ -254,7 +259,7 @@ export function lamp(m,p,art,wasm){
   const cablePort=p.wire?m.move(m.cylinder(2.25,floor+.15,-.1),[0,trackY,0]):null;
   const base=m.clipped(spindle?spindleSeat(m,deck,floor):deck,[...(recess?[recess]:[]),...(cablePort?[cablePort]:[]),...slots,...(outlet&&!p.feet?[outlet]:[])]);
   const lifted=m.move(m.rotate(shade,[0,0,21]),[0,0,floor]);
-  const result=lampArchitecture(m,wasm,p,clearance,shade,lifted,base,floor);
+  const result=lampArchitecture(m,wasm,p,clearance,shade,lifted,base,floor,lower);
   const lift=p.feet?6:0;
   if(spindle)return withSpindle(m,p,result,lift+floor,lift+floor+p.height-5,[0,rear,lift?lift/2:1.5]);
   const led=lineRoute(length,trackY,lift+floor-1.2,p.wire?[0,rear,lift?lift/2:1.5]:null,'внутри основания вдоль хорды');

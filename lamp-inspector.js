@@ -9,6 +9,7 @@ export function lampFieldNode(id){
 }
 export function lampMeshNode(part){
   const n=part.name??'';
+  if(n.startsWith('Декор · '))return 'annex';
   if(/основан|цокол|подставк|ножк|дно|нижняя обвяз|опор/i.test(n))return 'base';
   if(/LED|сердечник|намотк/i.test(n))return 'led';
   if(part.glow||/рассеивател|реш[ёе]тк|экран|вставк|лунный диск/i.test(n))return 'diffuser';
@@ -69,7 +70,6 @@ export function createLampInspector({form,sections,scene,viewport,group,camera,v
     tabs.append(button);panel.append(content);
     if(key==='part')content.append(detailPrompt,detailLabel,detailActions);
     if(key==='holes')content.append(addCut);
-    if(key==='addons')content.append(el('p','','Боковые детали доступны у башенных моделей. Выберите сторону или угол, а затем проверьте место стыка.'));
   }
   if(getComputedStyle(viewport).position==='static')viewport.style.position='relative';
   const tip=el('div','lamp-part-tip');tip.hidden=true;viewport.append(tip);

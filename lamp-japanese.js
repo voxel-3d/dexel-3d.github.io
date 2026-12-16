@@ -1,3 +1,4 @@
+import {tiltedTrack} from './lamp-routing.js?v=aim-1';
 import {single} from './workshop-solid.js';
 const dark='#202129',red='#982f29',teal='#214e50';
 export function japaneseLamp(m,p){
@@ -91,14 +92,16 @@ export function japaneseLamp(m,p){
      add(m.slice(m.inner(arch,.16),.95),'Рассеиватель прорези',cream,s=>m.move(m.rotate(s,[90,0,0]),[0,-d*.20,0]),true,[0,-15,0]);
    };
    recess(-baseW*.245,baseW*.45);recess(baseW*.245,baseW*.45);
-   const fromX=-w*.435,toX=w*.435,length=toX-fromX,y=4.5,z=2.2,windowEnd=w*.23;
+   const fromX=-w*.435,toX=w*.435,length=toX-fromX,y=4.5,windowEnd=w*.23;
+   const wedge=tiltedTrack(m,length,y,1.55,24);
+   add(wedge.solid,'Держатель LED · наклон к волнам',ink,undefined,false,[0,0,-6]);
    // The PCB bonds to the lower lid. A continuous recess above the lid
    // clears the PCB even under the bridges between the two light slots.
    cuts.push(m.box(length+3,10.6,6,(fromX+toX)/2,y,1.52));
    cuts.push(m.box(windowEnd-fromX+2,10.6,deck-3,(fromX+windowEnd)/2,y,3.15));
-   led={points:[[fromX,y,z],[toX,y,z]],direction:[0,0,1],width:10.6,depth:6,stripWidth:7,stripThickness:1.3,
-     mountView:'wavePlinth',location:'на внутренней стороне нижней крышки, диодами вверх'};
-   note='Наклейте ленту на нижнюю крышку внутри основания, диодами вверх. Выведите провод назад. Вставьте рамы и рассеиватели, затем установите нижнюю крышку.';
+   led={points:[[fromX,wedge.y,wedge.z],[toX,wedge.y,wedge.z]],direction:wedge.direction,width:10.6,depth:6,stripWidth:7,stripThickness:1,
+     mountView:'wavePlinth',location:'на наклонном держателе внутри основания, диодами к волнам'};
+   note='Закрепите наклонный держатель на нижней крышке и наклейте ленту диодами к волнам. Вставьте рамы и рассеиватели, затем установите нижнюю крышку.';
    if(p.wire){
      led.exit=[fromX,d/2,3.25];
      led.cable=[led.points[0],[fromX,y+2,3.25],led.exit];
@@ -115,16 +118,23 @@ export function japaneseLamp(m,p){
    panel(polygon([[-.52,.85],[.52,.85],[.52,.91],[-.52,.91]]),19,'Верхняя перекладина тории',red,-8);
    const swept=polygon([[-.56,.87],[-.446,.894],[-.30,.909],[0,.908],[.30,.909],[.446,.894],[.56,.87],[.56,.982],[.53,.968],[.41,.956],[.27,.947],[0,.941],[-.27,.947],[-.41,.956],[-.53,.968],[-.56,.982]]);
    panel(swept,26,'Тёмная изогнутая крыша',dark,-13);
-   const length=w*.60,Z=deck+h*.745,y=1;
+   const length=w*.48,Z=deck+h*.745,y=1;
    const tray=m.box(length+8,13,3,0,0,0),channel=m.box(length,9.2,1.2,0,1,2);
-   add(m.subtract(tray,channel),'Держатель ленты под крышей',dark,s=>m.move(m.rotate(s,[180,0,0]),[0,2,Z+2]),false,[0,18,22]);
+   const angle=36,turn=angle*Math.PI/180,pivot=[0,y,Z-.24],rearSetback=5.8;
+   const trayAt=m.move(m.rotate(m.subtract(tray,channel),[180,0,0]),[0,2,Z+2]);
+   const sloped=m.move(m.rotate(m.move(trayAt,pivot.map(v=>-v)),[-angle,0,0]),pivot);
+   const bridgeBottom=deck+h*.754,drop=Math.max(0,sloped.boundingBox().max[2]-bridgeBottom+.45);
+   const trayBelow=m.move(sloped,[0,rearSetback,-drop]);
+   const ears=[-1,1].map(side=>m.box(3.2,5.1,bridgeBottom-(Z-drop-1.6)-.04,side*(length/2+2),4.2,Z-drop-1.6));
+   const carrier=m.combine([trayBelow,...ears]);
+   add(m.rotate(carrier,[180+angle,0,0]),'Держатель LED под крышей',dark,s=>m.rotate(s,[180-angle,0,0]),false,[0,18,22]);
    const panelWidth=w*.58,panelH=h*.42,top=h*.752;
    panel(m.round(panelWidth,panelH,.7,0,top-panelH/2),p.wall,'Подвесной рассеиватель',p.accent,-3,true);
    const frame=m.round(panelWidth+1.8,panelH+1.8,.6,0,top-panelH/2);
    panel(m.subtract(frame,m.inner(frame,1.65)),1.25,'Оправа подвесного рассеивателя',dark,-4.25);
-   led={points:[[-length/2,y,Z-.24],[length/2,y,Z-.24]],direction:[0,0,-1],location:'под верхней балкой, диодами вниз'};
-   note='Закрепите стойки и балки в пазах, установите одну ленту диодами вниз и подвесьте рассеиватель под балкой.';
-   if(p.wire){led.exit=[-w*.408,d/2,3];led.cable=[led.points[0],[-w*.33,6,Z],[-w*.405,6,deck],[-w*.408,6,3],led.exit];cuts.push(m.move(m.cylinder(2,8,-.5),[-w*.408,6,0]),wireNotch(-w*.408,6));}
+   led={points:[[-length/2,y+rearSetback,Z-.24-drop],[length/2,y+rearSetback,Z-.24-drop]],direction:[0,-Math.sin(turn),-Math.cos(turn)],location:'под верхней балкой, диодами к подвесному рассеивателю'};
+   note='Закрепите стойки и балки в пазах, установите одну ленту диодами вперёд и вниз и подвесьте рассеиватель под балкой.';
+   if(p.wire){led.exit=[-w*.408,d/2,3];led.cable=[led.points[0],[-w*.33,6,Z-drop],[-w*.405,6,deck],[-w*.408,6,3],led.exit];cuts.push(m.move(m.cylinder(2,8,-.5),[-w*.408,6,0]),wireNotch(-w*.408,6));}
  }
  if(wave){
    const footprint=m.round(w+13,d,d*.47),ink=p.body||teal,lip=1.55;

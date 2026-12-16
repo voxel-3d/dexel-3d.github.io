@@ -34,7 +34,10 @@ export function setupLampAssembly({panel,draw,camera,controls,glow}){
     const t=1-(1-value)**3;
     steps.forEach((step,i)=>step.meshes.forEach(mesh=>{
       const helper=route(mesh);
-      mesh.visible=(i<=index)&&(!helper||i===index);
+      mesh.visible=i<=index;
+      // Use through-housing annotations only when installing the strip,
+      // then keep the installed items and let the housing cover them normally.
+      if(helper)mesh.material.depthTest=i!==index||mesh.userData.assemblyRouteDepthTest;
       mesh.position.z=i===index&&!helper? (1-t)*Math.max(14,Math.min(42,mesh.userData.assemblyRise)):0;
       if(mesh.material.emissiveIntensity!==undefined){
         mesh.material.emissiveIntensity=(index===steps.length-1?t:0)*mesh.userData.assemblyLight;
@@ -110,6 +113,7 @@ export function setupLampAssembly({panel,draw,camera,controls,glow}){
         mesh.userData.assemblyRise=(max.z-min.z)*.35;
         mesh.userData.assemblyFocus=(max.z+min.z)/2;
         mesh.userData.assemblyLight=mesh.material.emissiveIntensity??0;
+      if(route(mesh))mesh.userData.assemblyRouteDepthTest=mesh.material.depthTest!==false;
         chunks[assemblyCategory(mesh.name)].meshes.push(mesh);
       }
       steps=chunks.filter((group,i)=>group.meshes.length||(i===1&&led));

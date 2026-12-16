@@ -328,7 +328,26 @@ export function crown(m,wasm,p,r){
   return {roof,top,z};
 }
 
-export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
+function bioFootRing(m,p,footprint,base,lift){
+  // Use the actual underside of the pedestal, not the corner radius of the shade.
+  const outer=m.inner(footprint,1.25);
+  const ring=m.subtract(outer,m.inner(footprint,9.5));
+  const top=m.slice(ring,2.4,lift-2.4);
+  const pads=[];
+  for(const [x,y] of [[1,1],[-1,1],[-1,-1],[1,-1]]){
+    const n=Math.SQRT1_2,dx=x*n,dy=y*n;
+    const edge=base.rayCast([400*dx,400*dy,.6],[0,0,.6])[0];
+    const radius=edge ? Math.hypot(edge.position[0],edge.position[1])-5 : 17;
+    const pad=m.loft(m.disk(3.2),lift-1.6,[1.22,1.22]);
+    pads.push(m.move(pad,[radius*dx,radius*dy,0]));
+  }
+  const stand=m.intersect(m.combine([top,...pads]),m.slice(outer,lift+.04,-.02));
+  if(!p.wire)return stand;
+  const rear=footprint.bounds().max[1];
+  return m.subtract(stand,m.box(5.5,13,lift+.10,0,rear-4,-.05));
+}
+
+export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat,baseFootprint){
   const n=p.sides,h=p.height,bio=p.architecture==='bio';
   const r=clearance+(bio?2.35:1.2);
   const industrial=['modular','cyber'].includes(p.architecture)&&p.socket==='strip';
@@ -363,6 +382,11 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
       vents.push(m.move(m.rotate(port,[0,0,90]),[0,bottom-3,0]));
     }
     add(single(m.clipped(shell,vents),'Расширенный цоколь с прорезями',p.body),raise(0),[0,0,-15]);
+  }else if(lift&&bio&&baseFootprint){
+    const stand=bioFootRing(m,p,baseFootprint,base,lift);
+    // Print the flat contact face on the bed so the short feet need no bridge.
+    const flip=s=>m.move(m.rotate(s,[180,0,0]),[0,0,lift]);
+    add(single(flip(stand),'Опорное кольцо с четырьмя ножками',p.body),flip,[0,0,-13]);
   }else if(lift)for(let i=0;i<n;i++){
     const angle=tau*(i+.5)/n;
     const pad=m.round(15,16,2);
@@ -449,7 +473,7 @@ export function lampArchitecture(m,wasm,p,clearance,foot,shade,base,seat){
   const customNote=(p.manualWall?'Ручной рисунок печатайте вместе с матовой панелью, гладкой стороной вниз. ':'')+
     (p.customRoof?'Ярусы разложены отдельно. Шаг увеличивается автоматически при крутом скате, повороте или сдвиге. Соберите ярусы снизу вверх и склейте по плоским торцам. ':'')+
     (p.accessories?.some(item=>item.enabled)?'Обвес печатается отдельно. Примерьте детали в выбранных точках и приклейте плоскими площадками. ':'');
-  return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+(foot?'Рассеиватель на байонете. ':'')+'Опоры и навершие приклейте. Секции каркаса установите в бортик и зафиксируйте короной.'+(p.socket==='strip'?'':' Используйте выбранную посадку в основании.')};
+  return {groups,view,exploded,lightArea,note:customNote+(p.manualWall?'':grilleNote)+(foot?'Рассеиватель на байонете. ':'')+(bio&&lift?'Приклейте опорное кольцо к нижней стороне основания. Выемку кольца совместите с выходом провода. Навершие приклейте. ':'Опоры и навершие приклейте. ')+'Секции каркаса установите в бортик и зафиксируйте короной.'+(p.socket==='strip'?'':' Используйте выбранную посадку в основании.')};
 }
 export function lampFootprint(m,p,apothem){
   return p.plinth==='round'?m.disk(p.architecture==='bio'?apothem:apothem/Math.cos(Math.PI/p.sides)):polygon(m,apothem,p.sides);

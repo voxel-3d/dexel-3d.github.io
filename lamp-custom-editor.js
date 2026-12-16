@@ -1,3 +1,4 @@
+import {setupTailoredAccessories} from './lamp-tailored-ui.js?v=1';
 import {isSilhouette} from './lamp-silhouettes.js';
 import {accessoryKinds} from './lamp-accessories.js?v=annex-1';
 import {resolveGrille} from './lamp-grilles.js';
@@ -449,6 +450,6 @@ function accessoryEditor(form,onUpdate){
 
 export function setupLampCustomEditor(form,onUpdate){
   const walls=wallEditor(form,onUpdate);
-  const accessories=accessoryEditor(form,onUpdate);
-  return p=>({manualWall:walls(p),accessories:accessories(p)});
+  const accessories=setupTailoredAccessories(form,onUpdate);
+  return p=>({manualWall:walls(p),tailoredAccessories:accessories(p)});
 }
