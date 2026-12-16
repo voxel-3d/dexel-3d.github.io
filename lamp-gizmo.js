@@ -19,8 +19,8 @@ export function createLampGizmo({scene,viewport,canvas,camera,controls,group,get
   function active(){return ['assembly','exploded'].includes(getView())&&enabled();}
   function parameter(node,axis){
     if(node==='roof')return axis==='z'?'roofRise':'roofOverhang';
-    if(node==='base')return axis==='z'?null:'bottom';
-    if(['all','frame','diffuser'].includes(node))return axis==='z'?'height':'bottom';
+    if(node==='all')return axis==='z'?'height':'bottom';
+    // Never use global dimensions for a selected construction node.
     return null;
   }
   function sync(){
