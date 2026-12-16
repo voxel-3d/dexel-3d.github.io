@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {makeJapaneseRoom} from './lamp-japanese-room.js?v=1';
 
 export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectStyle,onMode,requestDraw}){
   const scene=new THREE.Scene();
@@ -32,28 +33,32 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   const table=block(900,335,28,0,deskY,-14,wood);table.receiveShadow=true;
   block(905,25,57,0,deskY-140,-38,edge);
   for(const x of [-407,407])for(const y of [deskY-135,deskY+125])block(34,47,100,x,y,-76,metal);
+  const rackGroup=new THREE.Group(),inspectionRack=new THREE.Group();
+  scene.add(rackGroup,inspectionRack);
+  const rackBlock=(...args)=>{const obj=block(...args);rackGroup.add(obj);return obj;};
   for(let row=0;row<rows;row++){
     const z=firstShelf+shelfGap*row;
-    block(940,220,18,0,shelfY,z-9,wood);
-    block(936,16,15,0,shelfY-109,z-8,edge);
+    rackBlock(940,220,18,0,shelfY,z-9,wood);
+    rackBlock(936,16,15,0,shelfY-109,z-8,edge);
     if(row){
-      block(916,7,3,0,shelfY+75,z-20,lightBar);
+      rackBlock(916,7,3,0,shelfY+75,z-20,lightBar);
       const lamp=new THREE.PointLight(0xffb367,39000,580,2);
-      lamp.position.set(0,shelfY+53,z-25);scene.add(lamp);
+      lamp.position.set(0,shelfY+53,z-25);rackGroup.add(lamp);
     }
   }
-  block(946,225,13,0,shelfY,rackTop-6.5,edge);
-  for(const x of [-463,463])block(16,222,rackHeight,x,shelfY,(rackTop+rackBottom)/2,metal);
+  rackBlock(946,225,13,0,shelfY,rackTop-6.5,edge);
+  for(const x of [-463,463])rackBlock(16,222,rackHeight,x,shelfY,(rackTop+rackBottom)/2,metal);
   scene.add(new THREE.HemisphereLight(0xffecd8,0x4c4151,2.03));
   for(const [x,y,z,power] of [[-440,-660,660,130000],[455,-680,630,105000],[0,-770,321,57000]]){
     const light=new THREE.PointLight(0xffe1bc,power,1300,2);light.position.set(x,y,z);scene.add(light);
   }
+  const japaneseRoom=makeJapaneseRoom(rackHeight);scene.add(japaneseRoom);
   const stage=new THREE.Group(),stagePos=new THREE.Vector3(0,deskY,0);
   scene.add(stage);stage.visible=false;
   // Familiar references use the same millimetres as the editable CAD model.
   const scaleProps=new THREE.Group(),cup=new THREE.Group();
   scene.add(scaleProps);scaleProps.visible=false;
-  scaleProps.add(cup);
+  cup.name='mug';scaleProps.add(cup);
   const ceramic=common(0xc9c5b0,.37);
   const profile=[[0,0],[32,0],[36,4],[39,13],[39,89],[38,92],[35.5,92],[34.5,89],[34.5,12],[30,7],[0,7]];
   const mug=new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r,z])=>new THREE.Vector2(r,z)),48),ceramic);
@@ -65,25 +70,32 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     mesh.castShadow=true;parent.add(mesh);return mesh;
   };
   mug.castShadow=handle.castShadow=true;
-  const card=new THREE.Group(),ruler=new THREE.Group();
-  scaleProps.add(card,ruler);
-  scaleBlock(85.6,54,.76,0x354858,card).position.z=.38;
-  scaleBlock(12,10,.08,0xa18b69,card).position.set(-22,7,.80);
-  scaleBlock(154,21,1.3,0xa99a83,ruler).position.z=.65;
+  const ruler=new THREE.Group();
+  ruler.name='ruler-300-mm';
+  scaleProps.add(ruler);
+  const rulerLength=308,rulerWidth=34;
+  scaleBlock(rulerLength,rulerWidth,1.3,0xe9dbc0,ruler).position.z=.65;
   const ticks=document.createElement('canvas');
-  ticks.width=768;ticks.height=108;
+  ticks.width=2048;ticks.height=226;
   const ink=ticks.getContext('2d');
   if(ink){
-    ink.strokeStyle='#352b21';ink.fillStyle='#352b21';ink.lineWidth=2;ink.font='22px sans-serif';
-    for(let i=0;i<=150;i+=5){
-      const x=(i+2)/154*ticks.width;
-      const length=i%50===0?36:i%10===0?27:16;
-      ink.beginPath();ink.moveTo(x,5);ink.lineTo(x,5+length);ink.stroke();
-      if(i%50===0)ink.fillText(String(i),Math.min(x+5,ticks.width-39),72);
+    ink.fillStyle='#efe2c7';ink.fillRect(0,0,ticks.width,ticks.height);
+    ink.strokeStyle='#28251f';ink.fillStyle='#28251f';ink.textAlign='center';
+    for(let i=0;i<=300;i++){
+      const cm=i%10===0,half=i%5===0;
+      const x=(i+4)/rulerLength*ticks.width;
+      const length=cm?95:half?66:34;
+      ink.lineWidth=cm?5:half?3.5:2.3;
+      ink.beginPath();ink.moveTo(x,6);ink.lineTo(x,6+length);ink.stroke();
+      if(cm){
+        ink.font=i%50===0?'bold 53px sans-serif':'42px sans-serif';
+        ink.fillText(String(i/10),Math.max(25,Math.min(x,ticks.width-35)),171);
+      }
     }
-    const texture=new THREE.CanvasTexture(ticks);texture.colorSpace=THREE.SRGBColorSpace;
-    const markings=new THREE.Mesh(new THREE.PlaneGeometry(154,21),new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
-    markings.position.z=1.32;ruler.add(markings);
+    ink.font='bold 28px sans-serif';ink.fillText('см',ticks.width/2,211);
+    const texture=new THREE.CanvasTexture(ticks);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
+    const markings=new THREE.Mesh(new THREE.PlaneGeometry(rulerLength,rulerWidth),new THREE.MeshBasicMaterial({map:texture,polygonOffset:true,polygonOffsetFactor:-1}));
+    markings.position.z=1.33;ruler.add(markings);
   }
   const stageKey=new THREE.DirectionalLight(0xffe4c5,1.38);
   stageKey.position.set(-155,deskY-160,350);stageKey.target.position.copy(stagePos);
@@ -137,15 +149,15 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   for(const [key,label] of styles)list.add(new Option(label,key));
   for(const [i,[key,label]] of shelfOrder.entries()){
     const x=(i%4-1.5)*220,z=firstShelf+Math.floor(i/4)*shelfGap;
-    const holder=new THREE.Group();holder.position.set(x,displayY,z+1);scene.add(holder);
-    const stand=block(146,105,3,x,displayY,z+1.4,edge);
+    const holder=new THREE.Group();holder.name='rack-slot-'+key;holder.position.set(x,displayY,z+1);rackGroup.add(holder);
+    const stand=rackBlock(146,105,3,x,displayY,z+1.4,edge);
     stand.userData.showroomKey=key;hitList.push(stand);
     slots.set(key,{key,label,holder,stand,size:new THREE.Vector3(110,75,125),ready:false,failed:false});
   }
   let shown=false,chosen=null,loading=false,frame=0,timer=0,version=0,down=null;
   const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function statusLine(){
-    if(chosen)status.textContent=chosen.label+(chosen.ready?' · Потяните, чтобы повернуть. Для масштаба: линейка 15 см, кружка 9 см, карточка.':chosen.failed?' · Не удалось открыть.':' · Подготавливаю модель…');
+    if(chosen)status.textContent=chosen.label+(chosen.ready?' · Потяните, чтобы повернуть. Для масштаба: линейка 30 см, кружка 9 см.':chosen.failed?' · Не удалось открыть.':' · Подготавливаю модель…');
     else{
       const n=[...slots.values()].filter(p=>p.ready).length;
       status.textContent=n===slots.size?'Нажмите на лампу или выберите её в списке.':('Готово к осмотру: '+n+' из '+slots.size);
@@ -206,7 +218,14 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
         if(!shown)break;
         try{register(slot,await build(slot.key));}catch{slot.failed=true;}
         if(shown&&chosen===slot&&slot.ready)choose(slot);
-        if(shown){statusLine();requestDraw();}
+        if(shown){
+          if(stage.visible&&inspectionRack.children.length){
+            const back=inspectionRack.children[0];
+            const old=back.getObjectByName(slot.holder.name);if(old)back.remove(old);
+            back.add(slot.holder.clone(true));
+          }
+          statusLine();requestDraw();
+        }
       }
     }finally{loading=false;}
   }
@@ -264,14 +283,21 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       }
       scaleProps.position.copy(stagePos);
       cup.position.set(size.x/2+55,3,0);
-      card.position.set(-Math.max(58,size.x*.33),-Math.max(39,size.y/2+13),0);card.rotation.z=.16;
-      ruler.position.set(5,-Math.max(83,size.y/2+43),0);ruler.rotation.z=-.09;
-      stage.visible=true;scaleProps.visible=true;stageKey.visible=true;
+      ruler.position.set(5,-Math.max(83,size.y/2+43),0);ruler.rotation.z=0;
+      inspectionRack.clear();
+      const backdrop=rackGroup.clone(true);
+      backdrop.position.set(-45,40,0);
+      backdrop.scale.setScalar(.68);
+      backdrop.traverse(o=>{if(o.isPointLight)o.intensity*=.38;});
+      inspectionRack.add(backdrop);
+      rackGroup.visible=false;
+      stage.visible=true;japaneseRoom.visible=true;scaleProps.visible=true;stageKey.visible=true;
       const target=stagePos.clone().add(new THREE.Vector3(camera.aspect<1?35:18,-12,Math.max(40,size.z*.48)));
-      const span=Math.max(231,size.x+125),aspect=Math.max(.45,camera.aspect);
+      const span=Math.max(345,size.x+125),aspect=Math.max(.45,camera.aspect);
       const distance=Math.max(270,size.z*2.15,span*(aspect<1?1.64:1.52)/Math.min(1.33,aspect));
-      const angle=slot.key==='wave'?-.40:.39;
-      placeCamera(target.clone().add(new THREE.Vector3(angle,-.96,.28).multiplyScalar(distance)),target);
+      const angle=slot.key==='wave'?-.28:.15;
+      const portraitFit=aspect<1?1:1.19;
+      placeCamera(target.clone().add(new THREE.Vector3(angle,-.98,.30).multiplyScalar(distance*portraitFit)),target);
       requestDraw();
       requestAnimationFrame(()=>{if(token===version)shade.style.opacity='0';});
     };
@@ -279,7 +305,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     else{shade.style.opacity='1';timer=setTimeout(cut,210);}
   }
   function choose(slot){
-    const token=++version;clearTimeout(timer);shade.style.opacity='0';stage.visible=false;scaleProps.visible=false;stageKey.visible=false;
+    const token=++version;clearTimeout(timer);shade.style.opacity='0';stage.visible=false;japaneseRoom.visible=false;rackGroup.visible=true;inspectionRack.clear();scaleProps.visible=false;stageKey.visible=false;
     chosen=slot;list.value=slot?.key??'';statusLine();
     if(!slot){const [to,target]=home();glide(to,target,650);return;}
     const target=slot.holder.position.clone().add(new THREE.Vector3(0,0,Math.max(42,slot.size.z*.48)));
@@ -302,7 +328,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       camera.updateProjectionMatrix();
       const [to,target]=home();placeCamera(to,target);requestDraw();queue();
     }
-    else {++version;cancelAnimationFrame(frame);clearTimeout(timer);shade.style.opacity='0';stage.visible=false;scaleProps.visible=false;stageKey.visible=false;requestDraw();}
+    else {++version;cancelAnimationFrame(frame);clearTimeout(timer);shade.style.opacity='0';stage.visible=false;japaneseRoom.visible=false;rackGroup.visible=true;inspectionRack.clear();scaleProps.visible=false;stageKey.visible=false;requestDraw();}
   }
   const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
   const consume=e=>{e.stopImmediatePropagation();};
@@ -333,7 +359,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);ray.setFromCamera(ndc,camera);
     const stageHit=stage.visible&&ray.intersectObjects(stage.children,false).length;
     if(stageHit)return;
-    const hit=ray.intersectObjects(hitList,false)[0];
+    const hit=stage.visible?ray.intersectObject(inspectionRack,true).find(result=>result.object.userData.showroomKey):ray.intersectObjects(hitList,false)[0];
     if(hit)choose(slots.get(hit.object.userData.showroomKey));
   },true);
   canvas.addEventListener('pointercancel',e=>{if(shown){down=null;consume(e);}},true);
@@ -341,7 +367,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     if(!shown)return;consume(e);
     if(!stage.visible)return;e.preventDefault();
     const v=camera.position.clone().sub(aim),r=v.length();
-    v.setLength(Math.min(850,Math.max(130,r*Math.exp(e.deltaY*.001))));
+    v.setLength(Math.min(1150,Math.max(130,r*Math.exp(e.deltaY*.001))));
     camera.position.copy(aim).add(v);requestDraw();
   },{capture:true,passive:false});
   viewport.closest('.suite-preview')?.addEventListener('keydown',e=>{if(shown&&e.key==='Escape'){e.preventDefault();choose(null);}});
