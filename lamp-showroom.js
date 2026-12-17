@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {makeShowroomBackdrop} from './lamp-showroom-backdrop.js?v=shelf-day-1';
 import {makeJapaneseRoom} from './lamp-japanese-room.js?v=1';
 
 export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectStyle,onMode,requestDraw}){
@@ -27,12 +28,16 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   const rows=Math.ceil(styles.length/4),firstShelf=12,shelfGap=178,shelfY=108;
   const displayY=shelfY-47,maxModelHeight=142,rackBottom=-15,deskY=-326;
   const rackTop=firstShelf+(rows-1)*shelfGap+maxModelHeight+28,rackHeight=rackTop-rackBottom;
-  block(1900,24,rackHeight+200,0,shelfY+165,(rackHeight+100)/2,wall);
-  block(1900,1800,24,0,-350,-116,edge);
-  for(let x=-900;x<=900;x+=28)block(9,13,rackHeight+140,x,shelfY+148,rackHeight/2+30,slats);
-  const table=block(900,335,28,0,deskY,-14,wood);table.receiveShadow=true;
-  block(905,25,57,0,deskY-140,-38,edge);
-  for(const x of [-407,407])for(const y of [deskY-135,deskY+125])block(34,47,100,x,y,-76,metal);
+  const dayRoom=makeShowroomBackdrop(rackTop),deskBackdrop=new THREE.Group();
+  const dayTint=new THREE.Color(0xb9a994),nightTint=new THREE.Color(0x241a16);
+  scene.add(dayRoom,deskBackdrop);
+  deskBackdrop.add(block(1900,24,rackHeight+200,0,shelfY+165,(rackHeight+100)/2,wall));
+  deskBackdrop.add(block(1900,1800,24,0,-350,-116,edge));
+  for(let x=-900;x<=900;x+=28)deskBackdrop.add(block(9,13,rackHeight+140,x,shelfY+148,rackHeight/2+30,slats));
+  deskBackdrop.visible=false;
+  const table=block(900,335,28,0,deskY,-14,wood);table.receiveShadow=true;deskBackdrop.add(table);
+  deskBackdrop.add(block(905,25,57,0,deskY-140,-38,edge));
+  for(const x of [-407,407])for(const y of [deskY-135,deskY+125])deskBackdrop.add(block(34,47,100,x,y,-76,metal));
   const rackGroup=new THREE.Group(),inspectionRack=new THREE.Group();
   scene.add(rackGroup,inspectionRack);
   const rackBlock=(...args)=>{const obj=block(...args);rackGroup.add(obj);return obj;};
@@ -48,7 +53,15 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   }
   rackBlock(946,225,13,0,shelfY,rackTop-6.5,edge);
   for(const x of [-463,463])rackBlock(16,222,rackHeight,x,shelfY,(rackTop+rackBottom)/2,metal);
-  scene.add(new THREE.HemisphereLight(0xffecd8,0x4c4151,2.03));
+  const ambient=new THREE.HemisphereLight(0xffecd8,0x4c4151,2.03);
+  scene.add(ambient);
+  function roomMode(desk){
+    dayRoom.visible=!desk;deskBackdrop.visible=desk;
+    scene.background.copy(desk?nightTint:dayTint);scene.fog.color.copy(scene.background);
+    ambient.groundColor.set(desk?0x4c4151:0xbfaa92);
+    ambient.intensity=desk?2.03:2.24;
+  }
+  roomMode(false);
   for(const [x,y,z,power] of [[-440,-660,660,130000],[455,-680,630,105000],[0,-770,321,57000]]){
     const light=new THREE.PointLight(0xffe1bc,power,1300,2);light.position.set(x,y,z);scene.add(light);
   }
@@ -297,6 +310,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       backdrop.traverse(o=>{if(o.isPointLight)o.intensity*=.38;});
       inspectionRack.add(backdrop);
       rackGroup.visible=false;
+      roomMode(true);
       stage.visible=true;japaneseRoom.visible=true;scaleProps.visible=true;stageKey.visible=true;
       const target=stagePos.clone().add(new THREE.Vector3(camera.aspect<1?35:18,-12,Math.max(40,size.z*.48)));
       const span=Math.max(345,size.x+125),aspect=Math.max(.45,camera.aspect);
@@ -312,6 +326,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   }
   function choose(slot){
     highlight(null);
+    roomMode(false);
     const token=++version;clearTimeout(timer);shade.style.opacity='0';stage.visible=false;japaneseRoom.visible=false;rackGroup.visible=true;inspectionRack.clear();scaleProps.visible=false;stageKey.visible=false;
     chosen=slot;list.value=slot?.key??'';statusLine();
     if(!slot){const [to,target]=home();glide(to,target,650);return;}
@@ -331,6 +346,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     viewport.closest('.suite-layout')?.classList.toggle('lamp-showroom-active',active);
     down=null;onMode(active);
     if(active){
+      roomMode(false);
       chosen=null;list.value='';statusLine();
       camera.aspect=viewport.clientWidth/Math.max(1,viewport.clientHeight);
       camera.updateProjectionMatrix();
