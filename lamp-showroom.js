@@ -310,6 +310,31 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     slot.stand.updateWorldMatrix(true,false);slot.holder.updateWorldMatrix(true,true);
     slot.hitBounds.setFromObject(slot.stand).expandByObject(slot.holder);
   }
+  // The same CAD route drives the modular diffuser on the rack and desk.
+  // Local positions keep the result stable as the exhibit moves or scales.
+  function modularDiffuser(material,route){
+    const sample=Array.from({length:8},(_,i)=>new THREE.Vector3(...route[Math.floor((i+.5)*route.length/8)]));
+    material.customProgramCacheKey=()=> 'modular-showroom-strip-1';
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.modularEmitters={value:sample};
+      shader.vertexShader='varying vec3 vModularPoint;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\n vModularPoint=position;');
+      shader.fragmentShader='varying vec3 vModularPoint;\n uniform vec3 modularEmitters[8];\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        vec3 modularLight = vec3(0.);
+        for (int i=0;i<8;i++){
+          vec3 ray=vModularPoint-modularEmitters[i];
+          vec2 n=normalize(modularEmitters[i].xy);
+          float angular=.30+.70*max(0.,dot(n,normalize(ray.xy)));
+          float level=1400.*angular/(dot(ray,ray)+900.);
+          level*=mix(1.0,.47,float(i)/7.);
+          modularLight+=level*mix(vec3(1.,.79,.58),vec3(1.,.46,.29),float(i)/7.);
+        }
+        float baseBounce = exp(-pow((vModularPoint.z-modularEmitters[0].z-26.)/27.,2.));
+        totalEmissiveRadiance*=vec3(1.)-exp(-modularLight-vec3(.69,.61,.43)*baseBounce);
+      `);
+    };
+  }
   function register(slot,result){
     const bounds=new THREE.Box3();
     const route=result.led?.points;
@@ -329,8 +354,10 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
         power=Math.min(1.32,.43+power);
       }
       const cyberGlow=slot.key==='cyber'&&result.led?.reference==='cyber'&&p.glow;
-      const material=new THREE.MeshStandardMaterial({color:cyberGlow?0xd4a17a:p.color??0x716353,roughness:.67,
-        emissive:cyberGlow?0xff984a:0xffbd77,emissiveIntensity:cyberGlow?power*.92:power});
+      const modularGlow=slot.key==='modular'&&result.led?.reference==='modular'&&p.glow&&route?.length;
+      const material=new THREE.MeshStandardMaterial({color:modularGlow?0xa4775b:cyberGlow?0xd4a17a:p.color??0x716353,roughness:.67,
+        emissive:modularGlow?0xffc49b:cyberGlow?0xff984a:0xffbd77,emissiveIntensity:modularGlow?power*.90:cyberGlow?power*.92:power});
+      if(modularGlow)modularDiffuser(material,route);
       const mesh=new THREE.Mesh(g,material);mesh.userData.showroomKey=slot.key;
       mesh.userData.restEmission=material.emissiveIntensity;
       mesh.castShadow=!p.glow;
@@ -436,9 +463,9 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       const target=stagePos.clone().add(new THREE.Vector3(camera.aspect<1?35:18,-12,Math.max(40,size.z*.48)));
       const span=Math.max(345,size.x+125),aspect=Math.max(.45,camera.aspect);
       const distance=Math.max(270,size.z*2.15,span*(aspect<1?1.64:1.52)/Math.min(1.33,aspect));
-      const angle=slot.key==='wave'?-.28:slot.key==='cyber'?.48:.15;
+      const angle=slot.key==='wave'?-.28:slot.key==='cyber'?.48:slot.key==='modular'?(aspect<1?.39:.57):.15;
       const portraitFit=aspect<1?1:1.19;
-      placeCamera(target.clone().add(new THREE.Vector3(angle,-.98,.30).multiplyScalar(distance*portraitFit)),target);
+      placeCamera(target.clone().add(new THREE.Vector3(angle,-.98,slot.key==='modular'?.19:.30).multiplyScalar(distance*portraitFit)),target);
       requestDraw();
       requestAnimationFrame(()=>{if(token===version)shade.style.opacity='0';});
     };
