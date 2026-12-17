@@ -1,4 +1,4 @@
-const gap=4,area=250;
+const gap=4,defaultArea=250;
 const size=({min,max})=>max.map((v,i)=>v-min[i]);
 
 // STL simplification can shave a fraction of a millimetre off a rounded
@@ -57,7 +57,7 @@ function joint(m,solid,axis,at){
 
 // A rectangle has the same square envelope at +45° and -45°.
 // Use the stock dimensions even for parts with chamfered or rounded ends.
-function placement(w,h){
+function placement(w,h,area=defaultArea){
   if(Math.max(w,h)<=area)return 'straight';
   return (w+h)/Math.SQRT2<=area?'diagonal':'joint';
 }
@@ -67,9 +67,9 @@ export function needsJoint(solid){
   return placement(w,h)==='joint';
 }
 
-function divide(m,entry,result){
+function divide(m,entry,result,area){
   const [w,h]=size(entry.bounds);
-  const fit=placement(w,h);
+  const fit=placement(w,h,area);
   if(fit==='straight'){
     result.push(entry);
     return;
@@ -92,7 +92,7 @@ function divide(m,entry,result){
     half.group=half.group.filter(part=>!part.solid.isEmpty());
     if(!half.group.length||half.solid.isEmpty()||half.solid.status()!=='NoError')throw Error('Не удалось разделить '+entry.group[0].name);
     for(const part of half.group)part.name+=' · '+suffix;
-    divide(m,half,result);
+    divide(m,half,result,area);
   }
 }
 
@@ -112,9 +112,9 @@ function reserve(free,x,y,w,h){
     (j<i||a.x>b.x||a.y>b.y||a.top<b.top||a.right<b.right)));
 }
 
-export function packLamp(m,entries){
+export function packLamp(m,entries,area=defaultArea){
   const pieces=[],plates=[];
-  for(const entry of entries)divide(m,{...entry,bounds:envelope(entry.solid,entry.group)},pieces);
+  for(const entry of entries)divide(m,{...entry,bounds:envelope(entry.solid,entry.group)},pieces,area);
   const longest=e=>Math.max(...size(e.bounds).slice(0,2));
   pieces.sort((a,b)=>longest(b)-longest(a));
   for(const [index,piece] of pieces.entries()){

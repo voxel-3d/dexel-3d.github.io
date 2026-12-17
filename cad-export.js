@@ -46,7 +46,7 @@ function plateSettings(assemblies,count){
   return `<?xml version="1.0" encoding="UTF-8"?><config>${objects.join('')}${plates.join('')}</config>`;
 }
 
-export async function color3MF(parts, groups=[parts.length], {plateCount=0}={}) {
+export async function color3MF(parts, groups=[parts.length], {plateCount=0,bedSize=260}={}) {
   const JSZip = window.JSZip;
   const colors = [...new Set(parts.map(part=>part.color))];
   const names=parts.map(({plate,name},i)=>plateCount
@@ -95,10 +95,10 @@ export async function color3MF(parts, groups=[parts.length], {plateCount=0}={}) 
     return {id,plate,angle,name,first,size:count,xml:`<object id="${id}" type="model"${xmlName(name)}><components>${components}</components></object>`};
   });
   const items=assemblies.map(({id,plate,angle})=>{
-    // Layout coordinates are centred on each 260 mm bed. Keep mesh
+    // Layout coordinates are centred on each configured bed. Keep mesh
     // coordinates local to preserve precision on distant beds.
     const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180);
-    const transform=plateCount?` transform="${c} ${s} 0 ${-s} ${c} 0 0 0 1 ${130+300*plate} 130 0"`:'';
+    const transform=plateCount?` transform="${c} ${s} 0 ${-s} ${c} 0 0 0 1 ${bedSize/2+(bedSize+40)*plate} ${bedSize/2} 0"`:'';
     return `<item objectid="${id}"${transform}/>`;
   }).join('');
   const zip = new JSZip();

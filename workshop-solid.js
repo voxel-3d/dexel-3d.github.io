@@ -1,5 +1,5 @@
 import {cutLampHoles} from './lamp-holes-solid.js?v=rigid-1';
-import {packLamp} from './lamp-plates.js?v=full-bounds';
+import {packLamp} from './lamp-plates.js?v=bed250-1';
 import {overhangArea} from './cad-print-check.js';
 import {context,readMesh} from './mesh-solid.js';
 import {vectorText} from './vector-text.js';
@@ -54,7 +54,8 @@ export function layout(wasm,builder,p,svg,holes=[]){
   const m=helpers(wasm);
   try{
     const built=builder(m,p,svg,wasm);
-    const {groups,note='',view,exploded,massVolume,lightArea,spacing=6,led}=built;
+    const {groups,note='',view,exploded,massVolume,lightArea,spacing=6,led,printBed}=built;
+    const packArea=printBed?printBed-6:250;
     const edits=holes.length?cutLampHoles(m,built,holes):{messages:[],volume:0};
     let entries=groups.filter(group=>group.length).map(group=>{
       const solid=m.keep((group.printSolid??m.combine(group.map(part=>part.solid))).simplify(.0015));
@@ -62,7 +63,7 @@ export function layout(wasm,builder,p,svg,holes=[]){
       return {group,solid,bounds:solid.boundingBox()};
     });
     let cursorX=0,cursorY=0,rowHeight=0,extentX=0;
-    if(p.architecture)entries=packLamp(m,entries);
+    if(p.architecture)entries=packLamp(m,entries,packArea);
     else for(const entry of entries){
       const [w,h]=sizeOf(entry.bounds);
       if(cursorX&&cursorX+w>250){cursorX=0;cursorY+=rowHeight+spacing;rowHeight=0;}
@@ -72,8 +73,8 @@ export function layout(wasm,builder,p,svg,holes=[]){
       extentX=Math.max(extentX,cursorX-spacing);
     }
     const parts=[], stl=[], exportGroups=[];
-    const extentY=p.architecture?250:cursorY+rowHeight;
-    if(p.architecture)extentX=250;
+    const extentY=p.architecture?packArea:cursorY+rowHeight;
+    if(p.architecture)extentX=packArea;
     const plateCount=(entries.at(-1)?.plate??0)+1;
     const split=entries.length>groups.length;
     for(const {group,solid,bounds,origin,plate=0,angle=0} of entries){
@@ -100,8 +101,8 @@ export function layout(wasm,builder,p,svg,holes=[]){
     }
     const steep=overhangArea(stl);
     const display=items=>items?.map(({solid,...appearance})=>({...readMesh(solid,appearance.color),...appearance}));
-    const oversized=entries.filter(({bounds})=>sizeOf(bounds).some(size=>size>260)).map(({group})=>group[0].name);
+    const oversized=entries.filter(({bounds})=>sizeOf(bounds).some(size=>size>(printBed??260))).map(({group})=>group[0].name);
     return {parts,stl,exportGroups,plateCount,split,led,note:[note,...edits.messages].filter(Boolean).join(" "),massVolume:massVolume==null?massVolume:massVolume-edits.volume,lightArea,oversized,view:display(view),exploded:display(exploded),
-      supportFree:steep<.12,tooLarge:Math.max(extentX,extentY)>260};
+      printBed,supportFree:steep<.12,tooLarge:Math.max(extentX,extentY)>(printBed??260)};
   }finally{m.dispose();}
 }
