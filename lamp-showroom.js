@@ -1,6 +1,13 @@
 import * as THREE from 'three';
-import {makeShowroomBackdrop} from './lamp-showroom-backdrop.js?v=shelf-day-1';
+import {makeShowroomBackdrop} from './lamp-showroom-backdrop.js?v=style-racks-1';
 import {makeJapaneseRoom} from './lamp-japanese-room.js?v=1';
+
+const shelfStyles=[
+  ['Япония',['wave','torii','pagodaLantern','shoji','noren','pagoda']],
+  ['Архитектура и арт-деко',['deco','decoTower','gothic','modular','cyber']],
+  ['Природа и геометрия',['bamboo','tsuki','fuji','bio','origami']]
+];
+const shelfWidth=756,shelfPitch=914,shelfColumns=3;
 
 export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectStyle,onMode,requestDraw}){
   const scene=new THREE.Scene();
@@ -25,10 +32,16 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),material);
     mesh.position.set(x,y,z);scene.add(mesh);return mesh;
   }
-  const rows=Math.ceil(styles.length/4),firstShelf=12,shelfGap=178,shelfY=108;
+  const assigned=new Set(shelfStyles.flatMap(([,keys])=>keys)),byKey=new Map(styles);
+  const shelves=shelfStyles.map(([label,keys])=>({label,entries:keys.filter(key=>byKey.has(key)).map(key=>[key,byKey.get(key)])}));
+  const extras=styles.filter(([key])=>!assigned.has(key));
+  if(extras.length)shelves.push({label:'Другие стили',entries:extras});
+  const firstShelf=12,shelfGap=178,shelfY=108;
   const displayY=shelfY-47,maxModelHeight=142,rackBottom=-15,deskY=-326;
-  const rackTop=firstShelf+(rows-1)*shelfGap+maxModelHeight+28,rackHeight=rackTop-rackBottom;
-  const dayRoom=makeShowroomBackdrop(rackTop),deskBackdrop=new THREE.Group();
+  const rows=Math.max(2,...shelves.map(s=>Math.ceil(s.entries.length/shelfColumns)));
+  const rackTop=firstShelf+(rows-1)*shelfGap+maxModelHeight+28,rackHeight=rackTop-rackBottom,signHeight=48;
+  const centers=shelves.map((_,i)=>(i-(shelves.length-1)/2)*shelfPitch);
+  const dayRoom=makeShowroomBackdrop(rackTop,centers,shelfWidth),deskBackdrop=new THREE.Group();
   const dayTint=new THREE.Color(0xb9a994),nightTint=new THREE.Color(0x241a16);
   scene.add(dayRoom,deskBackdrop);
   deskBackdrop.add(block(1900,24,rackHeight+200,0,shelfY+165,(rackHeight+100)/2,wall));
@@ -40,19 +53,34 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   for(const x of [-407,407])for(const y of [deskY-135,deskY+125])deskBackdrop.add(block(34,47,100,x,y,-76,metal));
   const rackGroup=new THREE.Group(),inspectionRack=new THREE.Group();
   scene.add(rackGroup,inspectionRack);
-  const rackBlock=(...args)=>{const obj=block(...args);rackGroup.add(obj);return obj;};
-  for(let row=0;row<rows;row++){
-    const z=firstShelf+shelfGap*row;
-    rackBlock(940,220,18,0,shelfY,z-9,wood);
-    rackBlock(936,16,15,0,shelfY-109,z-8,edge);
-    if(row){
-      rackBlock(916,7,3,0,shelfY+75,z-20,lightBar);
-      const lamp=new THREE.PointLight(0xffb367,39000,580,2);
-      lamp.position.set(0,shelfY+53,z-25);rackGroup.add(lamp);
+  const racks=shelves.map(({label},i)=>{
+    const cabinet=new THREE.Group();
+    cabinet.name='style-rack-'+i;cabinet.position.x=centers[i];rackGroup.add(cabinet);
+    const rackBlock=(...args)=>{const obj=block(...args);cabinet.add(obj);return obj;};
+    for(let row=0;row<rows;row++){
+      const z=firstShelf+shelfGap*row;
+      rackBlock(shelfWidth,220,18,0,shelfY,z-9,wood);
+      rackBlock(shelfWidth-4,16,15,0,shelfY-109,z-8,edge);
+      if(row){
+        rackBlock(shelfWidth-34,7,3,0,shelfY+69,z-20,lightBar);
+        const lamp=new THREE.PointLight(0xffb367,25000,480,2);
+        lamp.position.set(0,shelfY+49,z-25);cabinet.add(lamp);
+      }
     }
-  }
-  rackBlock(946,225,13,0,shelfY,rackTop-6.5,edge);
-  for(const x of [-463,463])rackBlock(16,222,rackHeight,x,shelfY,(rackTop+rackBottom)/2,metal);
+    rackBlock(shelfWidth+6,225,13,0,shelfY,rackTop-6.5,edge);
+    for(const x of [-shelfWidth/2+7.4,shelfWidth/2-7.4])rackBlock(16,222,rackHeight,x,shelfY,(rackTop+rackBottom)/2,metal);
+    const bitmap=document.createElement('canvas');bitmap.width=1024;bitmap.height=96;
+    const c=bitmap.getContext('2d');
+    c.fillStyle='#422d21';c.fillRect(0,0,1024,96);
+    c.strokeStyle='#b79869';c.lineWidth=2;c.strokeRect(11,10,1002,76);
+    c.fillStyle='#f9e6bd';c.font='600 55px Georgia, serif';c.textAlign='center';c.textBaseline='middle';
+    c.fillText(label,512,50,960);
+    const map=new THREE.CanvasTexture(bitmap);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+    rackBlock(590,15,signHeight,0,shelfY-103,rackTop+signHeight/2-1,edge);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(579,signHeight-6),new THREE.MeshBasicMaterial({map}));
+    sign.name='sign-'+i;sign.rotation.x=Math.PI/2;sign.position.set(0,shelfY-111,rackTop+signHeight/2-1);cabinet.add(sign);
+    return cabinet;
+  });
   const ambient=new THREE.HemisphereLight(0xffecd8,0x4c4151,2.03);
   scene.add(ambient);
   function roomMode(desk){
@@ -127,18 +155,23 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     .suite-camera.is-showroom>:not(.lamp-showroom-exit):not(.lamp-showroom-list){display:none!important}
     .lamp-showroom-list{display:flex;flex:1 1 32rem;gap:.45rem;align-items:center;flex-wrap:wrap;min-width:0}
     .lamp-showroom-list[hidden],.lamp-showroom-exit[hidden],.lamp-showroom-enter[hidden]{display:none!important}
+    .lamp-rack-nav{order:-1;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:.45rem;min-width:0}
+    .lamp-rack-nav button{min-width:44px;min-height:44px;font-size:1.04rem;line-height:1}
+    .lamp-rack-nav strong{display:block;color:#ffe4ba;font-size:.88rem;text-align:center;min-width:10rem}
+    .lamp-rack-nav small{display:block;margin:.1rem 0 0;color:#d4b992;font-size:.72rem;text-align:center}
     .lamp-showroom-list select{max-width:100%;min-width:0;color:#ffebda;background:#2c231e;padding:.42rem;border:1px solid #aa8565;border-radius:.35rem}
     .lamp-showroom-list button{white-space:normal;max-width:100%}
     .lamp-showroom-list output{flex:1 1 14rem;font-size:.83rem;color:#ffe1b8;min-width:0;max-width:100%;overflow-wrap:anywhere}
     @media(max-width:600px){
       .lamp-showroom-list{flex-basis:100%}
+      .lamp-rack-nav{flex-basis:100%}
       .lamp-showroom-list select{flex:1 1 10rem}
       .lamp-showroom-list output{flex-basis:100%}
     }
     .lamp-showroom-tooltip{position:absolute;z-index:34;pointer-events:none;max-width:calc(100% - 16px);padding:.38rem .55rem;border:1px solid #b88959;border-radius:.38rem;background:#231a14;color:#ffe4ba;font-size:.81rem;box-shadow:0 2px 9px #0007}
     .lamp-showroom-tooltip[hidden]{display:none}
     .lamp-showroom-fade{position:absolute;inset:0;z-index:35;pointer-events:none;background:#130f0e;opacity:0;transition:opacity .2s ease}
-    @media(max-width:600px){.lamp-showroom-active .suite-scene{height:clamp(255px,calc(100dvh - 203px),640px)}}
+    @media(max-width:600px){.lamp-showroom-active .suite-scene{height:clamp(255px,calc(100dvh - 238px),640px)}}
     @media(prefers-reduced-motion:reduce){.lamp-showroom-fade{transition:none}}
   `;
   document.head.append(style);
@@ -152,32 +185,51 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   tooltip.className='lamp-showroom-tooltip';tooltip.hidden=true;tooltip.setAttribute('aria-hidden','true');
   viewport.append(shade,tooltip);
   const hud=document.createElement('div');hud.className='lamp-showroom-list';hud.hidden=true;hud.setAttribute('role','group');hud.setAttribute('aria-label','Управление стеллажом');
-  const list=document.createElement('select');list.setAttribute('aria-label','Выбрать лампу');list.append(new Option('Общий вид стеллажа',''));
+  const list=document.createElement('select');list.setAttribute('aria-label','Выбрать лампу');
   const open=button('Настроить размеры и вырезы',()=>{
     if(!chosen?.ready)return;
     selectStyle(chosen.key);toggle(false);
   });open.disabled=true;
   const overview=button('К стеллажу',()=>choose(null));
   const status=document.createElement('output');status.setAttribute('aria-live','polite');
-  hud.append(list,overview,open,status);toolbar.append(hud);
+  const nav=document.createElement('div');nav.className='lamp-rack-nav';nav.setAttribute('role','group');nav.setAttribute('aria-label','Стеллажи по стилям');
+  const prevRack=button('←',()=>moveShelf(-1)),nextRack=button('→',()=>moveShelf(1));
+  prevRack.setAttribute('aria-label','Предыдущий стеллаж');nextRack.setAttribute('aria-label','Следующий стеллаж');
+  const caption=document.createElement('div'),rackName=document.createElement('strong'),rackCount=document.createElement('small');
+  caption.setAttribute('aria-live','polite');caption.append(rackName,rackCount);
+  nav.append(prevRack,caption,nextRack);
+  hud.append(nav,list,overview,open,status);toolbar.append(hud);
   const slots=new Map();
-  const featured=new Set(['wave','torii','pagodaLantern','decoTower']);
-  const shelfOrder=[...styles.filter(([key])=>!featured.has(key)),...styles.filter(([key])=>featured.has(key))];
-  for(const [key,label] of styles)list.add(new Option(label,key));
-  for(const [i,[key,label]] of shelfOrder.entries()){
-    const x=(i%4-1.5)*220,z=firstShelf+Math.floor(i/4)*shelfGap;
-    const holder=new THREE.Group();holder.name='rack-slot-'+key;holder.position.set(x,displayY,z+1);rackGroup.add(holder);
-    const stand=rackBlock(146,105,3,x,displayY,z+1.4,edge);
-    stand.userData.showroomKey=key;
-    slots.set(key,{key,label,holder,stand,hitBounds:new THREE.Box3().setFromObject(stand),size:new THREE.Vector3(110,75,125),ready:false,failed:false});
+  for(const [category,shelf] of shelves.entries())for(const [i,[key,label]] of shelf.entries.entries()){
+    // Read left-to-right starting on the top shelf, centering the last row.
+    const row=Math.floor(i/shelfColumns),used=Math.min(shelfColumns,shelf.entries.length-row*shelfColumns);
+    const x=(i%shelfColumns-(used-1)/2)*240,z=firstShelf+(rows-1-row)*shelfGap;
+    const cabinet=racks[category],holder=new THREE.Group();
+    holder.name='rack-slot-'+key;holder.position.set(x,displayY,z+1);cabinet.add(holder);
+    const stand=block(146,105,3,x,displayY,z+1.4,edge);cabinet.add(stand);stand.userData.showroomKey=key;
+    stand.updateWorldMatrix(true,false);
+    slots.set(key,{key,label,category,holder,stand,hitBounds:new THREE.Box3().setFromObject(stand),size:new THREE.Vector3(110,75,125),ready:false,failed:false});
   }
-  let shown=false,chosen=null,loading=false,frame=0,timer=0,version=0,down=null,hovered=null;
+  let shown=false,chosen=null,loading=false,frame=0,timer=0,version=0,down=null,hovered=null,currentShelf=0;
+  function refreshShelf(){
+    const shelf=shelves[currentShelf];
+    rackName.textContent=shelf.label;rackCount.textContent=(currentShelf+1)+' / '+shelves.length;
+    prevRack.disabled=currentShelf===0;nextRack.disabled=currentShelf===shelves.length-1;
+    list.replaceChildren(new Option('Общий вид стеллажа',''),...shelf.entries.map(([key,label])=>new Option(label,key)));
+  }
+  function moveShelf(step){
+    const target=currentShelf+step;
+    if(target<0||target>=shelves.length)return;
+    currentShelf=target;refreshShelf();choose(null);queue();
+  }
+  refreshShelf();
   const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function statusLine(){
     if(chosen)status.textContent=chosen.label+(chosen.ready?' · Потяните, чтобы повернуть. Для масштаба: линейка 30 см, кружка 9 см.':chosen.failed?' · Не удалось открыть.':' · Подготавливаю модель…');
     else{
-      const n=[...slots.values()].filter(p=>p.ready).length;
-      status.textContent=n===slots.size?'Нажмите на лампу или выберите её в списке.':('Готово к осмотру: '+n+' из '+slots.size);
+      const visible=shelves[currentShelf].entries.map(([key])=>slots.get(key));
+      const n=visible.filter(p=>p.ready).length;
+      status.textContent=visible.every(p=>p.ready||p.failed)?'Нажмите на лампу или выберите её в списке.':('Готово к осмотру: '+n+' из '+visible.length);
     }
     open.disabled=!chosen?.ready;
   }
@@ -191,6 +243,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     slot.size.copy(size).multiplyScalar(rackScale);
     slot.stand.scale.x=Math.max(1,(slot.size.x+4)/146);
     slot.stand.scale.y=Math.max(1,(slot.size.y+4)/105);
+    slot.stand.updateWorldMatrix(true,false);slot.holder.updateWorldMatrix(true,true);
     slot.hitBounds.setFromObject(slot.stand).expandByObject(slot.holder);
   }
   function register(slot,result){
@@ -231,14 +284,15 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     if(loading)return;loading=true;
     try{
       while(shown){
-        const slot=chosen&&!chosen.ready&&!chosen.failed?chosen:[...slots.values()].find(s=>!s.ready&&!s.failed);
+        const pending=[...slots.values()].filter(s=>!s.ready&&!s.failed);
+        const slot=chosen&&!chosen.ready&&!chosen.failed?chosen:pending.find(s=>s.category===currentShelf)??pending[0];
         if(!slot)break;
         await new Promise(ok=>setTimeout(ok,38));
         if(!shown)break;
         try{register(slot,await build(slot.key));}catch{slot.failed=true;}
         if(shown&&chosen===slot&&slot.ready)choose(slot);
         if(shown){
-          if(stage.visible&&inspectionRack.children.length){
+          if(stage.visible&&chosen?.category===slot.category&&inspectionRack.children.length){
             const back=inspectionRack.children[0];
             const old=back.getObjectByName(slot.holder.name);if(old)back.remove(old);
             back.add(slot.holder.clone(true));
@@ -252,7 +306,8 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     camera.position.copy(position);aim.copy(target);camera.lookAt(aim);
   }
   function home(){
-    const target=new THREE.Vector3(0,shelfY,(rackTop+rackBottom)/2);
+    const cx=centers[currentShelf],half=shelfWidth/2+5;
+    const target=new THREE.Vector3(cx,shelfY,(rackTop+signHeight+rackBottom)/2);
     // Keep the entire display visible while filling as much of the viewport as possible.
     // The shallow angle keeps the top lamps clear of the shelf above.
     const direction=new THREE.Vector3(.065,-1,.055).normalize();
@@ -261,8 +316,8 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     const fits=distance=>{
       test.position.copy(base).addScaledVector(direction,distance);test.lookAt(base);
       test.updateMatrixWorld(true);
-      for(const x of [-474,474])for(const y of [shelfY-118,shelfY+114]){
-        for(const z of [rackBottom,rackTop]){
+      for(const x of [cx-half,cx+half])for(const y of [shelfY-118,shelfY+114]){
+        for(const z of [rackBottom,rackTop+signHeight]){
           corner.set(x,y,z).project(test);
           if(Math.abs(corner.x)>.92||Math.abs(corner.y)>.92)return false;
         }
@@ -304,7 +359,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       cup.position.set(size.x/2+55,3,0);
       ruler.position.set(5,-Math.max(83,size.y/2+43),0);ruler.rotation.z=0;
       inspectionRack.clear();
-      const backdrop=rackGroup.clone(true);
+      const backdrop=racks[slot.category].clone(true);
       backdrop.position.set(-45,40,0);
       backdrop.scale.setScalar(.68);
       backdrop.traverse(o=>{if(o.isPointLight)o.intensity*=.38;});
@@ -328,9 +383,10 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     highlight(null);
     roomMode(false);
     const token=++version;clearTimeout(timer);shade.style.opacity='0';stage.visible=false;japaneseRoom.visible=false;rackGroup.visible=true;inspectionRack.clear();scaleProps.visible=false;stageKey.visible=false;
+    if(slot&&slot.category!==currentShelf){currentShelf=slot.category;refreshShelf();}
     chosen=slot;list.value=slot?.key??'';statusLine();
     if(!slot){const [to,target]=home();glide(to,target,650);return;}
-    const target=slot.holder.position.clone().add(new THREE.Vector3(0,0,Math.max(42,slot.size.z*.48)));
+    const target=slot.holder.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,0,Math.max(42,slot.size.z*.48)));
     const distance=Math.max(235,Math.max(slot.size.x,slot.size.z)*2.28);
     glide(target.clone().add(new THREE.Vector3(.38,-1,.13).multiplyScalar(distance)),target,670,()=>{
       if(slot.ready)showOnDesk(slot,token);

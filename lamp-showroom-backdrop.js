@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export function makeShowroomBackdrop(rackTop){
+export function makeShowroomBackdrop(rackTop,centers,rackWidth){
   const room=new THREE.Group();
   room.name='Daylight showroom backdrop';
   const mat=(color,options={})=>new THREE.MeshStandardMaterial({color,roughness:.89,...options});
@@ -35,15 +35,23 @@ export function makeShowroomBackdrop(rackTop){
     const object=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),material);
     object.position.set(x,y,z);parent.add(object);return object;
   }
-  block(3900,25,rackTop+420,0,323,(rackTop+156)/2,plaster);
-  block(3900,1700,20,0,-380,-90,mat(0xad9a7d,{map:limewash}));
-  block(3900,33,23,0,296,-62,walnut);
-  block(3900,32,20,0,297,rackTop+52,cedar);
+  const roomWidth=centers.at(-1)-centers[0]+3400,midX=(centers.at(-1)+centers[0])/2;
+  block(roomWidth,25,rackTop+420,midX,323,(rackTop+156)/2,plaster);
+  block(roomWidth,1700,20,midX,-380,-90,mat(0xad9a7d,{map:limewash}));
+  block(roomWidth,33,23,midX,296,-62,walnut);
+  block(roomWidth,32,20,midX,297,rackTop+52,cedar);
   // A quieter light plaster backing makes dark lamp frames readable.
-  block(948,13,rackTop+8,0,226,rackTop/2-9,niche);
-  for(const x of [-463,-232,0,232,463])block(6,5,rackTop-15,x,217,rackTop/2-9,cedar);
+  for(const center of centers){
+    block(rackWidth,13,rackTop+8,center,226,rackTop/2-9,niche);
+    for(const x of [-rackWidth*.47,-rackWidth*.23,0,rackWidth*.23,rackWidth*.47])
+      block(5,5,rackTop-15,center+x,217,rackTop/2-9,cedar);
+  }
+  for(const center of centers.slice(1)){
+    const x=center-(centers[1]-centers[0])/2;
+    block(18,36,rackTop+120,x,289,(rackTop-22)/2,walnut);
+  }
   // Shoji windows bring the impression of daylight without changing lamp emissions.
-  for(const x of [-1034,-786,-538]){
+  for(const x of [-1020,-772,-524].map(offset=>centers[0]+offset)){
     const tall=rackTop+71,base=-55;
     block(244,5,tall,x,288,base+tall/2,paper);
     for(const dx of [-123,123])block(14,18,tall+16,x+dx,278,base+tall/2,walnut);
@@ -64,7 +72,7 @@ export function makeShowroomBackdrop(rackTop){
     c.strokeStyle='#cfc3a2';c.lineWidth=2;
     for(let i=0;i<4;i++){c.beginPath();c.moveTo(33+i*7,289+i*7);c.quadraticCurveTo(89,283+i*8,149-i*3,294+i*7);c.stroke();}
   });
-  const cx=728;
+  const cx=centers.at(-1)+667;
   block(392,9,rackTop-36,cx,299,rackTop/2-7,niche);
   for(const x of [cx-199,cx+199])block(13,48,rackTop-38,x,276,rackTop/2-6,frame);
   block(411,54,18,cx,278,rackTop-18,walnut);
