@@ -1,3 +1,4 @@
+import {cyberReferenceTower} from './lamp-cyber-reference.js?v=cyber-reference-1';
 import {rect,single} from './workshop-solid.js';
 import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
 import {accessoryParts,mountAccessory} from './lamp-accessories.js?v=annex-1';
@@ -20,6 +21,7 @@ function longPane(m,x,w,y,h){
 }
 // Sheet-built reference chassis. Optical panels and armor share the same front datum.
 export function industrialTower(m,p){
+  if(p.architecture==='cyber')return cyberReferenceTower(m,p);
   const cyber=p.architecture==='cyber',w=Math.max(52,p.bottom),r=Math.max(25,w*.43),
     h=p.height,t=1.2,plinth=p.feet?Math.max(12,w*.18):6,flare=Math.max(3,w*.09);
   const groups=[],view=[],exploded=[];

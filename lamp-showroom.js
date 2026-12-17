@@ -280,8 +280,9 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
         }
         power=Math.min(1.32,.43+power);
       }
-      const material=new THREE.MeshStandardMaterial({color:p.color??0x716353,roughness:.67,
-        emissive:0xffbd77,emissiveIntensity:power});
+      const cyberGlow=slot.key==='cyber'&&result.led?.reference==='cyber'&&p.glow;
+      const material=new THREE.MeshStandardMaterial({color:cyberGlow?0xd4a17a:p.color??0x716353,roughness:.67,
+        emissive:cyberGlow?0xff984a:0xffbd77,emissiveIntensity:cyberGlow?power*.92:power});
       const mesh=new THREE.Mesh(g,material);mesh.userData.showroomKey=slot.key;
       mesh.userData.restEmission=power;
       slot.holder.add(mesh);
@@ -386,7 +387,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       const target=stagePos.clone().add(new THREE.Vector3(camera.aspect<1?35:18,-12,Math.max(40,size.z*.48)));
       const span=Math.max(345,size.x+125),aspect=Math.max(.45,camera.aspect);
       const distance=Math.max(270,size.z*2.15,span*(aspect<1?1.64:1.52)/Math.min(1.33,aspect));
-      const angle=slot.key==='wave'?-.28:.15;
+      const angle=slot.key==='wave'?-.28:slot.key==='cyber'?.48:.15;
       const portraitFit=aspect<1?1:1.19;
       placeCamera(target.clone().add(new THREE.Vector3(angle,-.98,.30).multiplyScalar(distance*portraitFit)),target);
       requestDraw();
