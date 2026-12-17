@@ -1,3 +1,4 @@
+import {makeLampSurfaceFx} from './lamp-surface-fx.js?v=showroom-photo-1';
 import * as THREE from 'three';
 import {makeShowroomBackdrop} from './lamp-showroom-backdrop.js?v=rack-finish-1';
 import {showroomWood,showroomBox} from './lamp-showroom-materials.js?v=rack-finish-1';
@@ -44,13 +45,15 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   for(const x of [-407,407])for(const y of [deskY-135,deskY+125])deskBackdrop.add(block(34,47,100,x,y,-76,metal));
   const rackGroup=new THREE.Group(),inspectionRack=new THREE.Group();
   scene.add(rackGroup,inspectionRack);
+  const boards=shelves.map(()=>[]);
   const racks=shelves.map(({label},i)=>{
     const cabinet=new THREE.Group();
     cabinet.name='style-rack-'+i;cabinet.position.x=centers[i];rackGroup.add(cabinet);
     const rackBlock=(...args)=>{const obj=block(...args);cabinet.add(obj);return obj;};
     for(let row=0;row<rows;row++){
       const z=firstShelf+shelfGap*row;
-      rackBlock(shelfWidth,220,18,0,shelfY,z-9,wood);
+      const board=rackBlock(shelfWidth,220,18,0,shelfY,z-9,wood);
+      board.receiveShadow=true;boards[i].push(board);
       rackBlock(shelfWidth-4,16,15,0,shelfY-109,z-8,edge);
       if(row){
         rackBlock(shelfWidth-34,7,3,0,shelfY+69,z-20,lightBar);
@@ -81,8 +84,9 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     dayRoom.visible=!desk;deskBackdrop.visible=desk;
     scene.background.copy(desk?nightTint:dayTint);scene.fog.color.copy(scene.background);
     ambient.groundColor.set(desk?0x4c4151:0xbfaa92);
-    ambient.intensity=desk?2.03:2.24;
+    ambient.intensity=photoMode?(desk?1.76:1.88):(desk?2.03:2.24);
   }
+  let photoMode=true;
   roomMode(false);
   for(const [x,y,z,power] of [[-440,-660,660,130000],[455,-680,630,105000],[0,-770,321,57000]]){
     const light=new THREE.PointLight(0xffe1bc,power,1300,2);light.position.set(x,y,z);scene.add(light);
@@ -134,10 +138,46 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   }
   const stageKey=new THREE.DirectionalLight(0xffe4c5,1.38);
   stageKey.position.set(-155,deskY-160,350);stageKey.target.position.copy(stagePos);
-  stageKey.castShadow=true;stageKey.shadow.mapSize.set(256,256);
+  stageKey.castShadow=true;stageKey.shadow.mapSize.set(768,768);
   Object.assign(stageKey.shadow.camera,{left:-228,right:228,bottom:-214,top:214,near:5,far:820});
   stageKey.shadow.normalBias=.28;stageKey.shadow.bias=-.00008;stageKey.visible=false;
   scene.add(stageKey,stageKey.target);
+  const shelfKey=new THREE.DirectionalLight(0xffe6ca,1.08);
+  shelfKey.castShadow=true;shelfKey.shadow.mapSize.set(768,768);
+  Object.assign(shelfKey.shadow.camera,{left:-454,right:454,bottom:-305,top:305,near:12,far:1380});
+  shelfKey.shadow.normalBias=.65;shelfKey.shadow.bias=-.00015;
+  scene.add(shelfKey,shelfKey.target);
+  let shelfFx,deskFx,litRack=0;
+  function showPhotoEffects(renderer){
+    shelfKey.visible=photoMode&&!stage.visible;
+    stageKey.intensity=photoMode?1.52:1.38;
+    if(!photoMode){
+      if(deskFx)deskFx.mesh.visible=false;
+      for(const fx of shelfFx??[])fx.mesh.visible=false;
+      return;
+    }
+    if(!deskFx){
+      deskFx=makeLampSurfaceFx(renderer,scene,null,{maxWidth:550,meshes:()=>{
+        const visible=[...stage.children,mug,handle];
+        ruler.traverse(mesh=>{if(mesh.isMesh)visible.push(mesh);});
+        return visible;
+      }});
+      shelfFx=Array.from({length:rows},(_,row)=>makeLampSurfaceFx(renderer,scene,null,{maxWidth:420,relativeStrength:.93,
+        meshes:()=>[...slots.values()].filter(slot=>slot.category===litRack&&slot.row===row&&slot.ready)
+          .flatMap(slot=>[slot.stand,...slot.holder.children])
+      }));
+    }
+    if(stage.visible){
+      for(const fx of shelfFx)fx.mesh.visible=false;
+      deskFx.update(camera,table,true);
+      return;
+    }
+    deskFx.mesh.visible=false;
+    litRack=centers.reduce((nearest,x,i)=>Math.abs(x-aim.x)<Math.abs(centers[nearest]-aim.x)?i:nearest,0);
+    shelfKey.position.set(aim.x-300,-480,720);
+    shelfKey.target.position.set(aim.x,105,rackTop*.49);
+    for(const [row,fx] of shelfFx.entries())fx.update(camera,boards[litRack][row],true);
+  }
   const style=document.createElement('style');
   style.textContent=`
     .suite-layout.lamp-showroom-active{display:block!important;height:auto;min-height:0}
@@ -163,6 +203,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     .lamp-rack-nav strong{display:block;color:#ffe4ba;font-size:.88rem;text-align:center;min-width:10rem}
     .lamp-rack-nav small{display:block;margin:.1rem 0 0;color:#d4b992;font-size:.72rem;text-align:center}
     .lamp-showroom-list select{max-width:100%;min-width:0;color:#ffebda;background:#2c231e;padding:.42rem;border:1px solid #aa8565;border-radius:.35rem}
+    .lamp-showroom-photo[aria-pressed=true]{border-color:#d6ad75;color:#ffebc1}
     .lamp-showroom-list button{white-space:normal;max-width:100%}
     .lamp-showroom-list output{flex:1 1 14rem;font-size:.83rem;color:#ffe1b8;min-width:0;max-width:100%;overflow-wrap:anywhere}
     @media(max-width:600px){
@@ -213,7 +254,14 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   const caption=document.createElement('div'),rackName=document.createElement('strong'),rackCount=document.createElement('small');
   caption.setAttribute('aria-live','polite');caption.append(rackName,rackCount);
   nav.append(caption);
-  hud.append(nav,list,overview,open,status);toolbar.append(hud);
+  const photoButton=button('Как на фото',()=>{
+    photoMode=!photoMode;photoButton.setAttribute('aria-pressed',String(photoMode));
+    roomMode(stage.visible);requestDraw();
+  });
+  photoButton.classList.add('lamp-showroom-photo');
+  photoButton.setAttribute('aria-pressed','true');
+  photoButton.title='Мягкие тени и отражения на дереве';
+  hud.append(nav,list,overview,open,photoButton,status);toolbar.append(hud);
   const slots=new Map();
   for(const [category,shelf] of shelves.entries())for(const [i,[key,label]] of shelf.entries.entries()){
     // Read left-to-right starting on the top shelf, centering the last row.
@@ -221,9 +269,9 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     const x=(i%shelfColumns-(used-1)/2)*240,z=firstShelf+(rows-1-row)*shelfGap;
     const cabinet=racks[category],holder=new THREE.Group();
     holder.name='rack-slot-'+key;holder.position.set(x,displayY,z+1);cabinet.add(holder);
-    const stand=block(146,105,3,x,displayY,z+1.4,edge);cabinet.add(stand);stand.userData.showroomKey=key;
+    const stand=block(146,105,3,x,displayY,z+1.4,edge);cabinet.add(stand);stand.receiveShadow=true;stand.userData.showroomKey=key;
     stand.updateWorldMatrix(true,false);
-    slots.set(key,{key,label,category,holder,stand,hitBounds:new THREE.Box3().setFromObject(stand),size:new THREE.Vector3(110,75,125),ready:false,failed:false});
+    slots.set(key,{key,label,category,row:rows-1-row,holder,stand,hitBounds:new THREE.Box3().setFromObject(stand),size:new THREE.Vector3(110,75,125),ready:false,failed:false});
   }
   let shown=false,chosen=null,loading=false,frame=0,timer=0,version=0,down=null,hovered=null,currentShelf=0;
   function refreshShelf(){
@@ -284,7 +332,8 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       const material=new THREE.MeshStandardMaterial({color:cyberGlow?0xd4a17a:p.color??0x716353,roughness:.67,
         emissive:cyberGlow?0xff984a:0xffbd77,emissiveIntensity:cyberGlow?power*.92:power});
       const mesh=new THREE.Mesh(g,material);mesh.userData.showroomKey=slot.key;
-      mesh.userData.restEmission=power;
+      mesh.userData.restEmission=material.emissiveIntensity;
+      mesh.castShadow=!p.glow;
       slot.holder.add(mesh);
     }
     if(bounds.isEmpty())throw new Error('Empty model');
@@ -513,6 +562,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       camera.aspect=aspect;camera.updateProjectionMatrix();
       if(!chosen){cancelAnimationFrame(frame);const [to,target]=home();placeCamera(to,target);}
     }
+    showPhotoEffects(renderer);
     renderer.render(scene,camera);
   }};
 }

@@ -80,7 +80,9 @@ const contactMaterial=()=>new THREE.ShaderMaterial({
   side:THREE.DoubleSide
 });
 
-export function makeLampSurfaceFx(renderer,scene,group){
+export function makeLampSurfaceFx(renderer,scene,group,{
+  meshes=null,maxWidth=640,relativeStrength=1
+}={}){
   // Separate scenes intentionally exclude the table, scenery, guides and
   // gizmos. Clones reuse actual model geometry/materials but never export.
   const mirrorScene=new THREE.Scene(),contactScene=new THREE.Scene();
@@ -113,9 +115,11 @@ export function makeLampSurfaceFx(renderer,scene,group){
   let shadowKey='';
   function sources(){
     const keep=new Set();
-    footprint.makeEmpty();group.updateWorldMatrix(true,true);
-    for(const mesh of group.children){
-      if(!mesh.isMesh||!mesh.userData.partKey)continue;
+    footprint.makeEmpty();
+    group?.updateWorldMatrix(true,true);
+    const parts=meshes?meshes():group.children.filter(mesh=>mesh.isMesh&&mesh.userData.partKey);
+    for(const mesh of parts){
+      if(meshes)mesh.updateWorldMatrix(true,false);
       keep.add(mesh);
       if(!links.has(mesh)){
         const reflection=new THREE.Mesh(mesh.geometry,mesh.material),shadow=new THREE.Mesh(mesh.geometry,mesh.material);
@@ -165,10 +169,10 @@ export function makeLampSurfaceFx(renderer,scene,group){
     surface.getWorldQuaternion(display.quaternion);
     display.scale.set(photo?width-.52:Math.max(930,footprint.max.x-footprint.min.x+580),
       photo?height-.52:Math.max(700,footprint.max.y-footprint.min.y+450),1);
-    uniforms.strength.value=photo?1.32:1;
+    uniforms.strength.value=(photo?1.32:1)*relativeStrength;
     uniforms.footprint.value.set(footprint.min.x,footprint.min.y,footprint.max.x,footprint.max.y);
     renderer.getDrawingBufferSize(bufferSize);
-    const cap=bufferSize.x>720?640:384;
+    const cap=Math.min(maxWidth,bufferSize.x>720?640:384);
     const rw=Math.max(160,Math.min(cap,Math.ceil(bufferSize.x*.53)));
     const rh=Math.max(150,Math.min(576,Math.round(rw*bufferSize.y/Math.max(bufferSize.x,1))));
     if(rw!==mirror.width||rh!==mirror.height)mirror.setSize(rw,rh);
@@ -184,7 +188,7 @@ export function makeLampSurfaceFx(renderer,scene,group){
     // Keep the main viewport state intact even if a material fails to render.
     const target=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),auto=renderer.autoClear;
     const shadows=renderer.shadowMap.autoUpdate,key=level+'|'+[...links.keys()].filter(m=>m.visible)
-      .map(m=>m.id+':'+m.position.toArray().join(',')).join('|');
+      .map(m=>m.id+':'+m.matrixWorld.elements.join(',')).join('|');
     renderer.getClearColor(oldColor);
     renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;
     try{

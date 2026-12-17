@@ -1,7 +1,7 @@
-import {makeLampSurfaceFx} from './lamp-surface-fx.js?v=real-light-1';
+import {makeLampSurfaceFx} from './lamp-surface-fx.js?v=showroom-photo-1';
 import {makeJapanesePhotoSet} from './lamp-japanese-room.js?v=real-light-1';
 import {minAssembledLampHeight,lampMinDimensions,constrainLampDimensions,assembledLampHeight as lampHeight,growShortLamp} from './lamp-min-height.js?v=shoji-400-1';
-import {createLampShowroom} from './lamp-showroom.js?v=cyber-reference-1';
+import {createLampShowroom} from './lamp-showroom.js?v=showroom-photo-1';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
 import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=detail-led-1';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
