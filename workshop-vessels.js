@@ -1,5 +1,5 @@
 import {attachTailoredAccessories} from './lamp-tailored-mount.js?v=1';
-import {extraTower} from './lamp-extra-towers.js?v=deco-crown-1';
+import {extraTower} from './lamp-extra-towers.js?v=deco-trace-1';
 import {industrialTower} from './lamp-industrial.js?v=refine-six-1';
 import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
 import {tieredPagoda} from './lamp-tiered.js?v=ref-shape-1';

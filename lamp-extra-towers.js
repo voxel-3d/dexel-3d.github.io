@@ -185,43 +185,42 @@ export function extraTower(m,p){
   for(let side=0;side<4;side++){
     const s=r-(side%2?t+.08:0),edge=Math.max(3.2,w*.081),open=s-edge,length=2*s;
     const grille=[m.subtract(bar(length,h,0,h/2),bar(2*open,h-2*edge,0,h/2))];
-    const stroke=Math.max(1.05,w*.022);
+    const stroke=Math.max(1.16,w*.0283);
     const line=(u,v,a,b,th=stroke)=>ray(m,u,v,a,b,th);
-    // Radiating open channels, two nested chevrons and a solid center shield.
-    // These outlines are printable rails, not a texture on the diffuser.
+    // Outline digitized from the front reference, in coordinates relative to
+    // the clear pane. Three different level pairs are reflected about x=0.
     const fan=(upper)=>{
-      const root=upper?h*.803:h*.173,dy=upper?h*.157:h*.133,dir=upper?1:-1;
+      const root=upper?h*.744:h*.198,dy=upper?h*.225:h*.167,dir=upper?1:-1;
       const at=t=>root+dir*dy*t;
-      const apertureRail=(points,th)=>{
-        const outline=m.section(points.map(([x,t])=>[x*open,at(t)]));
+      const polygon=points=>m.section(points.map(([x,t])=>[x*open,at(t)]));
+      const beam=(points,th)=>{
+        const outline=polygon(points);
         grille.push(m.subtract(outline,m.inner(outline,th)));
       };
-      // Each beam is a closed outline. On small widths the minimum
-      // printable wall is maintained instead of adding an open hairline.
-      apertureRail([[-.055,.15],[-.212,1.055],[.212,1.055],[.055,.15]],stroke*.83);
+      // The central lead-in touches the dark fascia, as in the photo.
+      beam([[-.074,.44],[-.317,1.10],[.317,1.10],[.074,.44]],stroke*.76);
       for(const sign of [-1,1]){
         const v=([x,t])=>[x*open*sign,at(t)];
         const trace=(points,th=stroke)=>{
           for(let k=1;k<points.length;k++)grille.push(line(...v(points[k-1]),...v(points[k]),th));
         };
-        trace([[0,-.45],[1.045,.77]],stroke*1.08);
-        trace([[0,-.235],[.55,.18],[.59,.24]],stroke*.92);
-        for(const points of [[[.094,.12],[.209,.89],[.414,.81],[.22,.15]],
-          [[.162,.067],[.435,.65],[.63,.60],[.274,.105]]]){
-          apertureRail(points.map(([x,t])=>[x*sign,t]),stroke*.78);
-        }
+        trace([[0,0],[1.04,.765]],stroke*1.11);
+        trace([[0,.155],[.57,.575]],stroke*.97);
+        // The small return links the ends without closing the light gap.
+        trace([[.57,.575],[.65,.765*.65/1.04]],stroke*.76);
+        beam([[.115,.445],[.337,.918],[.544,.846],[.251,.421]].map(([x,t])=>[x*sign,t]),stroke*.73);
+        beam([[.211,.395],[.552,.775],[.733,.730],[.325,.359]].map(([x,t])=>[x*sign,t]),stroke*.73);
       }
-      grille.push(m.section([[0,at(-.238)],[open*.203,at(.03)],[open*.18,at(.231)],
-        [0,at(.345)],[-open*.18,at(.231)],[-open*.203,at(.03)]]));
-      return normalizedX=>at(-.45+1.22*normalizedX/1.045);
+      grille.push(polygon([[0,.238],[.269,.421],[.185,.514],[0,.54],[-.185,.514],[-.269,.421]]));
+      return normalizedX=>at(.765*normalizedX/1.04);
     };
     const upperStop=fan(true),lowerStop=fan(false);
     for(const ratio of [.43,.71])for(const sign of [-1,1]){
-      const x=sign*open*ratio,lower=lowerStop(ratio)-.42,upper=upperStop(ratio)+.42;
-      grille.push(bar(stroke*.95,upper-lower,x,(upper+lower)/2));
+      const x=sign*open*ratio,lower=lowerStop(ratio)-.58,upper=upperStop(ratio)+.58;
+      grille.push(bar(stroke*.85,upper-lower,x,(upper+lower)/2));
     }
     for(const sign of [-1,1])for(const f of [.463,.507]){
-      grille.push(bar(open*.32,stroke*.73,sign*open*.863,h*f));
+      grille.push(bar(open*.32,stroke*.76,sign*open*.863,h*f));
     }
     const front=m.slice(m.sectionUnion(grille),t);
     const a=side*Math.PI/2,offset=[Math.sin(a)*22,-Math.cos(a)*22,12];
