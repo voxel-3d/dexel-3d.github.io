@@ -122,6 +122,8 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       .lamp-showroom-list select{flex:1 1 10rem}
       .lamp-showroom-list output{flex-basis:100%}
     }
+    .lamp-showroom-tooltip{position:absolute;z-index:34;pointer-events:none;max-width:calc(100% - 16px);padding:.38rem .55rem;border:1px solid #b88959;border-radius:.38rem;background:#231a14;color:#ffe4ba;font-size:.81rem;box-shadow:0 2px 9px #0007}
+    .lamp-showroom-tooltip[hidden]{display:none}
     .lamp-showroom-fade{position:absolute;inset:0;z-index:35;pointer-events:none;background:#130f0e;opacity:0;transition:opacity .2s ease}
     @media(max-width:600px){.lamp-showroom-active .suite-scene{height:clamp(255px,calc(100dvh - 203px),640px)}}
     @media(prefers-reduced-motion:reduce){.lamp-showroom-fade{transition:none}}
@@ -133,7 +135,9 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   toolbar.prepend(enterBtn,exitBtn);
   const shade=document.createElement('div');shade.className='lamp-showroom-fade';shade.setAttribute('aria-hidden','true');
   if(getComputedStyle(viewport).position==='static')viewport.style.position='relative';
-  viewport.append(shade);
+  const tooltip=document.createElement('div');
+  tooltip.className='lamp-showroom-tooltip';tooltip.hidden=true;tooltip.setAttribute('aria-hidden','true');
+  viewport.append(shade,tooltip);
   const hud=document.createElement('div');hud.className='lamp-showroom-list';hud.hidden=true;hud.setAttribute('role','group');hud.setAttribute('aria-label','Управление стеллажом');
   const list=document.createElement('select');list.setAttribute('aria-label','Выбрать лампу');list.append(new Option('Общий вид стеллажа',''));
   const open=button('Настроить размеры и вырезы',()=>{
@@ -143,7 +147,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   const overview=button('К стеллажу',()=>choose(null));
   const status=document.createElement('output');status.setAttribute('aria-live','polite');
   hud.append(list,overview,open,status);toolbar.append(hud);
-  const slots=new Map(),hitList=[];
+  const slots=new Map();
   const featured=new Set(['wave','torii','pagodaLantern','decoTower']);
   const shelfOrder=[...styles.filter(([key])=>!featured.has(key)),...styles.filter(([key])=>featured.has(key))];
   for(const [key,label] of styles)list.add(new Option(label,key));
@@ -151,10 +155,10 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     const x=(i%4-1.5)*220,z=firstShelf+Math.floor(i/4)*shelfGap;
     const holder=new THREE.Group();holder.name='rack-slot-'+key;holder.position.set(x,displayY,z+1);rackGroup.add(holder);
     const stand=rackBlock(146,105,3,x,displayY,z+1.4,edge);
-    stand.userData.showroomKey=key;hitList.push(stand);
-    slots.set(key,{key,label,holder,stand,size:new THREE.Vector3(110,75,125),ready:false,failed:false});
+    stand.userData.showroomKey=key;
+    slots.set(key,{key,label,holder,stand,hitBounds:new THREE.Box3().setFromObject(stand),size:new THREE.Vector3(110,75,125),ready:false,failed:false});
   }
-  let shown=false,chosen=null,loading=false,frame=0,timer=0,version=0,down=null;
+  let shown=false,chosen=null,loading=false,frame=0,timer=0,version=0,down=null,hovered=null;
   const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function statusLine(){
     if(chosen)status.textContent=chosen.label+(chosen.ready?' · Потяните, чтобы повернуть. Для масштаба: линейка 30 см, кружка 9 см.':chosen.failed?' · Не удалось открыть.':' · Подготавливаю модель…');
@@ -174,6 +178,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     slot.size.copy(size).multiplyScalar(rackScale);
     slot.stand.scale.x=Math.max(1,(slot.size.x+4)/146);
     slot.stand.scale.y=Math.max(1,(slot.size.y+4)/105);
+    slot.hitBounds.setFromObject(slot.stand).expandByObject(slot.holder);
   }
   function register(slot,result){
     const bounds=new THREE.Box3();
@@ -196,7 +201,8 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       const material=new THREE.MeshStandardMaterial({color:p.color??0x716353,roughness:.67,
         emissive:0xffbd77,emissiveIntensity:power});
       const mesh=new THREE.Mesh(g,material);mesh.userData.showroomKey=slot.key;
-      slot.holder.add(mesh);hitList.push(mesh);
+      mesh.userData.restEmission=power;
+      slot.holder.add(mesh);
     }
     if(bounds.isEmpty())throw new Error('Empty model');
     const size=bounds.getSize(new THREE.Vector3());
@@ -305,6 +311,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     else{shade.style.opacity='1';timer=setTimeout(cut,210);}
   }
   function choose(slot){
+    highlight(null);
     const token=++version;clearTimeout(timer);shade.style.opacity='0';stage.visible=false;japaneseRoom.visible=false;rackGroup.visible=true;inspectionRack.clear();scaleProps.visible=false;stageKey.visible=false;
     chosen=slot;list.value=slot?.key??'';statusLine();
     if(!slot){const [to,target]=home();glide(to,target,650);return;}
@@ -318,6 +325,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   list.onchange=()=>choose(slots.get(list.value)??null);
   function toggle(active){
     if(active===shown)return;
+    highlight(null);
     shown=active;hud.hidden=!active;exitBtn.hidden=!active;enterBtn.hidden=active;
     toolbar.classList.toggle('is-showroom',active);
     viewport.closest('.suite-layout')?.classList.toggle('lamp-showroom-active',active);
@@ -331,14 +339,54 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     else {++version;cancelAnimationFrame(frame);clearTimeout(timer);shade.style.opacity='0';stage.visible=false;japaneseRoom.visible=false;rackGroup.visible=true;inspectionRack.clear();scaleProps.visible=false;stageKey.visible=false;requestDraw();}
   }
   const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+  function highlight(slot,pointer){
+    if(hovered!==slot){
+      for(const mesh of hovered?.holder.children??[])mesh.material.emissiveIntensity=mesh.userData.restEmission;
+      hovered=slot;
+      for(const mesh of slot?.holder.children??[]){
+        const rest=mesh.userData.restEmission;
+        mesh.material.emissiveIntensity=rest+(rest>0?.36:.20);
+      }
+      canvas.style.cursor=slot?'pointer':'';
+      tooltip.textContent=slot?.label??'';tooltip.hidden=!slot;
+      requestDraw();
+    }
+    if(slot&&pointer){
+      const rect=viewport.getBoundingClientRect();
+      tooltip.style.left=Math.max(8,Math.min(pointer.clientX-rect.left+13,viewport.clientWidth-tooltip.offsetWidth-8))+'px';
+      tooltip.style.top=Math.max(8,Math.min(pointer.clientY-rect.top+15,viewport.clientHeight-tooltip.offsetHeight-8))+'px';
+    }
+  }
+  function pointRay(x,y){
+    const r=canvas.getBoundingClientRect();
+    if(!r.width||!r.height)return false;
+    ndc.set((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2);
+    camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);ray.setFromCamera(ndc,camera);
+    return true;
+  }
+  function rackHit(){
+    // Avoid testing every lamp's triangles for each mouse movement.
+    const candidates=[];
+    for(const slot of slots.values())if(ray.ray.intersectsBox(slot.hitBounds))candidates.push(slot.stand,...slot.holder.children);
+    return ray.intersectObjects(candidates,false)[0];
+  }
   const consume=e=>{e.stopImmediatePropagation();};
   canvas.addEventListener('pointerdown',e=>{
     if(!shown)return;consume(e);
+    highlight(null);
     if(e.button===0){down={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);}
   },true);
   canvas.addEventListener('pointermove',e=>{
     if(!shown)return;consume(e);
-    if(down?.id!==e.pointerId||!stage.visible)return;
+    if(!stage.visible){
+      if(!down&&!chosen&&e.pointerType!=='touch'&&pointRay(e.clientX,e.clientY)){
+        const hit=rackHit();
+        const slot=hit&&slots.get(hit.object.userData.showroomKey);
+        highlight(slot?.ready?slot:null,e);
+      }
+      return;
+    }
+    if(down?.id!==e.pointerId)return;
     if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)down.moved=true;
     if(!down.moved)return;
     const v=camera.position.clone().sub(aim),r=v.length();
@@ -354,15 +402,14 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     const press=down;down=null;
     if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
     if(press?.id!==e.pointerId||press.moved||Math.hypot(e.clientX-press.x,e.clientY-press.y)>6)return;
-    const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
-    ndc.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);
-    camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);ray.setFromCamera(ndc,camera);
+    if(!pointRay(e.clientX,e.clientY))return;
     const stageHit=stage.visible&&ray.intersectObjects(stage.children,false).length;
     if(stageHit)return;
-    const hit=stage.visible?ray.intersectObject(inspectionRack,true).find(result=>result.object.userData.showroomKey):ray.intersectObjects(hitList,false)[0];
+    const hit=stage.visible?ray.intersectObject(inspectionRack,true).find(result=>result.object.userData.showroomKey):rackHit();
     if(hit)choose(slots.get(hit.object.userData.showroomKey));
   },true);
-  canvas.addEventListener('pointercancel',e=>{if(shown){down=null;consume(e);}},true);
+  canvas.addEventListener('pointerleave',()=>highlight(null),true);
+  canvas.addEventListener('pointercancel',e=>{if(shown){down=null;highlight(null);consume(e);}},true);
   canvas.addEventListener('wheel',e=>{
     if(!shown)return;consume(e);
     if(!stage.visible)return;e.preventDefault();
