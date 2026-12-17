@@ -15,9 +15,11 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","manifold":"https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js"}}
   </script>
-  <script type="module" src="workshop-cad.js?v=cyber-corners-1"></script>
+  <script type="module" src="workshop-cad.js?v=real-light-1"></script>
 <style>
 [data-cyber-elevation][hidden]{display:none!important}
+#lamp-surface-light[hidden]{display:none!important}
+#lamp-surface-light[aria-pressed="true"]{border-color:#ceaa77;color:#ffe9bb}
 #lamp-assembly:not([hidden]){display:grid;min-width:0;gap:.45rem;padding:.7rem;background:#1f242d}
 #lamp-assembly input[type=range]{width:100%;margin:0}
 #lamp-assembly output{font-size:.875rem;overflow-wrap:anywhere}
@@ -122,6 +124,7 @@
         <label hidden>Раскладка <select id="lamp-plate"></select></label>
         <label hidden>Деталь <select id="lamp-print-part"><option value="">Все детали</option></select></label>
         <button class="suite-btn" id="lamp-show-assembly" type="button">▶ Сборка</button>
+        <button class="suite-btn" id="lamp-surface-light" type="button" aria-pressed="true" hidden>Тени и отражения</button>
         <button class="suite-btn" id="camera-reset" type="button">Сбросить вид</button>
       </div>
       <div id="scene" class="suite-scene"></div>

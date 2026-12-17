@@ -240,5 +240,5 @@ export function makeJapanesePhotoSet(){
   set.add(windowKey,windowKey.target);
   const wallWash=new THREE.PointLight(0xffcf9a,4600,315,2);
   wallWash.position.set(niche,223,295);set.add(wallWash);
-  return {set,rack};
+  return {set,rack,table:top};
 }

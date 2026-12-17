@@ -1,4 +1,5 @@
-import {makeJapanesePhotoSet} from './lamp-japanese-room.js?v=photo-room-1';
+import {makeLampSurfaceFx} from './lamp-surface-fx.js?v=real-light-1';
+import {makeJapanesePhotoSet} from './lamp-japanese-room.js?v=real-light-1';
 import {minAssembledLampHeight,lampMinDimensions,constrainLampDimensions,assembledLampHeight as lampHeight,growShortLamp} from './lamp-min-height.js?v=shoji-400-1';
 import {createLampShowroom} from './lamp-showroom.js?v=cyber-reference-1';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
@@ -42,7 +43,7 @@ const materials=id==='lamp'?commonFields.map(field=>{
   return field;
 }):commonFields;
 const fields=[...tool.fields,...materials];
-let studio, assemblyGuide, holeUI, lampGizmo, lampShowroom;
+let studio, surfaceFx, photoTable, assemblyGuide, holeUI, lampGizmo, lampShowroom;
 const form=$('settings'), sceneElement=$('scene'), status=$('model-status'), feedback=$('feedback');
 const platePicker=$('lamp-plate');
 const lampPartPicker=$('lamp-print-part');
@@ -375,7 +376,17 @@ function fieldValue(field){
 }
 
 function drawScene(){
+  if(!renderer)return;
   if(lampShowroom?.active){lampShowroom.render(renderer);return;}
+  if(surfaceFx){
+    const view=$('workshop-view')?.value,toggle=$('lamp-surface-light');
+    const active=!!model&&(view==='assembly'||view==='photo');
+    if(toggle)toggle.hidden=!active;
+    const surface=view==='photo'?(photoSet.visible?photoTable:null):worktop;
+    if(active&&toggle?.getAttribute('aria-pressed')==='true'){
+      surfaceFx.update(camera,surface,view==='photo');
+    }else surfaceFx.mesh.visible=false;
+  }
   if(studio&&stripGain.value>0&&!model?.led?.enclosed) studio.render();
   else if(renderer) renderer.render(scene,plateControls?.enabled?plateCamera:camera);
 }
@@ -842,7 +853,7 @@ if(id==='lamp'){
     scene.add(light,light.target);
     ledLights.push(light);
   }
-  ({set:photoSet,rack:photoRack}=makeJapanesePhotoSet());
+  ({set:photoSet,rack:photoRack,table:photoTable}=makeJapanesePhotoSet());
   scene.add(photoSet);
   photoFill=new THREE.HemisphereLight(0xffecd7,0x30251d,0);
   decoPhotoKey=new THREE.DirectionalLight(0xffe8da,0);
@@ -1164,6 +1175,12 @@ try{
     if(id==='lamp'){
       renderer.shadowMap.enabled=true;
       renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+      surfaceFx=makeLampSurfaceFx(renderer,scene,group);
+      const toggle=$('lamp-surface-light');
+      toggle?.addEventListener('click',()=>{
+        toggle.setAttribute('aria-pressed',String(toggle.getAttribute('aria-pressed')!=='true'));
+        requestDraw();
+      });
     }
     if(id==='lamp'&&renderer.extensions.has('EXT_color_buffer_float')){
       const {lampStudio}=await import('./lamp-studio.js?v=msaa-1');
