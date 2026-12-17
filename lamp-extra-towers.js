@@ -162,11 +162,20 @@ export function extraTower(m,p){
     const part={solid:pose(solid),name,color,glow};
     view.push(part);exploded.push({...part,solid:m.move(part.solid,offset)});
   }
-  const plinth=r+Math.min(25,r*.475),z=14.1,transom=Math.max(9,Math.min(14,.14*w)),capZ=z+h+transom;
-  const inside=r-2.1,step=outer=>m.subtract(sq(outer),sq(inside));
-  const run=(plinth-r-4.9)/3;
-  const foot=m.combine([m.slice(step(plinth),4.15),m.slice(step(plinth-run),3.37,4.10),
-    m.slice(step(plinth-run*2),3.37,7.42),m.slice(step(plinth-run*3),3.41,10.69)]);
+  const plinth=r+Math.min(25,r*.475),z=21,transom=Math.max(15,Math.min(19,.14*w+5.4)),capZ=z+h+transom;
+  const inside=r-2.1,run=(plinth-r-4.9)/3;
+  // Real bevels catch a thin highlight along the outer edges of each riser.
+  function ledge(outer,base,height,bevel=.43){
+    return m.combine([
+      m.slice(sq(outer),height-bevel+.035,base),
+      m.loft(sq(outer),bevel,[(outer-bevel)/outer,(outer-bevel)/outer],base+height-bevel)
+    ]);
+  }
+  const plinthSlices=[
+    [plinth,0,5.75],[plinth-run,5.69,5.23],
+    [plinth-run*2,10.86,5.12],[plinth-run*3,15.92,5.08]
+  ];
+  const foot=m.subtract(m.combine(plinthSlices.map(x=>ledge(...x))),m.slice(sq(inside),z+1,-.4));
   const rear=m.box(9,plinth-cableY+1,7.2,0,(plinth+cableY)/2+.2,-.25);
   add(m.clipped(foot,p.wire?[rear]:[]),'Четырёхступенчатый цоколь',raise(0),[0,0,-12]);
   // The deck nests inside the hollow steps instead of occupying the same rim.
@@ -183,18 +192,24 @@ export function extraTower(m,p){
     const fan=(upper)=>{
       const root=upper?h*.803:h*.173,dy=upper?h*.157:h*.133,dir=upper?1:-1;
       const at=t=>root+dir*dy*t;
+      const apertureRail=(points,th)=>{
+        const outline=m.section(points.map(([x,t])=>[x*open,at(t)]));
+        grille.push(m.subtract(outline,m.inner(outline,th)));
+      };
+      // Each beam is a closed outline. On small widths the minimum
+      // printable wall is maintained instead of adding an open hairline.
+      apertureRail([[-.055,.15],[-.212,1.055],[.212,1.055],[.055,.15]],stroke*.83);
       for(const sign of [-1,1]){
         const v=([x,t])=>[x*open*sign,at(t)];
         const trace=(points,th=stroke)=>{
           for(let k=1;k<points.length;k++)grille.push(line(...v(points[k-1]),...v(points[k]),th));
         };
         trace([[0,-.45],[1.045,.77]],stroke*1.08);
-        trace([[0,-.235],[.55,.18]],stroke*.92);
-        trace([[.105,.19],[.245,.98],[.435,.91],[.315,.52]],stroke*.83);
-        trace([[.185,.14],[.46,.69],[.63,.65],[.36,.31]],stroke*.83);
-        trace([[.023,.285],[.18,1.02],[0,1.02]],stroke*.82);
-        // Link the inner V and each outlined ray to the outer rail / shield.
-        trace([[.55,.18],[.59,.24]],stroke*.84);
+        trace([[0,-.235],[.55,.18],[.59,.24]],stroke*.92);
+        for(const points of [[[.094,.12],[.209,.89],[.414,.81],[.22,.15]],
+          [[.162,.067],[.435,.65],[.63,.60],[.274,.105]]]){
+          apertureRail(points.map(([x,t])=>[x*sign,t]),stroke*.78);
+        }
       }
       grille.push(m.section([[0,at(-.238)],[open*.203,at(.03)],[open*.18,at(.231)],
         [0,at(.345)],[-open*.18,at(.231)],[-open*.203,at(.03)]]));
@@ -236,27 +251,29 @@ export function extraTower(m,p){
     const angle=(corner-.5)*Math.PI/2;
     add(solid,'Угловая стойка · '+(corner+1),x=>x,[Math.cos(angle)*14,Math.sin(angle)*14,10]);
   }
-  // The illuminated transom sits back from the projecting upper rails.
-  // Its four opaque corner pieces carry the tiered crown above the glass.
-  const collarR=r*.83,shoulderTop=z+t+h,transomZ=shoulderTop+2.1,collarH=transom-2.1;
-  const pier=Math.max(2.8,Math.min(4.5,w*.047));
-  const shoulder=m.slice(ring(r+.8,r+.8-(collarR-pier-.65)),2.1);
+  // A full-width shoulder carries a narrower, deeply framed light band.
+  // Three visible square terraces start exactly above the frame, without a lip.
+  const collarR=r*.84,shoulderTop=z+t+h,transomZ=shoulderTop+1.9,collarH=transom-1.9;
+  const pier=Math.max(3.2,Math.min(5.5,w*.061)),header=4.7;
+  const shoulder=m.slice(ring(r+.8,r+.8-(collarR-pier-.65)),1.9);
   add(shoulder,'Крыша · широкий пояс корпуса',raise(shoulderTop),[0,0,35]);
-  const collar=[m.slice(ring(collarR,pier+.55),1.16),
-    m.slice(ring(collarR,pier+.55),1.10,collarH-1.11)];
+  const collar=[m.slice(ring(collarR,pier+.55),1.22),
+    m.slice(ring(collarR,pier+.55),header-.015,collarH-header)];
   for(const x of [-1,1])for(const y of [-1,1]){
     collar.push(m.box(pier,pier,collarH,x*(collarR-pier/2),y*(collarR-pier/2)));
   }
-  add(m.combine(collar),'Крыша · стойки световой фрамуги',raise(transomZ),[0,0,43]);
+  add(m.combine(collar),'Крыша · рамка световой полосы',raise(transomZ),[0,0,43]);
   for(let side=0;side<4;side++){
     const a=side*Math.PI/2,offset=[Math.sin(a)*30,-Math.cos(a)*30,40];
-    add(m.slice(bar(2*(collarR-pier-.09),collarH-2.32,0,collarH/2+.03),d),
-      'Рассеиватель · верхняя фрамуга '+(side+1),face(side,collarR-d,transomZ),offset,true);
+    const bottom=1.27,top=collarH-header-.05;
+    const inset=Math.min(1.05,Math.max(0,pier-d-.22));
+    add(m.slice(bar(2*(collarR-pier-.14),top-bottom,0,(top+bottom)/2),d),
+      'Рассеиватель · верхняя фрамуга '+(side+1),face(side,collarR-d-inset,transomZ),offset,true);
   }
-  const roofTop=capZ+t+12.3,roofR=collarR+1.35;
-  add(m.combine([m.slice(sq(roofR),5.24),m.slice(sq(roofR-4.25),3.84,5.17),
-    m.slice(sq(roofR-9.35),3.36,8.94)]),
-    'Крыша · ступенчатое навершие',raise(capZ+t),[0,0,51]);
+  const roofTop=capZ+t+16.9;
+  add(m.combine([ledge(collarR,0,5.85,.36),ledge(collarR*.847,5.79,5.73,.34),
+    ledge(collarR*.708,11.46,5.44,.32)]),
+    'Крыша · три ступени навершия',raise(capZ+t),[0,0,52]);
   const original=view.slice(),anchors={bottom:z,cap:capZ,roofRadius:r+3,roofTop,roofX:0,baseTop:z,baseRadius:plinth,face:r};
   for(const item of p.accessories??[])if(item.enabled){
     const parts=accessoryParts(m,item).map(part=>item.material==='same'?part:{...part,material:item.material});
