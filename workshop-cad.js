@@ -15,9 +15,9 @@ import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js?v=all-plates-1';
 import {sendCADOrder} from './cad-order.js?v=order-draft-1';
 import {parseSVG} from './chevron-emblems.js';
-import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=lamp-presets-3';
+import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=deco-proportions-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=deco-ref-1';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=deco-ref-2';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
@@ -430,7 +430,7 @@ function setView(side){
     deco:[.81,-1.85,.48],fuji:[.26,-2,.29],shoji:[-.32,-2,.25],
     noren:[.62,-1.75,.64],origami:[-.52,-1.83,.47],bamboo:[.36,-2,.24],
     tsuki:[.21,-2,.28],pagoda:[.80,-1.8,.23],pagodaLantern:[.07,-1,.19],modular:[.67,-1.79,.25],
-    decoTower:[1.15,-1.73,.32],gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24],wave:[-.84,-1.95,.36]
+    decoTower:[1.51,-1.65,.305],gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24],wave:[-.84,-1.95,.36]
   })[architecture]??direction;
   if($('workshop-view')?.value==='led')direction=model?.led?.mountView==='wavePlinth'?[.22,-1.2,1.95]:model?.led?.helix?[.52,1,.43]:fan?[.3,-1,.3]:[.25,1,1.9];
   if(side==='back')direction=[0,-.05,-1];
@@ -910,9 +910,10 @@ function renderModel(){
     const tower=['modular','gothic','bio','cyber','decoTower'].includes(model.params.architecture);
     photoWall.visible=photo;
     photoRack.visible=photo;
+    photoRack.position.x=photo&&model.params.architecture==='decoTower'?244:0;
     if(photo)loadPhotoRack();
     photoWall.material.color.set(tower?'#675748':'#b5a08a');
-    photoFill.intensity=photo?(tower?.31:.72):0;
+    photoFill.intensity=photo?(model.params.architecture==='decoTower'?.55:tower?.31:.72):0;
     configureStrip(lighting?model.led:null,pagodaPhoto?'pagoda-photo':photo?'photo':model.params.glowMode,guide?0:power,!guide);
     const caption=$('lamp-photo-note');
     if(caption){

@@ -162,10 +162,11 @@ export function extraTower(m,p){
     const part={solid:pose(solid),name,color,glow};
     view.push(part);exploded.push({...part,solid:m.move(part.solid,offset)});
   }
-  const plinth=r+15,z=11,transom=Math.max(7,Math.min(11,.12*w)),capZ=z+h+transom;
+  const plinth=r+Math.min(25,r*.475),z=14.1,transom=Math.max(9,Math.min(14,.14*w)),capZ=z+h+transom;
   const inside=r-2.1,step=outer=>m.subtract(sq(outer),sq(inside));
-  const foot=m.combine([m.slice(step(plinth),3),m.slice(step(plinth-3.1),2.72,2.95),
-    m.slice(step(plinth-6.2),2.72,5.62),m.slice(step(plinth-9.2),2.71,8.29)]);
+  const run=(plinth-r-4.9)/3;
+  const foot=m.combine([m.slice(step(plinth),4.15),m.slice(step(plinth-run),3.37,4.10),
+    m.slice(step(plinth-run*2),3.37,7.42),m.slice(step(plinth-run*3),3.41,10.69)]);
   const rear=m.box(9,plinth-cableY+1,7.2,0,(plinth+cableY)/2+.2,-.25);
   add(m.clipped(foot,p.wire?[rear]:[]),'Четырёхступенчатый цоколь',raise(0),[0,0,-12]);
   // The deck nests inside the hollow steps instead of occupying the same rim.
@@ -173,53 +174,87 @@ export function extraTower(m,p){
   const port=m.box(7,4.5,2,0,cableY,-.25);
   add(spindleSeat(m,m.combine([m.clipped(seat,p.wire?[port]:[]),register]),t),'Основание · ввод кабеля',raise(z));
   for(let side=0;side<4;side++){
-    const s=r-(side%2?t+.08:0),edge=Math.max(2.7,w*.047),open=s-edge,length=2*s,frameH=h+transom;
-    const grille=[m.subtract(bar(length,frameH,0,frameH/2),
-      m.sectionUnion([bar(2*open,h-2*edge,0,h/2),bar(2*open,transom-edge*.78,0,h+transom/2)]))];
-    const stroke=Math.max(1.05,w*.017);
+    const s=r-(side%2?t+.08:0),edge=Math.max(3.2,w*.081),open=s-edge,length=2*s;
+    const grille=[m.subtract(bar(length,h,0,h/2),bar(2*open,h-2*edge,0,h/2))];
+    const stroke=Math.max(1.05,w*.022);
     const line=(u,v,a,b,th=stroke)=>ray(m,u,v,a,b,th);
-    // Mirrored stepped fans at each end of the tall opening. The outside V,
-    // double apex and three bent rays remain actual extrusions.
-    for(const upper of [false,true]){
-      const root=upper?h*.765:h*.18,dy=upper?h*.20:h*.165,dir=upper?1:-1;
+    // Radiating open channels, two nested chevrons and a solid center shield.
+    // These outlines are printable rails, not a texture on the diffuser.
+    const fan=(upper)=>{
+      const root=upper?h*.809:h*.14,dy=upper?h*.155:h*.124,dir=upper?1:-1;
       const at=t=>root+dir*dy*t;
       for(const sign of [-1,1]){
-        const v=(x,t)=>[x*open*sign,at(t)];
-        const out=[v(0,0),v(.99,.88)],inner=[v(0,.27),v(.62,.85)];
-        grille.push(line(...out[0],...out[1]),line(...inner[0],...inner[1]));
-        const chains=[
-          [v(.12,.25),v(.30,.90),v(.50,.83),v(.43,.62)],
-          [v(.05,.28),v(.10,.99),v(.28,.99),v(.25,.68)],
-          [v(.26,.35),v(.50,.69),v(.68,.63),v(.57,.48)]
-        ];
-        for(const chain of chains)for(let k=1;k<chain.length;k++)grille.push(line(...chain[k-1],...chain[k],stroke*.86));
+        const v=([x,t])=>[x*open*sign,at(t)];
+        const trace=(points,th=stroke)=>{
+          for(let k=1;k<points.length;k++)grille.push(line(...v(points[k-1]),...v(points[k]),th));
+        };
+        trace([[0,-.52],[1.045,.81]],stroke*1.12);
+        trace([[0,-.25],[.52,.14]],stroke*.95);
+        trace([[.10,.19],[.24,.95],[.42,.96],[.31,.53]],stroke*.86);
+        trace([[.23,.23],[.48,.77],[.65,.71],[.36,.37]],stroke*.83);
+        trace([[.01,.36],[.14,1.005],[0,1.015]],stroke*.9);
+        // Link the inner V and each outlined ray to the outer rail / shield.
+        trace([[.52,.14],[.58,.22]],stroke*.86);
       }
-      grille.push(m.section([[0,at(.2)],[open*.245,at(.46)],[0,at(.65)],[-open*.245,at(.46)]]));
+      grille.push(m.section([[0,at(-.285)],[open*.255,at(.055)],[open*.22,at(.275)],
+        [0,at(.41)],[-open*.22,at(.275)],[-open*.255,at(.055)]]));
+      return normalizedX=>at(-.52+1.33*normalizedX/1.045);
+    };
+    const upperStop=fan(true),lowerStop=fan(false);
+    for(const ratio of [.43,.71])for(const sign of [-1,1]){
+      const x=sign*open*ratio,lower=lowerStop(ratio)-.42,upper=upperStop(ratio)+.42;
+      grille.push(bar(stroke*.95,upper-lower,x,(upper+lower)/2));
     }
-    for(const x of [-open*.69,-open*.44,open*.44,open*.69])grille.push(bar(stroke*.85,h,x,h/2));
-    for(const sign of [-1,1])for(const f of [.465,.502]){
-      grille.push(bar(open*.52,stroke*.76,sign*open*.765,h*f));
+    for(const sign of [-1,1])for(const f of [.463,.507]){
+      grille.push(bar(open*.32,stroke*.73,sign*open*.863,h*f));
     }
     const front=m.slice(m.sectionUnion(grille),t);
     // Buttressed black jambs with raised, inset vertical accents, as on the
     // reference, printed together with each side instead of loose trim.
     const relief=[];
-    for(const sign of [-1,1])for(const [mid,span] of [[h*.097,h*.163],[h*.902,h*.178]]){
-      const x=sign*(s-edge*.63),width=edge*1.29;
-      relief.push(m.slice(bar(width,span,x,mid),.95,t-.12));
-      relief.push(m.slice(bar(width*.31,span*.80,x-sign*width*.09,mid),.48,t+.72));
+    for(const sign of [-1,1])for(const [mid,span] of [[h*.098,h*.185],[h*.928,h*.197]]){
+      const x=sign*(s-edge*.61),width=edge*1.19;
+      relief.push(m.slice(bar(width,span,x,mid),1.35,t-.12));
+      relief.push(m.slice(bar(width*.67,span*.885,x-sign*width*.025,mid),1.38,t+1.13));
+      relief.push(m.slice(bar(width*.24,span*.78,x+sign*width*.16,mid),.79,t+2.47));
     }
     const a=side*Math.PI/2,offset=[Math.sin(a)*22,-Math.cos(a)*22,12];
     add(m.combine([front,...relief]),'Каркас · '+(side+1),face(side,r,z+t),offset);
     add(m.slice(bar(2*open+.85,h-2*edge+.7,0,h/2),d),'Рассеиватель · '+(side+1),face(side,r-d,z+t),[offset[0]*1.55,offset[1]*1.55,24],true);
-    add(m.slice(bar(2*open+.65,transom-edge*.77,0,h+transom/2),d),
-      'Рассеиватель · верхняя фрамуга '+(side+1),face(side,r-d,z+t),[offset[0]*1.55,offset[1]*1.55,38],true);
   }
-  add(m.slice(ring(r-t-d-.35,1.2),1.8),'Верхний фиксатор стенок',raise(capZ+t-1.8),[0,0,36]);
-  const roofTop=capZ+t+8.8;
-  add(m.combine([m.slice(sq(r+1.6),2.35),m.slice(sq(r-2.3),2.28,2.30),
-    m.slice(sq(r-6.2),2.23,4.53),m.slice(sq(r-9.7),2.17,6.70)]),
-    'Крыша · четыре ступени',raise(capZ+t),[0,0,48]);
+  // Opaque corner pilasters mask the miter line from both faces. Cut them
+  // against the actual corner and raised details to leave a flush glue seat.
+  const bodyForPilasters=view.map(p=>p.solid);
+  const lip=Math.max(4.2,Math.min(7.5,w*.074)),out=t+1.7;
+  const section=m.section([[-lip,-out],[out,-out],[out,lip],
+    [-.86,lip],[-.86,.86],[-lip,.86]]);
+  for(let corner=0;corner<4;corner++){
+    const raw=m.rotate(m.move(m.slice(section,h),[r,-r,z+t]),[0,0,corner*90]);
+    const solid=m.clipped(raw,bodyForPilasters);
+    const angle=(corner-.5)*Math.PI/2;
+    add(solid,'Угловая стойка · '+(corner+1),x=>x,[Math.cos(angle)*14,Math.sin(angle)*14,10]);
+  }
+  // The illuminated transom sits back from the projecting upper rails.
+  // Its four opaque corner pieces carry the tiered crown above the glass.
+  const collarR=r*.83,shoulderTop=z+t+h,transomZ=shoulderTop+2.1,collarH=transom-2.1;
+  const pier=Math.max(2.8,Math.min(4.5,w*.047));
+  const shoulder=m.slice(ring(r+.8,r+.8-(collarR-pier-.65)),2.1);
+  add(shoulder,'Крыша · широкий пояс корпуса',raise(shoulderTop),[0,0,35]);
+  const collar=[m.slice(ring(collarR,pier+.55),1.16),
+    m.slice(ring(collarR,pier+.55),1.10,collarH-1.11)];
+  for(const x of [-1,1])for(const y of [-1,1]){
+    collar.push(m.box(pier,pier,collarH,x*(collarR-pier/2),y*(collarR-pier/2)));
+  }
+  add(m.combine(collar),'Крыша · стойки световой фрамуги',raise(transomZ),[0,0,43]);
+  for(let side=0;side<4;side++){
+    const a=side*Math.PI/2,offset=[Math.sin(a)*30,-Math.cos(a)*30,40];
+    add(m.slice(bar(2*(collarR-pier-.09),collarH-2.32,0,collarH/2+.03),d),
+      'Рассеиватель · верхняя фрамуга '+(side+1),face(side,collarR-d,transomZ),offset,true);
+  }
+  const roofTop=capZ+t+12.3,roofR=collarR+1.35;
+  add(m.combine([m.slice(sq(roofR),3.65),m.slice(sq(roofR-3.25),3.13,3.59),
+    m.slice(sq(roofR-7.25),3.05,6.66),m.slice(sq(roofR-11.35),2.65,9.65)]),
+    'Крыша · четырёхступенчатое навершие',raise(capZ+t),[0,0,51]);
   const original=view.slice(),anchors={bottom:z,cap:capZ,roofRadius:r+3,roofTop,roofX:0,baseTop:z,baseRadius:plinth,face:r};
   for(const item of p.accessories??[])if(item.enabled){
     const parts=accessoryParts(m,item).map(part=>item.material==='same'?part:{...part,material:item.material});

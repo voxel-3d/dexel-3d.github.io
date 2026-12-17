@@ -39,7 +39,7 @@ export const lampStyles={
   wave:{architecture:'wave',height:138,bottom:208,wall:1.2,body:'#24484d',accent:'#fffaf0',socket:'strip',mount:36},
   torii:{architecture:'torii',height:146,bottom:182,wall:1.2,body:'#282129',accent:'#fffaf0',socket:'strip',mount:36},
   pagodaLantern:{architecture:'pagodaLantern',height:153,bottom:88,wall:1.2,body:'#202125',accent:'#f5f4ed',sides:6,tiers:2,roof:'pagoda',plinth:'facets',socket:'strip',mount:36},
-  decoTower:{architecture:'decoTower',height:154,bottom:74,wall:1.2,body:'#2c2b30',accent:'#fff3db',sides:4,tiers:1,roof:'terrace',plinth:'facets',socket:'strip',mount:36},
+  decoTower:{architecture:'decoTower',height:191,bottom:94,wall:1.2,body:'#383634',accent:'#fff3db',sides:4,tiers:1,roof:'terrace',plinth:'facets',socket:'strip',mount:36},
   pagoda:pagodaPresets[1][1],
   modular:{wall:1.2,body:'#25272b',socket:'strip',mount:36,tiers:1,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
   deco:{architecture:'deco',height:137,bottom:196,brightness:82,glowMode:'amber',wall:1.2,body:'#22252a',accent:'#ffe6bd'},
