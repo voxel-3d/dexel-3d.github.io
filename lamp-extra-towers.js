@@ -181,24 +181,24 @@ export function extraTower(m,p){
     // Radiating open channels, two nested chevrons and a solid center shield.
     // These outlines are printable rails, not a texture on the diffuser.
     const fan=(upper)=>{
-      const root=upper?h*.809:h*.14,dy=upper?h*.155:h*.124,dir=upper?1:-1;
+      const root=upper?h*.803:h*.173,dy=upper?h*.157:h*.133,dir=upper?1:-1;
       const at=t=>root+dir*dy*t;
       for(const sign of [-1,1]){
         const v=([x,t])=>[x*open*sign,at(t)];
         const trace=(points,th=stroke)=>{
           for(let k=1;k<points.length;k++)grille.push(line(...v(points[k-1]),...v(points[k]),th));
         };
-        trace([[0,-.52],[1.045,.81]],stroke*1.12);
-        trace([[0,-.25],[.52,.14]],stroke*.95);
-        trace([[.10,.19],[.24,.95],[.42,.96],[.31,.53]],stroke*.86);
-        trace([[.23,.23],[.48,.77],[.65,.71],[.36,.37]],stroke*.83);
-        trace([[.01,.36],[.14,1.005],[0,1.015]],stroke*.9);
+        trace([[0,-.45],[1.045,.77]],stroke*1.08);
+        trace([[0,-.235],[.55,.18]],stroke*.92);
+        trace([[.105,.19],[.245,.98],[.435,.91],[.315,.52]],stroke*.83);
+        trace([[.185,.14],[.46,.69],[.63,.65],[.36,.31]],stroke*.83);
+        trace([[.023,.285],[.18,1.02],[0,1.02]],stroke*.82);
         // Link the inner V and each outlined ray to the outer rail / shield.
-        trace([[.52,.14],[.58,.22]],stroke*.86);
+        trace([[.55,.18],[.59,.24]],stroke*.84);
       }
-      grille.push(m.section([[0,at(-.285)],[open*.255,at(.055)],[open*.22,at(.275)],
-        [0,at(.41)],[-open*.22,at(.275)],[-open*.255,at(.055)]]));
-      return normalizedX=>at(-.52+1.33*normalizedX/1.045);
+      grille.push(m.section([[0,at(-.238)],[open*.203,at(.03)],[open*.18,at(.231)],
+        [0,at(.345)],[-open*.18,at(.231)],[-open*.203,at(.03)]]));
+      return normalizedX=>at(-.45+1.22*normalizedX/1.045);
     };
     const upperStop=fan(true),lowerStop=fan(false);
     for(const ratio of [.43,.71])for(const sign of [-1,1]){
@@ -209,27 +209,29 @@ export function extraTower(m,p){
       grille.push(bar(open*.32,stroke*.73,sign*open*.863,h*f));
     }
     const front=m.slice(m.sectionUnion(grille),t);
-    // Buttressed black jambs with raised, inset vertical accents, as on the
-    // reference, printed together with each side instead of loose trim.
-    const relief=[];
-    for(const sign of [-1,1])for(const [mid,span] of [[h*.098,h*.185],[h*.928,h*.197]]){
-      const x=sign*(s-edge*.61),width=edge*1.19;
-      relief.push(m.slice(bar(width,span,x,mid),1.35,t-.12));
-      relief.push(m.slice(bar(width*.67,span*.885,x-sign*width*.025,mid),1.38,t+1.13));
-      relief.push(m.slice(bar(width*.24,span*.78,x+sign*width*.16,mid),.79,t+2.47));
-    }
     const a=side*Math.PI/2,offset=[Math.sin(a)*22,-Math.cos(a)*22,12];
-    add(m.combine([front,...relief]),'Каркас · '+(side+1),face(side,r,z+t),offset);
+    add(front,'Каркас · '+(side+1),face(side,r,z+t),offset);
     add(m.slice(bar(2*open+.85,h-2*edge+.7,0,h/2),d),'Рассеиватель · '+(side+1),face(side,r-d,z+t),[offset[0]*1.55,offset[1]*1.55,24],true);
   }
-  // Opaque corner pilasters mask the miter line from both faces. Cut them
-  // against the actual corner and raised details to leave a flush glue seat.
+  // Opaque pilasters cover the miter. Their sleeves have the stacked edges
+  // and recessed face grooves of the photograph; each prints as one piece.
   const bodyForPilasters=view.map(p=>p.solid);
-  const lip=Math.max(4.2,Math.min(7.5,w*.074)),out=t+1.7;
-  const section=m.section([[-lip,-out],[out,-out],[out,lip],
-    [-.86,lip],[-.86,.86],[-lip,.86]]);
+  const lip=Math.max(4.2,Math.min(7.5,w*.074)),out=t+1.65;
+  const gain=Math.min(3.35,w*.037);
+  const cross=(arm,extent)=>m.section([[-arm,-extent],[extent,-extent],[extent,arm],
+    [-.86,arm],[-.86,.86],[-arm,.86]]);
   for(let corner=0;corner<4;corner++){
-    const raw=m.rotate(m.move(m.slice(section,h),[r,-r,z+t]),[0,0,corner*90]);
+    const tier=(width,depth,start,end)=>m.slice(cross(width,depth),h*(end-start),h*start);
+    const long=m.combine([tier(lip,out,0,1),
+      tier(lip+gain,out+gain,0,.147),tier(lip+gain*.68,out+gain*.71,.146,.173),tier(lip+gain*.34,out+gain*.38,.172,.196),
+      tier(lip+gain*.25,out+gain*.33,.779,.802),tier(lip+gain*.61,out+gain*.63,.8,.826),tier(lip+gain,out+gain,.824,1)]);
+    const outer=out+gain,grooves=[];
+    for(const [low,high] of [[.016,.134],[.85,.984]]){
+      const size=h*(high-low);
+      grooves.push(m.box(1.25,1.85,size,-lip*.67,-outer-.15,h*low));
+      grooves.push(m.box(1.85,1.25,size,outer+.15,lip*.67,h*low));
+    }
+    const raw=m.rotate(m.move(m.clipped(long,grooves),[r,-r,z+t]),[0,0,corner*90]);
     const solid=m.clipped(raw,bodyForPilasters);
     const angle=(corner-.5)*Math.PI/2;
     add(solid,'Угловая стойка · '+(corner+1),x=>x,[Math.cos(angle)*14,Math.sin(angle)*14,10]);
@@ -252,9 +254,9 @@ export function extraTower(m,p){
       'Рассеиватель · верхняя фрамуга '+(side+1),face(side,collarR-d,transomZ),offset,true);
   }
   const roofTop=capZ+t+12.3,roofR=collarR+1.35;
-  add(m.combine([m.slice(sq(roofR),3.65),m.slice(sq(roofR-3.25),3.13,3.59),
-    m.slice(sq(roofR-7.25),3.05,6.66),m.slice(sq(roofR-11.35),2.65,9.65)]),
-    'Крыша · четырёхступенчатое навершие',raise(capZ+t),[0,0,51]);
+  add(m.combine([m.slice(sq(roofR),5.24),m.slice(sq(roofR-4.25),3.84,5.17),
+    m.slice(sq(roofR-9.35),3.36,8.94)]),
+    'Крыша · ступенчатое навершие',raise(capZ+t),[0,0,51]);
   const original=view.slice(),anchors={bottom:z,cap:capZ,roofRadius:r+3,roofTop,roofX:0,baseTop:z,baseRadius:plinth,face:r};
   for(const item of p.accessories??[])if(item.enabled){
     const parts=accessoryParts(m,item).map(part=>item.material==='same'?part:{...part,material:item.material});

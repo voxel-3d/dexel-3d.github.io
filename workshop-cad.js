@@ -17,7 +17,7 @@ import {sendCADOrder} from './cad-order.js?v=order-draft-1';
 import {parseSVG} from './chevron-emblems.js';
 import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=deco-proportions-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
-import {lamp,vasePlanter} from './workshop-vessels.js?v=deco-ref-2';
+import {lamp,vasePlanter} from './workshop-vessels.js?v=deco-ref-3';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
 import {commonFields,tools} from './workshop-models.js?v=light12';
@@ -430,7 +430,7 @@ function setView(side){
     deco:[.81,-1.85,.48],fuji:[.26,-2,.29],shoji:[-.32,-2,.25],
     noren:[.62,-1.75,.64],origami:[-.52,-1.83,.47],bamboo:[.36,-2,.24],
     tsuki:[.21,-2,.28],pagoda:[.80,-1.8,.23],pagodaLantern:[.07,-1,.19],modular:[.67,-1.79,.25],
-    decoTower:[1.51,-1.65,.305],gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24],wave:[-.84,-1.95,.36]
+    decoTower:[1.56,-1.64,.315],gothic:[.58,-1.84,.23],bio:[.30,-1.8,.28],cyber:[.68,-1.82,.24],wave:[-.84,-1.95,.36]
   })[architecture]??direction;
   if($('workshop-view')?.value==='led')direction=model?.led?.mountView==='wavePlinth'?[.22,-1.2,1.95]:model?.led?.helix?[.52,1,.43]:fan?[.3,-1,.3]:[.25,1,1.9];
   if(side==='back')direction=[0,-.05,-1];
@@ -476,7 +476,7 @@ function showError(message){
   $('workshop-support').textContent='';
   readouts.forEach(button=>button.disabled=true);
   model=null;
-  if(id==='lamp'){configureStrip(null,'off',0,false);if(photoWall)photoWall.visible=false;if(photoRack)photoRack.visible=false;}
+  if(id==='lamp'){configureStrip(null,'off',0,false);if(photoWall)photoWall.visible=false;if(photoRack)photoRack.visible=false;if(decoPhotoKey)decoPhotoKey.intensity=0;}
   clearMeshes();
   overviewLayout=null;
   renderBedOverview();
@@ -596,14 +596,14 @@ async function build(params,version){
   }
 }
 const STRIP_SAMPLES=24, LED_PITCH=1000/60;
-const stripColors={photo:'#ffc078',dled:'#fff9f3',amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#12d6e8',rgb:'#38bfff'};
+const stripColors={photo:'#ffc078','deco-photo':'#ffe0ae',dled:'#fff9f3',amber:'#ffac48',sunset:'#ff8b42',neutral:'#ffe6b7',turquoise:'#12d6e8',rgb:'#38bfff'};
 const stripGain={value:0};
 const stripWeights={value:new Float32Array(STRIP_SAMPLES)};
 const stripPositions={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vector3())};
 const stripDirections={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vector3())};
 const stripTints={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Color())};
 const ledLights=[];
-let stripDriver=0,stripFixture=null,stripShape=null,photoWall=null,photoFill=null,photoRack=null;
+let stripDriver=0,stripFixture=null,stripShape=null,photoWall=null,photoFill=null,photoRack=null,decoPhotoKey=null;
 let rackLoading=false,rackLoaded=false;
 const palette=[0x219dff,0xbf4fff,0xff6694,0xffc145];
 
@@ -713,7 +713,7 @@ function configureStrip(route,mode,power,showEmitter){
 // intensity at 60°. The PETG layer uses a soft scattering approximation,
 // anchored by the observed loss of LED dots at 20 mm through a 0.8 mm wall.
 function ledDiffuser(material,wall,photoStyle,enclosed=false){
-  const referenceContrast={value:photoStyle==='pagodaLantern'?.78:photoStyle==='decoTower'?.72:1};
+  const referenceContrast={value:photoStyle==='pagodaLantern'?.78:photoStyle==='decoTower'?.86:1};
   const referenceZone={value:Number(photoStyle==='pagodaLantern')};
   const photoBounce={value:enclosed?.48:(({origami:.88,tsuki:.78,noren:.48,deco:.32,shoji:.28,wave:.75,decoTower:.34})[photoStyle]??(photoStyle?.2:0))};
   const wallMm={value:Math.max(.4,Math.min(3,Number(wall)||.8))};
@@ -747,6 +747,22 @@ function ledDiffuser(material,wall,photoStyle,enclosed=false){
       '}\n'+
       'totalEmissiveRadiance*=stripGain*exp(-0.2*max(0.0,stripWallMm-0.8))*(vec3(1.0)-exp(-fromStrip*stripContrast));'
     );
+  };
+}
+function decoPrintFinish(material){
+  material.roughness=.54;
+  material.customProgramCacheKey=()=> 'deco-printed-finish-1';
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 decoPrintPosition;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n decoPrintPosition=position;');
+    shader.fragmentShader='varying vec3 decoPrintPosition;\n'+shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\n'+
+      // Only a subtle preview detail. The layer lines are not geometry.
+      'float layerAxis=decoPrintPosition.z/0.55;\n'+
+      'float visibleLayer=1.0-smoothstep(0.18,0.82,fwidth(layerAxis));\n'+
+      'float printTone=0.965+0.075*visibleLayer*sin(layerAxis*6.2831853);\n'+
+      'diffuseColor.rgb*=printTone;');
   };
 }
 function woodGrain(){
@@ -839,7 +855,10 @@ if(id==='lamp'){
   photoWall.receiveShadow=true;
   photoWall.visible=false;
   photoFill=new THREE.HemisphereLight(0xffecd7,0x30251d,0);
-  scene.add(photoWall,photoFill);
+  decoPhotoKey=new THREE.DirectionalLight(0xffe8da,0);
+  decoPhotoKey.position.set(-220,-255,390);
+  decoPhotoKey.target.position.set(0,0,108);
+  scene.add(photoWall,photoFill,decoPhotoKey,decoPhotoKey.target);
   photoRack=makePhotoRack();
   const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#442e20',roughness:.83,metalness:.03,map:woodGrain()}));
   bed.receiveShadow=true;
@@ -894,6 +913,7 @@ function renderModel(){
   const guide=view==='guide',photo=view==='photo';
   if(id==='pegboard')grid.visible=view==='print';
   const pagodaPhoto=photo&&model.params.architecture==='pagodaLantern';
+  const decoPhoto=photo&&model.params.architecture==='decoTower';
   overviewLayout=view==='print'&&allBeds()?bedLayout(model.plateCount):null;
   renderBedOverview();
   const waveMount=view==='led'&&model.led?.mountView==='wavePlinth';
@@ -913,8 +933,9 @@ function renderModel(){
     photoRack.position.x=photo&&model.params.architecture==='decoTower'?244:0;
     if(photo)loadPhotoRack();
     photoWall.material.color.set(tower?'#675748':'#b5a08a');
-    photoFill.intensity=photo?(model.params.architecture==='decoTower'?.55:tower?.31:.72):0;
-    configureStrip(lighting?model.led:null,pagodaPhoto?'pagoda-photo':photo?'photo':model.params.glowMode,guide?0:power,!guide);
+    photoFill.intensity=photo?(decoPhoto?.28:tower?.31:.72):0;
+    decoPhotoKey.intensity=decoPhoto?1.26:0;
+    configureStrip(lighting?model.led:null,pagodaPhoto?'pagoda-photo':decoPhoto?'deco-photo':photo?'photo':model.params.glowMode,guide?0:power,!guide);
     const caption=$('lamp-photo-note');
     if(caption){
       caption.hidden=!photo;
@@ -933,8 +954,9 @@ function renderModel(){
     const mesh=new THREE.Mesh(geometry,new Material({
       color:part.color,metalness:diffuser?0:satin?.5:id==='lamp'?.18:0,roughness:diffuser?.45:satin?.36:id==='lamp'?.62:.58,transparent:translucentCover||diffuser||part.opacity!==undefined,opacity:translucentCover?.24:diffuser?.92:(part.opacity??1),
       depthWrite:!translucentCover&&!diffuser&&part.opacity===undefined,side:part.opacity===undefined?THREE.FrontSide:THREE.DoubleSide,
-      emissive:diffuser?(pagodaPhoto?'#ffffff':photo?'#ffdcaa':part.color):emission||(part.glow&&id!=='lamp'?'#ffaf51':'#000000'),emissiveIntensity:diffuser?1.38:emission?1.7:part.glow&&id!=='lamp'?.42:0
+      emissive:diffuser?(pagodaPhoto?'#ffffff':decoPhoto?'#fff0d6':photo?'#ffdcaa':part.color):emission||(part.glow&&id!=='lamp'?'#ffaf51':'#000000'),emissiveIntensity:diffuser?1.38:emission?1.7:part.glow&&id!=='lamp'?.42:0
     }));
+    if(decoPhoto&&!diffuser)decoPrintFinish(mesh.material);
     if(fan&&['#b88b4a','#c99b56'].includes(part.color)){
       mesh.material.metalness=.65;
       mesh.material.roughness=.35;
@@ -942,7 +964,7 @@ function renderModel(){
     if(diffuser){
       // Emission is calculated from the strip; the housing never glows on its own.
       ledDiffuser(mesh.material,model.params.wall,photo?model.params.architecture:null,model.led?.enclosed);
-      if(photo&&power>0)mesh.material.color.multiplyScalar(pagodaPhoto?.11:.30);
+      if(photo&&power>0)mesh.material.color.multiplyScalar(pagodaPhoto?.11:decoPhoto?.20:.30);
       mesh.material.roughness=.65;
       mesh.material.opacity=photo?.995:.87;
       if(photo&&['origami','tsuki'].includes(model.params.architecture))mesh.material.emissiveIntensity*=1.55;
