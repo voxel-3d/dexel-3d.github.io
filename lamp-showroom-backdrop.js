@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {showroomWood,showroomPlaster,showroomBox} from './lamp-showroom-materials.js?v=rack-finish-1';
 
 export function makeShowroomBackdrop(rackTop,centers,rackWidth){
   const room=new THREE.Group();
@@ -10,15 +11,6 @@ export function makeShowroomBackdrop(rackTop,centers,rackWidth){
     const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
     return map;
   };
-  const limewash=texture(384,384,c=>{
-    c.fillStyle='#ddcdb6';c.fillRect(0,0,384,384);
-    let r=721;
-    const random=()=>{r=(1664525*r+1013904223)>>>0;return r/4294967296;};
-    for(let i=0;i<12000;i++){
-      c.globalAlpha=.015+random()*.08;c.fillStyle=i%2?'#fff5e3':'#9e886e';
-      c.fillRect(random()*384,random()*384,random()*3+1,random()*2+1);
-    }
-  });
   const rice=texture(256,512,c=>{
     const g=c.createLinearGradient(10,0,210,512);
     g.addColorStop(0,'#fffae7');g.addColorStop(.55,'#eedfc2');g.addColorStop(1,'#c7af86');
@@ -28,16 +20,16 @@ export function makeShowroomBackdrop(rackTop,centers,rackWidth){
       c.fillRect((i*177)%256,(i*391+Math.floor(i/31)*9)%512,1+i%8,1);
     }
   });
-  const plaster=mat(0xe4cfb5,{map:limewash}),niche=mat(0xcbb89d,{map:limewash});
-  const walnut=mat(0x77533a),frame=mat(0x644731),cedar=mat(0x92755a);
+  const plaster=showroomPlaster(0xe5d6c6),niche=showroomPlaster(0xe1ccb6);
+  const walnut=showroomWood(0xb69b87),frame=showroomWood(0xa58d78),cedar=showroomWood(0xcbbaa4);
   const paper=mat(0xf6e2bf,{map:rice,emissive:0xffe6b8,emissiveMap:rice,emissiveIntensity:.29});
   function block(w,d,h,x,y,z,material,parent=room){
-    const object=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),material);
+    const object=new THREE.Mesh(showroomBox(w,d,h,material,[x,y,z]),material);
     object.position.set(x,y,z);parent.add(object);return object;
   }
   const roomWidth=centers.at(-1)-centers[0]+3400,midX=(centers.at(-1)+centers[0])/2;
   block(roomWidth,25,rackTop+420,midX,323,(rackTop+156)/2,plaster);
-  block(roomWidth,1700,20,midX,-380,-90,mat(0xad9a7d,{map:limewash}));
+  block(roomWidth,1700,20,midX,-380,-90,showroomWood(0xc5ac91,.63));
   block(roomWidth,33,23,midX,296,-62,walnut);
   block(roomWidth,32,20,midX,297,rackTop+52,cedar);
   // A quieter light plaster backing makes dark lamp frames readable.

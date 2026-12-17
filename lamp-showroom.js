@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {makeShowroomBackdrop} from './lamp-showroom-backdrop.js?v=style-racks-1';
+import {makeShowroomBackdrop} from './lamp-showroom-backdrop.js?v=rack-finish-1';
+import {showroomWood,showroomBox} from './lamp-showroom-materials.js?v=rack-finish-1';
 import {makeJapaneseRoom} from './lamp-japanese-room.js?v=1';
 
 const shelfStyles=[
@@ -15,21 +16,11 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   const camera=new THREE.PerspectiveCamera(40,1,1,4200),aim=new THREE.Vector3();
   camera.up.set(0,0,1);
   const common=(colour,roughness=.74)=>new THREE.MeshStandardMaterial({color:colour,roughness});
-  const wall=common(0x514139),wood=common(0x845735,.55),edge=common(0x382820),metal=common(0x211c1a);
-  const grainSize=128,grainBytes=new Uint8Array(grainSize*grainSize*4);
-  for(let y=0;y<grainSize;y++)for(let x=0;x<grainSize;x++){
-    const ridge=y+.45*Math.sin(x/14+y/11)+.7*Math.cos(x/37+y/22);
-    const level=Math.round(223+12*Math.sin(ridge*.69)+6*Math.sin(ridge*1.67)+4*Math.sin(ridge*3.13+x*.06));
-    grainBytes.set([level,level,level,255],(y*grainSize+x)*4);
-  }
-  const grain=new THREE.DataTexture(grainBytes,grainSize,grainSize);
-  grain.colorSpace=THREE.SRGBColorSpace;grain.generateMipmaps=true;
-  grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(1.35,3.5);
-  grain.minFilter=THREE.LinearMipmapLinearFilter;grain.magFilter=THREE.LinearFilter;grain.needsUpdate=true;
-  wood.map=grain;
+  const wall=common(0x514139),wood=showroomWood(0xe9bf98),edge=showroomWood(0xb1937b,.48);
+  const cabinetWood=showroomWood(0xb59a83,.58),metal=common(0x211c1a);
   const slats=common(0x38241c),lightBar=new THREE.MeshBasicMaterial({color:0xffbe76});
   function block(w,d,h,x,y,z,material){
-    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),material);
+    const mesh=new THREE.Mesh(showroomBox(w,d,h,material,[x,y,z]),material);
     mesh.position.set(x,y,z);scene.add(mesh);return mesh;
   }
   const assigned=new Set(shelfStyles.flatMap(([,keys])=>keys)),byKey=new Map(styles);
@@ -68,13 +59,16 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       }
     }
     rackBlock(shelfWidth+6,225,13,0,shelfY,rackTop-6.5,edge);
-    for(const x of [-shelfWidth/2+7.4,shelfWidth/2-7.4])rackBlock(16,222,rackHeight,x,shelfY,(rackTop+rackBottom)/2,metal);
+    for(const x of [-shelfWidth/2+7.4,shelfWidth/2-7.4])rackBlock(16,222,rackHeight,x,shelfY,(rackTop+rackBottom)/2,cabinetWood);
     const bitmap=document.createElement('canvas');bitmap.width=1024;bitmap.height=96;
     const c=bitmap.getContext('2d');
-    c.fillStyle='#422d21';c.fillRect(0,0,1024,96);
-    c.strokeStyle='#b79869';c.lineWidth=2;c.strokeRect(11,10,1002,76);
-    c.fillStyle='#f9e6bd';c.font='600 55px Georgia, serif';c.textAlign='center';c.textBaseline='middle';
-    c.fillText(label,512,50,960);
+    const face=c.createLinearGradient(0,0,0,96);
+    face.addColorStop(0,'#e6d6b8');face.addColorStop(1,'#c9b18b');
+    c.fillStyle=face;c.fillRect(0,0,1024,96);
+    c.strokeStyle='#765d42';c.lineWidth=2;c.strokeRect(10,9,1004,78);
+    c.fillStyle='#291e16';c.font='600 55px system-ui, sans-serif';c.textAlign='center';c.textBaseline='middle';
+    if('letterSpacing' in c)c.letterSpacing='1.2px';
+    c.fillText(label,512,48,950);
     const map=new THREE.CanvasTexture(bitmap);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
     rackBlock(590,15,signHeight,0,shelfY-103,rackTop+signHeight/2-1,edge);
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(579,signHeight-6),new THREE.MeshBasicMaterial({map}));
@@ -155,8 +149,17 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     .suite-camera.is-showroom>:not(.lamp-showroom-exit):not(.lamp-showroom-list){display:none!important}
     .lamp-showroom-list{display:flex;flex:1 1 32rem;gap:.45rem;align-items:center;flex-wrap:wrap;min-width:0}
     .lamp-showroom-list[hidden],.lamp-showroom-exit[hidden],.lamp-showroom-enter[hidden]{display:none!important}
-    .lamp-rack-nav{order:-1;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:.45rem;min-width:0}
-    .lamp-rack-nav button{min-width:44px;min-height:44px;font-size:1.04rem;line-height:1}
+    .lamp-rack-nav{order:-1;min-width:0;padding:.22rem .48rem}
+    .lamp-rack-arrows{position:absolute;inset:0;z-index:36;pointer-events:none}
+    .lamp-rack-arrows[hidden]{display:none}
+    .lamp-rack-arrows button{position:absolute;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:clamp(44px,6vw,58px);height:clamp(44px,6vw,58px);padding:0;border:1px solid #e8c897;border-radius:50%;background:#291e17eb;color:#fff4d8;box-shadow:0 3px 14px #0006;pointer-events:auto;cursor:pointer}
+    .lamp-rack-arrows button:first-child{left:clamp(7px,2.1vw,30px)}
+    .lamp-rack-arrows button:last-child{right:clamp(7px,2.1vw,30px)}
+    .lamp-rack-arrows button:hover:not(:disabled),.lamp-rack-arrows button:focus-visible{background:#f4d4a0;color:#23170e}
+    .lamp-rack-arrows button:focus-visible{outline:2px solid #fff4d8;outline-offset:3px}
+    .lamp-rack-arrows button:disabled{opacity:.30;pointer-events:none}
+    .lamp-rack-arrows svg{width:24px;height:24px}
+
     .lamp-rack-nav strong{display:block;color:#ffe4ba;font-size:.88rem;text-align:center;min-width:10rem}
     .lamp-rack-nav small{display:block;margin:.1rem 0 0;color:#d4b992;font-size:.72rem;text-align:center}
     .lamp-showroom-list select{max-width:100%;min-width:0;color:#ffebda;background:#2c231e;padding:.42rem;border:1px solid #aa8565;border-radius:.35rem}
@@ -193,11 +196,23 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   const overview=button('К стеллажу',()=>choose(null));
   const status=document.createElement('output');status.setAttribute('aria-live','polite');
   const nav=document.createElement('div');nav.className='lamp-rack-nav';nav.setAttribute('role','group');nav.setAttribute('aria-label','Стеллажи по стилям');
-  const prevRack=button('←',()=>moveShelf(-1)),nextRack=button('→',()=>moveShelf(1));
+  const arrows=document.createElement('div');arrows.className='lamp-rack-arrows';arrows.hidden=true;
+  arrows.setAttribute('role','group');arrows.setAttribute('aria-label','Переключить стеллаж');
+  const prevRack=button('',()=>moveShelf(-1)),nextRack=button('',()=>moveShelf(1));
+  for(const [button,pathData] of [[prevRack,'M15 5l-7 7 7 7'],[nextRack,'M9 5l7 7-7 7']]){
+    button.className='lamp-rack-arrow';
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',pathData);path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');
+    path.setAttribute('stroke-width','2.3');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');
+    svg.append(path);button.append(svg);arrows.append(button);
+  }
+  viewport.append(arrows);
   prevRack.setAttribute('aria-label','Предыдущий стеллаж');nextRack.setAttribute('aria-label','Следующий стеллаж');
   const caption=document.createElement('div'),rackName=document.createElement('strong'),rackCount=document.createElement('small');
   caption.setAttribute('aria-live','polite');caption.append(rackName,rackCount);
-  nav.append(prevRack,caption,nextRack);
+  nav.append(caption);
   hud.append(nav,list,overview,open,status);toolbar.append(hud);
   const slots=new Map();
   for(const [category,shelf] of shelves.entries())for(const [i,[key,label]] of shelf.entries.entries()){
@@ -215,6 +230,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     const shelf=shelves[currentShelf];
     rackName.textContent=shelf.label;rackCount.textContent=(currentShelf+1)+' / '+shelves.length;
     prevRack.disabled=currentShelf===0;nextRack.disabled=currentShelf===shelves.length-1;
+    prevRack.title=shelves[currentShelf-1]?.label??'';nextRack.title=shelves[currentShelf+1]?.label??'';
     list.replaceChildren(new Option('Общий вид стеллажа',''),...shelf.entries.map(([key,label])=>new Option(label,key)));
   }
   function moveShelf(step){
@@ -366,7 +382,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
       inspectionRack.add(backdrop);
       rackGroup.visible=false;
       roomMode(true);
-      stage.visible=true;japaneseRoom.visible=true;scaleProps.visible=true;stageKey.visible=true;
+      arrows.hidden=true;stage.visible=true;japaneseRoom.visible=true;scaleProps.visible=true;stageKey.visible=true;
       const target=stagePos.clone().add(new THREE.Vector3(camera.aspect<1?35:18,-12,Math.max(40,size.z*.48)));
       const span=Math.max(345,size.x+125),aspect=Math.max(.45,camera.aspect);
       const distance=Math.max(270,size.z*2.15,span*(aspect<1?1.64:1.52)/Math.min(1.33,aspect));
@@ -384,7 +400,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
     roomMode(false);
     const token=++version;clearTimeout(timer);shade.style.opacity='0';stage.visible=false;japaneseRoom.visible=false;rackGroup.visible=true;inspectionRack.clear();scaleProps.visible=false;stageKey.visible=false;
     if(slot&&slot.category!==currentShelf){currentShelf=slot.category;refreshShelf();}
-    chosen=slot;list.value=slot?.key??'';statusLine();
+    chosen=slot;arrows.hidden=!!slot;list.value=slot?.key??'';statusLine();
     if(!slot){const [to,target]=home();glide(to,target,650);return;}
     const target=slot.holder.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,0,Math.max(42,slot.size.z*.48)));
     const distance=Math.max(235,Math.max(slot.size.x,slot.size.z)*2.28);
@@ -397,7 +413,7 @@ export function createLampShowroom({canvas,viewport,toolbar,styles,build,selectS
   function toggle(active){
     if(active===shown)return;
     highlight(null);
-    shown=active;hud.hidden=!active;exitBtn.hidden=!active;enterBtn.hidden=active;
+    shown=active;arrows.hidden=!active;hud.hidden=!active;exitBtn.hidden=!active;enterBtn.hidden=active;
     toolbar.classList.toggle('is-showroom',active);
     viewport.closest('.suite-layout')?.classList.toggle('lamp-showroom-active',active);
     down=null;onMode(active);
