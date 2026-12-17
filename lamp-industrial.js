@@ -1,4 +1,4 @@
-import {cyberReferenceTower} from './lamp-cyber-reference.js?v=cyber-ortho-1';
+import {cyberReferenceTower} from './lamp-cyber-reference.js?v=cyber-corners-1';
 import {rect,single} from './workshop-solid.js';
 import {cableY,spindleSeat,withSpindle} from './lamp-spindle.js';
 import {accessoryParts,mountAccessory} from './lamp-accessories.js?v=annex-1';

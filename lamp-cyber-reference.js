@@ -84,6 +84,26 @@ export function cyberReferenceTower(m,p){
       add(m.move(boot,[0,0,2.08]),'Броня · угловой башмак '+name+(side<0?' Л':' П'),steel,mount,i,26,-11);
     }
   }
+  // Four opaque laps fill the truncated corners of the vent panels.
+  // Their outside faces bridge the front edges; the wider inside faces
+  // block light without occupying a grille opening or the rear cable slot.
+  const lowHalf=(baseR-a)*Math.SQRT1_2,highHalf=(r+1.6-b)*Math.SQRT1_2;
+  const lowDepth=(baseR+a)*Math.SQRT1_2-.16,highDepth=(r+1.6+b)*Math.SQRT1_2-.16;
+  const depth=2.15,lap=p.feet?1.48:.32;
+  const lapShape=m.section([[-lowHalf+.065,-lowDepth],[lowHalf-.065,-lowDepth],
+    [lowHalf+lap,-lowDepth+depth],[-lowHalf-lap,-lowDepth+depth]]);
+  const corner=m.loft(lapShape,rise,[highHalf/lowHalf,highDepth/lowDepth]);
+  const lay=180-Math.atan2(rise,lowDepth-highDepth)*180/Math.PI;
+  const printed=m.rotate(m.move(corner,[0,lowDepth,0]),[lay,0,0]);
+  const cornerLength=Math.hypot(rise,lowDepth-highDepth);
+  // On the shortened plinth, chamfer the inner lip at the high edge so that
+  // it expands at 45° at most when lying flat in the exported orientation.
+  const clip=m.profile([[-cornerLength+.02,-.01],[1,-.01],[1,8],[-cornerLength-3.1,8]],2*(lowHalf+lap+5));
+  const flat=p.feet?printed:m.intersect(printed,clip);
+  for(let i=0;i<4;i++){
+    const pose=s=>m.rotate(m.move(m.rotate(s,[-lay,0,0]),[0,-lowDepth,skirt]),[0,0,i*90+45]);
+    add(flat,'Основание · закрытый угол '+(i+1),shadow,pose,i,21,-9);
+  }
   const openings=p.feet?Array.from({length:4},(_,i)=>m.rotate(m.box(r*.73,5.4,5,0,-r*.73,-1),[0,0,i*90])):[];
   if(p.wire)openings.push(m.move(m.cylinder(2.3,4,-.3),[0,cableY,0]));
   const deck=m.clipped(m.slice(clipped(r+1.54,2.6),2.5),openings);
@@ -212,7 +232,7 @@ export function cyberReferenceTower(m,p){
     }
   }
   const lamp=withSpindle(m,p,{groups,view,exploded,lightArea,note:
-    'Закрепите рассеиватели изнутри. Соберите нижний пояс, каркас и верхние световые блоки; накладки установите после примерки.'},
+    'Закрепите рассеиватели изнутри. Установите четыре угловые вставки между панелями цоколя. Соберите нижний пояс, каркас и верхние световые блоки; накладки установите после примерки.'},
     deckZ,top-1.1,p.wire?[0,baseR-1,2.3]:null);
   lamp.printBed=250;
   lamp.led.enclosed=true;
