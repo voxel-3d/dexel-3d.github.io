@@ -1,3 +1,4 @@
+import {makeJapanesePhotoSet} from './lamp-japanese-room.js?v=photo-room-1';
 import {minAssembledLampHeight,lampMinDimensions,constrainLampDimensions,assembledLampHeight as lampHeight,growShortLamp} from './lamp-min-height.js?v=shoji-400-1';
 import {createLampShowroom} from './lamp-showroom.js?v=japanese-desk-1';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
@@ -441,6 +442,10 @@ function setView(side){
     camera.near=model?.params.architecture==='pagoda'?6:2;
     camera.updateProjectionMatrix();
   }
+  if(photo&&photoSet){
+    // Align the set to the chosen photo composition, not to orbit/zoom.
+    photoSet.rotation.z=Math.atan2(direction[0],-direction[1]);
+  }
   requestDraw();
 }
 
@@ -476,7 +481,7 @@ function showError(message){
   $('workshop-support').textContent='';
   readouts.forEach(button=>button.disabled=true);
   model=null;
-  if(id==='lamp'){configureStrip(null,'off',0,false);if(photoWall)photoWall.visible=false;if(photoRack)photoRack.visible=false;if(decoPhotoKey)decoPhotoKey.intensity=0;}
+  if(id==='lamp'){configureStrip(null,'off',0,false);if(photoSet)photoSet.visible=false;if(worktop)worktop.visible=true;if(photoFill)photoFill.intensity=0;if(decoPhotoKey)decoPhotoKey.intensity=0;}
   clearMeshes();
   overviewLayout=null;
   renderBedOverview();
@@ -603,7 +608,7 @@ const stripPositions={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vect
 const stripDirections={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Vector3())};
 const stripTints={value:Array.from({length:STRIP_SAMPLES},()=>new THREE.Color())};
 const ledLights=[];
-let stripDriver=0,stripFixture=null,stripShape=null,photoWall=null,photoFill=null,photoRack=null,decoPhotoKey=null;
+let stripDriver=0,stripFixture=null,stripShape=null,photoSet=null,worktop=null,photoFill=null,photoRack=null,decoPhotoKey=null;
 let rackLoading=false,rackLoaded=false;
 const palette=[0x219dff,0xbf4fff,0xff6694,0xffc145];
 
@@ -782,36 +787,14 @@ function woodGrain(){
   map.needsUpdate=true;
   return map;
 }
-function makePhotoRack(){
-  const rack=new THREE.Group();
-  const wood=new THREE.MeshStandardMaterial({color:'#553728',roughness:.8,map:woodGrain()});
-  const frame=new THREE.MeshStandardMaterial({color:'#262120',roughness:.75});
-  const strip=new THREE.MeshBasicMaterial({color:'#ffc586'});
-  function beam(w,d,h,x,y,z,material){
-    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),material);
-    mesh.position.set(x,y,z);rack.add(mesh);
-  }
-  for(const z of [54,184,302]){
-    beam(414,59,9,0,203,z,wood);
-    if(z!==54){
-      beam(390,3,1.5,0,181,z-5,strip);
-      const light=new THREE.PointLight('#ffb262',2500,180,2);
-      light.position.set(-23,182,z-8);rack.add(light);
-    }
-  }
-  for(const x of [-205,205])beam(8,63,310,x,203,153,frame);
-  rack.visible=false;scene.add(rack);
-  return rack;
-}
-
 function loadPhotoRack(){
   if(rackLoaded||rackLoading||!wasm||!photoRack)return;
   rackLoading=true;
   (async()=>{
     for(const [key,x,z] of [['tsuki',-154,58.5],['bamboo',146,58.5],['pagodaLantern',-122,188.5],['origami',131,188.5]]){
-      if(!photoRack.visible)break;
+      if(!photoSet.visible)break;
       await new Promise(resolve=>setTimeout(resolve,110));
-      if(!photoRack.visible)break;
+      if(!photoSet.visible)break;
       if(photoRack.getObjectByName('rack-'+key))continue;
       try{
         const model=sampleLamp(key),item=new THREE.Group(),bounds=new THREE.Box3();
@@ -848,19 +831,15 @@ if(id==='lamp'){
     scene.add(light,light.target);
     ledLights.push(light);
   }
-  photoWall=new THREE.Mesh(new THREE.PlaneGeometry(2400,1000),
-    new THREE.MeshStandardMaterial({color:'#a99077',roughness:.98,side:THREE.DoubleSide}));
-  photoWall.rotation.x=Math.PI/2;
-  photoWall.position.set(0,235,499.6);
-  photoWall.receiveShadow=true;
-  photoWall.visible=false;
+  ({set:photoSet,rack:photoRack}=makeJapanesePhotoSet());
+  scene.add(photoSet);
   photoFill=new THREE.HemisphereLight(0xffecd7,0x30251d,0);
   decoPhotoKey=new THREE.DirectionalLight(0xffe8da,0);
   decoPhotoKey.position.set(-220,-255,390);
   decoPhotoKey.target.position.set(0,0,108);
-  scene.add(photoWall,photoFill,decoPhotoKey,decoPhotoKey.target);
-  photoRack=makePhotoRack();
+  scene.add(photoFill,decoPhotoKey,decoPhotoKey.target);
   const bed=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#442e20',roughness:.83,metalness:.03,map:woodGrain()}));
+  worktop=bed;
   bed.receiveShadow=true;
   bed.position.z=-.22;
   scene.fog=new THREE.FogExp2(0x121419,.00058);
@@ -928,11 +907,9 @@ function renderModel(){
   clearMeshes();
   if(id==='lamp'){
     const tower=['modular','gothic','bio','cyber','decoTower'].includes(model.params.architecture);
-    photoWall.visible=photo;
-    photoRack.visible=photo;
-    photoRack.position.x=photo&&model.params.architecture==='decoTower'?244:0;
+    photoSet.visible=photo;
+    worktop.visible=!photo;
     if(photo)loadPhotoRack();
-    photoWall.material.color.set(tower?'#675748':'#b5a08a');
     photoFill.intensity=photo?(decoPhoto?.28:tower?.31:.72):0;
     decoPhotoKey.intensity=decoPhoto?1.26:0;
     configureStrip(lighting?model.led:null,pagodaPhoto?'pagoda-photo':decoPhoto?'deco-photo':photo?'photo':model.params.glowMode,guide?0:power,!guide);

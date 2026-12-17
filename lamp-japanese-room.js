@@ -104,3 +104,141 @@ export function makeJapaneseRoom(rackHeight){
   nishe.position.set(459,43,485);room.add(nishe);
   room.visible=false;return room;
 }
+
+// A photographic set around the CAD origin (z=0 is the display surface).
+// It rotates to each preset's viewing axis, never with the model itself.
+export function makeJapanesePhotoSet(){
+  const set=new THREE.Group(),rack=new THREE.Group();
+  set.name='Japanese photo set';
+  set.visible=false;
+  function painted(w,h,paint){
+    const sheet=document.createElement('canvas');sheet.width=w;sheet.height=h;
+    paint(sheet.getContext('2d'));
+    const map=new THREE.CanvasTexture(sheet);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;
+    return map;
+  }
+  function random(seed){
+    let state=seed;
+    return ()=>{state=(1664525*state+1013904223)>>>0;return state/4294967296;};
+  }
+  function material(color,settings={}){
+    return new THREE.MeshStandardMaterial({color,roughness:.82,...settings});
+  }
+  function box(w,d,h,x,y,z,mat,parent=set){
+    const part=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),mat);
+    part.position.set(x,y,z);parent.add(part);return part;
+  }
+  const grain=painted(1024,512,c=>{
+    const rand=random(77);
+    c.fillStyle='#ab704a';c.fillRect(0,0,1024,512);
+    for(let i=0;i<1100;i++){
+      const y=rand()*512,a=1+rand()*2.2,s=(rand()-.5)*8;
+      c.strokeStyle=rand()<.52?'#4b291d':'#eec18f';c.globalAlpha=.04+rand()*.16;
+      c.lineWidth=.25+rand()*2;
+      c.beginPath();c.moveTo(-2,y);c.bezierCurveTo(240,y+a*2,600,y+s,1025,y+a);c.stroke();
+    }
+    c.globalAlpha=.21;c.strokeStyle='#4b291d';c.lineWidth=1;
+    for(const y of [125,253,379]){c.beginPath();c.moveTo(0,y);c.lineTo(1024,y);c.stroke();}
+  });
+  const clay=painted(384,384,c=>{
+    const rand=random(96);
+    c.fillStyle='#d2bea3';c.fillRect(0,0,384,384);
+    for(let i=0;i<17000;i++){
+      c.globalAlpha=.025+rand()*.075;c.fillStyle=rand()>.5?'#fff5df':'#8c7863';
+      c.fillRect(rand()*384,rand()*384,.5+rand()*3,.5+rand()*2);
+    }
+  });
+  const paper=painted(512,512,c=>{
+    const rand=random(307),grad=c.createLinearGradient(0,0,510,475);
+    grad.addColorStop(0,'#fff4d9');grad.addColorStop(.52,'#f4e3bf');grad.addColorStop(1,'#c19d75');
+    c.fillStyle=grad;c.fillRect(0,0,512,512);
+    for(let i=0;i<9500;i++){
+      c.globalAlpha=.018+rand()*.05;c.fillStyle=rand()<.7?'#fffdf4':'#775f42';
+      c.fillRect(rand()*512,rand()*512,1+rand()*6,.7+rand()*.8);
+    }
+  });
+  const walnut=material(0x9e775b,{map:grain,roughness:.5}),trim=material(0x4c3226);
+  const wood=material(0x62402d),wall=material(0xa58d75,{map:clay});
+  const rice=material(0xb9a382,{map:paper,emissive:0xf0cd91,emissiveMap:paper,emissiveIntensity:.39});
+  box(1800,26,830,0,327,268,wall);
+  box(1800,32,14,0,305,-100,trim);
+  box(1800,40,18,0,300,465,trim);
+  box(1800,1580,16,0,-260,-123,material(0x635b46));
+  const top=box(940,420,22,0,-47,-11.18,walnut);
+  top.receiveShadow=true;
+  box(938,414,3,0,-47,-22.7,wood);
+  box(872,18,32,0,-240,-40,trim);
+  for(const x of [-421,421])for(const y of [-226,131])box(38,39,86,x,y,-69,trim);
+
+  // The screens sit on tracks, with heavier rails around the fine kumiko lattice.
+  for(const cx of [-456,-278]){
+    box(172,4,451,cx,304,168,rice);
+    for(const dx of [-87,87])box(10,18,459,cx+dx,296,168,wood);
+    for(const dx of [-43.5,0,43.5])box(3.2,9,443,cx+dx,298,169,wood);
+    for(let i=0;i<=9;i++)box(171,13,i===0||i===9?10:3.3,cx,297,-56+i*50,wood);
+    box(15,4,5,cx+66,288,118,trim);
+  }
+  for(const z of [-64,398])box(368,39,10,-367,298,z,trim);
+
+  // Tokonoma: recessed ink painting with a small branch, not more table clutter.
+  const niche=-117;
+  box(143,5,320,niche,308,170,material(0x937961,{map:clay}));
+  for(const x of [niche-73,niche+73])box(9,43,329,x,286,168,trim);
+  box(154,44,12,niche,284,334,trim);
+  box(156,66,13,niche,279,3,wood);
+  const ink=painted(192,400,c=>{
+    c.fillStyle='#756f53';c.fillRect(0,0,192,400);
+    c.fillStyle='#c2b08b';c.fillRect(13,16,166,360);
+    c.fillStyle='#e3d3ad';c.fillRect(23,62,146,265);
+    c.fillStyle='#ae6251';c.beginPath();c.arc(119,126,21,0,Math.PI*2);c.fill();
+    function mountain(points,color){
+      c.fillStyle=color;c.beginPath();c.moveTo(...points[0]);points.slice(1).forEach(p=>c.lineTo(...p));c.closePath();c.fill();
+    }
+    mountain([[23,243],[55,229],[93,178],[116,212],[143,226],[169,247],[169,326],[23,326]],'#aba58d');
+    mountain([[23,281],[59,258],[81,240],[108,271],[132,247],[169,277],[169,326],[23,326]],'#777963');
+    c.strokeStyle='#d8ccab';c.lineWidth=2;
+    for(let i=0;i<4;i++){c.beginPath();c.moveTo(35+i*6,290+i*6);c.quadraticCurveTo(94,276+i*10,159-i*4,301+i*4);c.stroke();}
+  });
+  const scroll=new THREE.Mesh(new THREE.PlaneGeometry(77,169),material(0xdac6a6,{map:ink}));
+  scroll.rotation.x=Math.PI/2;scroll.position.set(niche-6,303,211);set.add(scroll);
+  for(const z of [126,297])box(89,7,5,niche-6,299,z,trim);
+  const jar=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[12,0],[17,5],[18,18],[13,30],[7,35],[6,42],[4.8,42],[4.8,32],[8,25],[0,11]].map(p=>new THREE.Vector2(...p)),24),material(0x626051,{roughness:.57}));
+  jar.rotation.x=Math.PI/2;jar.position.set(niche+30,270,9.5);set.add(jar);
+  const branch=material(0x59402d),bud=material(0xd4a08c);
+  function stem(a,b,r){
+    const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
+    const twig=new THREE.Mesh(new THREE.CylinderGeometry(r*.56,r,dir.length(),6),branch);
+    twig.position.copy(start).lerp(end,.5);twig.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());set.add(twig);
+  }
+  const n=niche+30,root=[n,270,48],fork=[n+1,268,82],tip=[n-17,277,113];
+  stem(root,fork,1.7);stem(fork,tip,1.2);
+  for(const p of [[n+22,271,105],[n-25,268,93],tip]){
+    if(p!==tip)stem(fork,p,.9);
+    const petal=new THREE.Mesh(new THREE.SphereGeometry(3,8,6),bud);
+    petal.position.set(...p);petal.scale.set(1.3,.73,.85);set.add(petal);
+  }
+
+  // Recessed, lamp-lit joinery instead of a freestanding empty rack.
+  rack.position.set(269,65,0);set.add(rack);
+  const lining=material(0x725542,{map:clay});
+  const bar=new THREE.MeshBasicMaterial({color:0xffbf79});
+  box(422,12,339,0,247,172,lining,rack);
+  for(let x=-199;x<=199;x+=16)box(2.4,3,322,x,239,172,wood,rack);
+  for(const z of [54,184,302]){
+    box(419,71,11,0,207,z,wood,rack);
+    box(421,5,10,0,174,z,trim,rack);
+    if(z!==54){
+      box(399,4,1.6,0,181,z-6,bar,rack);
+      const light=new THREE.PointLight(0xffbb75,3500,200,2);
+      light.position.set(-23,194,z-8);rack.add(light);
+    }
+  }
+  for(const x of [-208,208])box(11,74,341,x,206,171,trim,rack);
+  box(425,72,16,0,207,341,wood,rack);
+  const windowKey=new THREE.DirectionalLight(0xffe6c6,.49);
+  windowKey.position.set(-285,20,390);windowKey.target.position.set(0,0,95);
+  set.add(windowKey,windowKey.target);
+  const wallWash=new THREE.PointLight(0xffcf9a,4600,315,2);
+  wallWash.position.set(niche,223,295);set.add(wallWash);
+  return {set,rack};
+}
