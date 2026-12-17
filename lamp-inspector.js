@@ -10,13 +10,14 @@ export function lampFieldNode(id){
 export function lampMeshNode(part){
   const n=part.name??'';
   if(n.startsWith('Декор · '))return 'annex';
+  if(/^(?:Стойка|Муфта|Держатель|Канал|Крепление) LED|^Сердечник/i.test(n))return 'led';
   if(/основан|цокол|подставк|ножк|дно|нижняя обвяз|опор/i.test(n))return 'base';
   if(/LED|сердечник|намотк/i.test(n))return 'led';
   if(part.glow||/рассеивател|реш[ёе]тк|экран|вставк|лунный диск/i.test(n))return 'diffuser';
   if(/крыш(а|и|к|у)|скат|карниз|козыр|наверш|шпил|корона/i.test(n))return 'roof';
   return /декор|накладк|аксессуар/i.test(n)?'details':'frame';
 }
-export function createLampInspector({form,sections,scene,viewport,group,camera,view,requestDraw,canPick=()=>true}){
+export function createLampInspector({form,sections,scene,viewport,group,camera,view,setView,wireField,requestDraw,canPick=()=>true}){
   const style=document.createElement('style');style.textContent=`
     .lamp-settings-tabs,.lamp-inspector{min-width:0;margin:.55rem 0}
     .lamp-settings-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.32rem}
@@ -27,6 +28,10 @@ export function createLampInspector({form,sections,scene,viewport,group,camera,v
     .lamp-settings-tabs button:focus-visible{outline:2px solid #f5bf79;outline-offset:2px}
     .lamp-inspector section[hidden],.lamp-part-tip[hidden],.lamp-inspector [hidden]{display:none}
     .lamp-inspector p{margin:.6rem 0;color:#d1bea8;font-size:.87rem;line-height:1.45}
+    .lamp-detail-specs{margin:.5rem 0;padding:.6rem .7rem;border:1px solid #62513e;border-radius:.45rem}
+    .lamp-detail-specs legend{padding:0 .25rem}
+    .lamp-detail-specs p:first-of-type{margin-top:.25rem}
+    .lamp-detail-specs button{white-space:normal}
     .lamp-detail-actions{display:flex;gap:.4rem;flex-wrap:wrap;margin:.45rem 0}
     .lamp-part-tip{position:absolute;z-index:5;pointer-events:none;background:#231b13;color:#ffe4bd;border:1px solid #8e6e4a;padding:.4rem .55rem;border-radius:.35rem;max-width:90%;font-size:.77rem}
   `;document.head.append(style);
@@ -49,7 +54,18 @@ export function createLampInspector({form,sections,scene,viewport,group,camera,v
   const showHide=el('button','suite-btn','Скрыть');
   const reset=el('button','suite-btn','Показать все');
   for(const b of [showHide,reset])b.type='button';
-  detailActions.append(showHide,reset);
+  const isolate=el('button','suite-btn','Показать отдельно');isolate.type='button';
+  detailActions.append(showHide,isolate,reset);
+  const ledPanel=el('fieldset','lamp-detail-specs');
+  ledPanel.append(el('legend','','Установка подсветки'));
+  const ledStats=el('p'),ledHint=el('p');
+  ledStats.setAttribute('aria-live','polite');
+  const wireLabel=el('label','workshop-check'),wire=el('input');wire.type='checkbox';
+  wireLabel.append(wire,el('span','','Вырез под провод'));
+  wire.onchange=()=>{if(wireField&&wireField.checked!==wire.checked)wireField.click();};
+  const route=el('button','suite-btn','Показать путь ленты');route.type='button';
+  route.onclick=()=>setView(view()==='led'?'assembly':'led');
+  ledPanel.append(ledStats,wireLabel,route,ledHint);
   const addCut=el('button','suite-btn','Добавить вырез на модели');
   addCut.type='button';
   addCut.onclick=()=>form.dispatchEvent(new Event('lamp-add-hole'));
@@ -77,13 +93,13 @@ export function createLampInspector({form,sections,scene,viewport,group,camera,v
   const selectedBox=new THREE.Box3(),hoverBox=new THREE.Box3(),box=new THREE.Box3();
   const outline=new THREE.Box3Helper(selectedBox,0xffbb60),hoverOutline=new THREE.Box3Helper(hoverBox,0x88c8ff);
   for(const a of [outline,hoverOutline]){a.visible=false;a.material.depthTest=false;a.renderOrder=20;scene.add(a);}
-  const panels={},hidden=new Set();let selected='all',tab='size',hover=null,lastStyle=null,knownParts='';
+  const panels={},hidden=new Set();let selected='all',tab='size',hover=null,lastStyle=null,knownParts='',model=null,solo=null,lastView=null;
   const active=()=>['assembly','exploded'].includes(view());
   const meshes=()=>group.children.filter(m=>m.isMesh&&m.userData.partKey);
   function paint(){
     const available=active();selectedBox.makeEmpty();hoverBox.makeEmpty();group.updateMatrixWorld(true);
     for(const mesh of meshes()){
-      if(available)mesh.visible=!hidden.has(mesh.userData.partKey);
+      if(available)mesh.visible=solo?mesh.userData.partKey===solo:!hidden.has(mesh.userData.partKey);
       if(available&&tab==='part'&&mesh.visible&&mesh.userData.partKey===selected)selectedBox.union(box.setFromObject(mesh));
     }
     if(available&&hover?.parent===group&&hover.visible)hoverBox.setFromObject(hover);
@@ -92,19 +108,38 @@ export function createLampInspector({form,sections,scene,viewport,group,camera,v
     requestDraw();
   }
   function update(){
-    const present=[...new Set(meshes().map(m=>m.userData.partKey))].filter(key=>sectionOwner(key)==='part');
+    const modelParts=new Set((model?.view??[]).map(lampMeshNode));
+    const led=model?.led?.points?.length>1?model.led:null;
+    const present=Object.keys(lampNodes).filter(key=>sectionOwner(key)==='part'&&(modelParts.has(key)||(key==='led'&&led)));
     const signature=present.join(',');
     if(signature!==knownParts){
       partPicker.replaceChildren(new Option('Выберите деталь','all'),...present.map(key=>new Option(lampNodes[key],key)));
       knownParts=signature;
     }
-    partPicker.value=present.includes(selected)?selected:'all';
+    const picked=present.includes(selected);
+    partPicker.value=picked?selected:'all';
     partPicker.disabled=!present.length;
-    detailPrompt.hidden=present.includes(selected);
-    showHide.hidden=!present.includes(selected);
-    showHide.disabled=!active();
+    detailPrompt.hidden=picked;
+    detailPrompt.textContent=present.length?'Выберите деталь для настройки или отдельного просмотра.':'Детали появятся, когда загрузится модель.';
+    showHide.hidden=!picked||!modelParts.has(selected)||!active()||!!solo;
     showHide.textContent=hidden.has(selected)?'Показать деталь':'Скрыть деталь';
-    reset.hidden=!hidden.size;
+    isolate.hidden=!picked||!modelParts.has(selected);
+    isolate.textContent=solo===selected&&active()?'Вернуть всю лампу':'Показать отдельно';
+    reset.hidden=(!hidden.size&&!solo)||!active();
+    ledPanel.hidden=!led;
+    wireLabel.hidden=!led||!wireField||!!wireField.closest('label')?.hidden;
+    wire.checked=!!wireField?.checked;
+    route.textContent=view()==='led'?'Вернуться к сборке':'Показать путь ленты';
+    if(led){
+      const length=led.helix?.length??led.points.slice(1).reduce((sum,p,i)=>{
+        const q=led.points[i];
+        return sum+Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);
+      },0);
+      ledStats.textContent=(led.helix?'Спиральная намотка':'Лента в канале')+' · '+Math.round(length)+' мм';
+      ledHint.textContent=view()==='led'
+        ?'Жёлтым показана лента'+(led.exit?', голубым — провод и выход.':'.')
+        :(led.location??'Проверьте положение ленты в режиме просмотра подсветки.');
+    }
     for(const [key,button] of Object.entries(tabButtons)){
       button.hidden=!more&&!primary.includes(key);
       button.setAttribute('aria-selected',String(key===tab));button.tabIndex=key===tab?0:-1;tabPanels[key].hidden=key!==tab;
@@ -113,22 +148,35 @@ export function createLampInspector({form,sections,scene,viewport,group,camera,v
     advanced.textContent=more?'Свернуть расширенные настройки':'Расширенные настройки';
     for(const [key,section] of Object.entries(panels)){
       section.hidden=sectionOwner(key)==='part'&&key!==selected;
+      for(const fieldset of section.querySelectorAll(':scope > fieldset:not(.lamp-detail-specs)')){
+        const labels=[...fieldset.querySelectorAll(':scope > label')];
+        if(labels.length)fieldset.hidden=labels.every(label=>label.hidden);
+      }
     }
   }
   function notify(){
     update();paint();form.dispatchEvent(new CustomEvent('lamp-node-change',{detail:selected}));
   }
-  function open(key){tab=key;if(!primary.includes(key))more=true;notify();}
+  function open(key){if(key!=='part')solo=null;tab=key;if(!primary.includes(key))more=true;notify();}
   function select(key){
+    solo=null;
     selected=Object.hasOwn(lampNodes,key)&&key!=='light'?key:'all';
     open(sectionOwner(selected));
   }
-  partPicker.onchange=()=>{selected=partPicker.value;notify();};
+  partPicker.onchange=()=>{selected=partPicker.value;solo=null;notify();};
   showHide.onclick=()=>{if(selected!=='all'){hidden.has(selected)?hidden.delete(selected):hidden.add(selected);notify();}};
-  reset.onclick=()=>{hidden.clear();notify();};
+  isolate.onclick=()=>{
+    if(solo===selected&&active()){solo=null;notify();return;}
+    // Fit the whole lamp before isolating a single component.
+    solo=null;hidden.delete(selected);
+    if(!active())setView('assembly');
+    solo=selected;notify();
+  };
+  reset.onclick=()=>{solo=null;hidden.clear();notify();};
   for(const key of Object.keys(lampNodes)){
     const section=el('section');
     section.dataset.lampSection=key;section.append(...sections[key].filter(Boolean));
+    if(key==='led')section.prepend(ledPanel);
     tabPanels[sectionOwner(key)].append(section);panels[key]=section;
   }
   advanced.classList.add('lamp-inspector-more');
@@ -165,8 +213,13 @@ export function createLampInspector({form,sections,scene,viewport,group,camera,v
       });
     });
   }
-  return {bind,select,get selected(){return tab==='size'?'all':tab==='part'?selected==='all'?'none':selected:'none';},sync(style){
-    if(style!==lastStyle){hidden.clear();lastStyle=style;selected='all';}
+  return {bind,select,get selected(){return tab==='size'?'all':tab==='part'?selected==='all'?'none':selected:'none';},sync(current){
+    const sameView=lastView===view();
+    lastView=view();
+    if(!sameView)solo=null;
+    model=current;
+    const style=model?.params.architecture;
+    if(style!==lastStyle){hidden.clear();solo=null;lastStyle=style;selected='all';}
     hover=null;update();paint();
   }};
 }

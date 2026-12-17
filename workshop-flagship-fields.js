@@ -42,7 +42,7 @@ export const lampStyles={
   decoTower:{architecture:'decoTower',height:191,bottom:94,wall:1.2,body:'#383634',accent:'#fff3db',sides:4,tiers:1,roof:'terrace',plinth:'facets',socket:'strip',mount:36},
   pagoda:pagodaPresets[1][1],
   modular:{wall:1.2,body:'#25272b',socket:'strip',mount:36,tiers:1,architecture:'modular',roof:'terrace',plinth:'facets',profile:'polygon',pattern:'modular',height:164,bottom:79,waist:78,top:78,sides:4,relief:4.8,frequency:12},
-  deco:{architecture:'deco',height:137,bottom:196,brightness:82,glowMode:'amber',wall:1.2,body:'#22252a',accent:'#ffe6bd'},
+  deco:{architecture:'deco',height:137,bottom:268,brightness:82,glowMode:'amber',wall:1.2,body:'#22252a',accent:'#ffe6bd'},
   shoji:{architecture:'shoji',height:189,bottom:388,body:'#312522',wall:1.2},
   noren:{architecture:'noren',height:140,bottom:194,wall:1.2,body:'#512728'},
   fuji:{architecture:'fuji',height:139,bottom:360,wall:1.2,body:'#28272a',accent:'#ffe6bd',glowMode:'amber',brightness:82},
@@ -67,7 +67,9 @@ export const lampExamples=[
 function lampFields(fields){
   const silhouetteFields=new Set(['architecture','height','bottom','wall','glowMode','brightness','feet','wire']);
   return fields.map(field=>silhouetteFields.has(field.id)?field:{
-    ...field,when:p=>!isSilhouette(p)&&(!field.when||field.when(p))
+    ...field,when:p=>!isSilhouette(p)&&
+      (!['socket','mount'].includes(field.id)||!['pagodaLantern','decoTower'].includes(p.architecture))&&
+      (!field.when||field.when(p))
   });
 }
 

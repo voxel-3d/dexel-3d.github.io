@@ -2,7 +2,7 @@ import {makeJapanesePhotoSet} from './lamp-japanese-room.js?v=photo-room-1';
 import {minAssembledLampHeight,lampMinDimensions,constrainLampDimensions,assembledLampHeight as lampHeight,growShortLamp} from './lamp-min-height.js?v=shoji-400-1';
 import {createLampShowroom} from './lamp-showroom.js?v=japanese-desk-1';
 import {createLampGizmo} from './lamp-gizmo.js?v=1';
-import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=height-200-3';
+import {createLampInspector,lampFieldNode,lampMeshNode,lampNodes} from './lamp-inspector.js?v=detail-led-1';
 import {lampHolesUI} from './lamp-holes-ui.js?v=2';
 import {setupLampAssembly} from './lamp-assembly.js?v=shoji-steps-1';
 import {setupLampCustomEditor} from './lamp-custom-editor.js?v=tailored-2';
@@ -16,12 +16,12 @@ import {engine} from './cad-geometry.js';
 import {binarySTL,color3MF,download} from './cad-export.js?v=all-plates-1';
 import {sendCADOrder} from './cad-order.js?v=order-draft-1';
 import {parseSVG} from './chevron-emblems.js';
-import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=deco-proportions-1';
+import {lampSocketSizes,lampStyles} from './workshop-flagship-fields.js?v=fan-width-1';
 import {renderWhileVisible,viewportPixelRatio} from './cad-render-lifecycle.js';
 import {lamp,vasePlanter} from './workshop-vessels.js?v=deco-trace-1';
 import {cabinet} from './workshop-cabinet.js';
 import {headphoneStand,universalStand} from './workshop-stands.js';
-import {commonFields,tools} from './workshop-models.js?v=light12';
+import {commonFields,tools} from './workshop-models.js?v=fan-width-1';
 import {layout} from './workshop-solid.js?v=lamp-editor-2';
 import {battery,cable,gridfinity,pegboard} from './workshop-storage.js?v=pegboard-floor-1';
 import {badgeArtwork,cookie,deskBadge,stand} from './workshop-products.js';
@@ -334,7 +334,9 @@ if(id==='lamp'){
   const [wallEditor,accessoryEditor]=customTarget.children;
   sections.diffuser.push(wallEditor);sections.annex.push(accessoryEditor);
   lampInspector=createLampInspector({form,sections,scene,viewport:sceneElement,group,camera,
-    view:()=>lampShowroom?.active?'showroom':$('workshop-view')?.value,requestDraw:()=>requestDraw(),canPick:()=>!holeUI?.active()});
+    view:()=>lampShowroom?.active?'showroom':$('workshop-view')?.value,
+    setView:mode=>changeLampView(mode),wireField:$('wire'),
+    requestDraw:()=>requestDraw(),canPick:()=>!holeUI?.active()});
 }else{
   fieldset('Конструкция',tool.fields);
   fieldset('Материал и цвет',materials);
@@ -483,6 +485,7 @@ function showError(message){
   model=null;
   if(id==='lamp'){configureStrip(null,'off',0,false);if(photoSet)photoSet.visible=false;if(worktop)worktop.visible=true;if(photoFill)photoFill.intensity=0;if(decoPhotoKey)decoPhotoKey.intensity=0;}
   clearMeshes();
+  lampInspector?.sync(null);
   overviewLayout=null;
   renderBedOverview();
   requestDraw();
@@ -969,7 +972,7 @@ function renderModel(){
   setTravel();
   if(guide)assemblyGuide?.setup(group.children,model.led);
   else assemblyGuide?.close();
-  lampInspector?.sync(model.params.architecture);
+  lampInspector?.sync(model);
   lampGizmo?.sync();
   updateMeasurements(printPart);
   requestDraw();
@@ -1024,10 +1027,14 @@ $('workshop-view')?.addEventListener('change',()=>{
     }else setView();
   }
 });
-$('lamp-show-assembly')?.addEventListener('click',()=>{
+function changeLampView(mode){
   const view=$('workshop-view');
-  view.value=view.value==='guide'?'assembly':'guide';
+  if(view.value===mode)return;
+  view.value=mode;
   view.dispatchEvent(new Event('change'));
+}
+$('lamp-show-assembly')?.addEventListener('click',()=>{
+  changeLampView($('workshop-view').value==='guide'?'assembly':'guide');
 });
 $('workshop-new-seed')?.addEventListener('click',()=>{
   let seed;
